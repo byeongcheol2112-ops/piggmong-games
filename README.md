@@ -21,6 +21,11 @@
 
 1. 게임 폴더(`<이름>/index.html`)에 단일 HTML을 넣습니다. 외부 CDN·폰트 요청 없이 동작해야 합니다.
 2. `index.html` 랜딩의 카드에서 준비 중 표시를 Live 카드로 바꿉니다.
-3. 커밋 후 `main` 브랜치에 푸시하면 GitHub Pages가 자동 반영합니다(수십 초~1분).
+3. 커밋 후 **`main`과 `gh-pages` 두 브랜치에 함께** 푸시하면 GitHub Pages가 자동 반영합니다(수십 초~1분).
+   GitHub App 토큰이라 Pages API(`POST /pages`)를 못 쓰고, Pages 게시 소스가 `gh-pages` 브랜치라서 아래처럼 올려야 해요.
+
+   ```bash
+   git push origin main main:gh-pages
+   ```
 
 > 골프 게임 원본은 `work/mini-apps/golf-reincarnation/index.html`이며, `golf/index.html`은 원본에 PWA 메타태그와 서비스워커 등록 스크립트만 추가한 복사본입니다. 게임 로직·저장값 키는 원본과 같습니다.
