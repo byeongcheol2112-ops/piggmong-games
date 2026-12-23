@@ -1,0 +1,22 @@
+{
+  "name": "망하면 또 오픈함",
+  "short_name": "카페오픈",
+  "description": "동네 카페 사장님 키우기 — 45초 영업, 8명의 단골 손님, 9bar 에스프레소 샷과 우유 스팀, 7일 챌린지와 28일 커리어.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "fullscreen"],
+  "orientation": "portrait",
+  "theme_color": "#3c2618",
+  "background_color": "#2b1a10",
+  "categories": ["games", "simulation", "entertainment"],
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

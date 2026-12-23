@@ -4,6 +4,7 @@
 
 - 사이트: <https://byeongcheol2112-ops.github.io/piggmong-games/>
 - 골프: <https://byeongcheol2112-ops.github.io/piggmong-games/golf/>
+- 카페: <https://byeongcheol2112-ops.github.io/piggmong-games/cafe/>
 
 ## 구성
 
@@ -14,8 +15,12 @@
 | `golf/manifest.json` | PWA 매니페스트 (이름·아이콘·딥 그린 테마) |
 | `golf/sw.js` | 오프라인 캐시 서비스워커 |
 | `golf/icon-180.png` · `icon-192.png` · `icon-512.png` | 홈 화면 아이콘 |
-| `tools/make_icons.py` | 아이콘·600×600 로고 생성 스크립트 (PIL) |
-| `cafe/` | 「망하면 또 오픈함」 — 준비 중 (랜딩에 예고 카드만 표시) |
+| `cafe/` | 「망하면 또 오픈함」 — 동네 카페 사장님 키우기 (PWA) |
+| `cafe/manifest.json` | PWA 매니페스트 (이름·아이콘·에스프레소 월넛 테마) |
+| `cafe/sw.js` | 오프라인 캐시 서비스워커 |
+| `cafe/icon-180.png` · `icon-192.png` · `icon-512.png` | 홈 화면 아이콘 |
+| `tools/make_icons.py` | 골프 아이콘·600×600 로고 생성 스크립트 (PIL) |
+| `tools/make_cafe_icons.py` | 카페 아이콘·600×600 로고 생성 스크립트 (PIL) |
 
 ## 게임 추가·업데이트
 
@@ -28,4 +33,4 @@
    git push origin main main:gh-pages
    ```
 
-> 골프 게임 원본은 `work/mini-apps/golf-reincarnation/index.html`이며, `golf/index.html`은 원본에 PWA 메타태그와 서비스워커 등록 스크립트만 추가한 복사본입니다. 게임 로직·저장값 키는 원본과 같습니다.
+> 골프 게임 원본은 `work/mini-apps/golf-reincarnation/index.html`, 카페 원본은 `work/mini-apps/cafe-reincarnation/index.html`이며, 각 폴더의 `index.html`은 원본에 PWA 메타태그와 서비스워커 등록 스크립트만 추가한 복사본입니다(카페 복사본은 Pickle 앱용 74px 상단 여백을 뺀 상태). 게임 로직·저장값 키는 원본과 같습니다.
