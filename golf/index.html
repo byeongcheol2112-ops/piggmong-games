@@ -3,9 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="color-scheme" content="only light">
 <title>OB 나면 또 환생함</title>
 <style>
 :root{
+  color-scheme:only light;
   --g1:#174d32; --g2:#2a784c; --sand:#e8d4a2; --water:#2e86b4;
   --board:#0c1622; --board2:#132a44; --line:#23405c;
   --gold:#f0c34e; --ink:#eef6f0; --dim:#9fb4a8;
@@ -89,7 +91,15 @@ h1.gt .accent{color:var(--gold)}
 .sub{text-align:center;color:#9db8a9;font-size:12px;margin-top:6px;line-height:1.5}
 .mbtn{display:block;width:100%;border:none;border-radius:11px;padding:13px 12px;margin-top:9px;cursor:pointer;
   font-family:"Do Hyeon";font-size:15.5px;letter-spacing:.03em}
-.mbtn.primary{background:linear-gradient(180deg,#ffe08a,#eeb63b);color:#2b1e03;box-shadow:0 4px 12px rgba(240,195,78,.3)}
+/* 메인 CTA — 3D 입체 골드 버튼 (삼성 인터넷 강제 다크 모드 방어 포함) */
+.mbtn.primary{background-color:#f4be3a;background-image:linear-gradient(180deg,#ffd66b 0%,#f0b12b 100%);
+  background-repeat:no-repeat;color:#1b1400 !important;font-weight:800;border:1.5px solid #ffe9a8;
+  text-shadow:0 1px 0 rgba(255,255,255,.45);
+  box-shadow:0 6px 0 #b37a0b,0 10px 22px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.6);
+  forced-color-adjust:none;-webkit-forced-color-adjust:none;
+  transform:translateY(0);transition:transform .07s ease,box-shadow .07s ease,filter .07s ease}
+.mbtn.primary:active{transform:translateY(4px);filter:brightness(1.03);
+  box-shadow:0 2px 0 #b37a0b,0 4px 10px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.5)}
 .mbtn.ghost{background:#163024;border:1px solid #2f5340;color:#d7e8dd}
 .mbtn.mini{padding:9px;font-size:13px;margin-top:7px}
 .stat-row{display:flex;gap:6px;margin:12px 0 2px}
@@ -159,12 +169,16 @@ h1.gt .accent{color:var(--gold)}
 .title-inner{position:relative;width:100%;max-width:420px;padding:0 18px calc(16px + env(safe-area-inset-bottom));z-index:2}
 .title-logo{text-align:center;margin-bottom:2px}
 .title-logo .eng{font-family:"Barlow Condensed";letter-spacing:.34em;font-size:11px;color:#ffe9b0;opacity:.85}
-.title-logo h1{font-family:"Do Hyeon";font-size:34px;color:#fff;text-shadow:0 3px 14px rgba(0,0,0,.6);line-height:1.2}
-.title-logo h1 .accent{color:var(--gold)}
+.title-logo h1{font-family:"Do Hyeon";font-size:34px;color:#fff;text-shadow:0 3px 14px rgba(0,0,0,.6);line-height:1.2;forced-color-adjust:none;-webkit-forced-color-adjust:none}
+.title-logo h1 .accent{color:#ffd96a;text-shadow:0 0 16px rgba(255,201,74,.5),0 3px 0 rgba(70,40,0,.55),0 3px 14px rgba(0,0,0,.6);forced-color-adjust:none;-webkit-forced-color-adjust:none}
 .title-logo .sub2{font-size:11.5px;color:#e6f2e9;opacity:.85;margin-top:3px;text-shadow:0 1px 6px rgba(0,0,0,.7)}
 .title-inner .sheet{background:linear-gradient(180deg,rgba(10,22,15,.88),rgba(7,13,9,.96));backdrop-filter:blur(2px)}
+#btn-tour{margin-top:12px;margin-bottom:12px;padding:16px 12px;font-size:19px;letter-spacing:.02em;
+  background-color:#f4be3a;background-image:linear-gradient(180deg,#ffd66b 0%,#f0b12b 100%);
+  color:#1b1400 !important;border:2px solid #ffe9a8;
+  forced-color-adjust:none;-webkit-forced-color-adjust:none}
 .daily-tag{display:inline-block;font-family:"Barlow Condensed";font-size:10px;letter-spacing:.15em;
-  color:#0d1a13;background:var(--gold);border-radius:4px;padding:1px 7px;margin-left:5px;vertical-align:2px}
+  color:#1b1400 !important;background-color:#f0c34e;background-image:linear-gradient(180deg,#ffe08a,#f0c34e);border-radius:4px;padding:1px 7px;margin-left:5px;vertical-align:2px;forced-color-adjust:none;-webkit-forced-color-adjust:none}
 .list-cap{font-size:10.5px;color:#7fa08d;margin-top:8px;text-align:center;line-height:1.5}
 @media (min-width:560px){ .cell b{font-size:19px} .cell.windc{flex:1.35} }
 
@@ -218,7 +232,6 @@ h1.gt .accent{color:var(--gold)}
 @keyframes tutpulse{0%,100%{opacity:.25}50%{opacity:.9}}
 .tut-slide.on .pulse{animation:tutpulse 1.6s ease-in-out infinite}
 </style>
-
 <!-- PWA · 공유 메타 (GitHub Pages 배포용 추가, 게임 로직은 원본 그대로) -->
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
@@ -295,7 +308,7 @@ h1.gt .accent{color:var(--gold)}
           <div class="stat"><span class="lab">최고 성적</span><b id="t-best">—</b></div>
           <div class="stat"><span class="lab">보유 RP</span><b id="t-rp">0</b></div>
         </div>
-        <button class="mbtn primary" id="btn-tour">9홀 투어 도전</button>
+        <button class="mbtn primary" id="btn-tour">▶ 게임 시작 (9홀 투어)</button>
         <button class="mbtn ghost" id="btn-continue" style="display:none">이어서 하기</button>
         <button class="mbtn ghost" id="btn-daily">오늘의 챌린지<span class="daily-tag" id="t-daily"></span></button>
         <button class="mbtn ghost" id="btn-upg">클럽하우스 강화 · RP 사용</button>
@@ -1822,7 +1835,6 @@ initWindParts();resize();refreshTitle();
 requestAnimationFrame(loop);
 window.__G={get phase(){return phase;},get R(){return R;},get H(){return H;},get puttsim(){return puttsim;},get tutStep(){return TUT.step;},startGame,resumeGame,openTutorial};
 </script>
-
 <!-- PWA 서비스워커 등록 (오프라인 플레이·홈 화면 추가용) -->
 <script>
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
