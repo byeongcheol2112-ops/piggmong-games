@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>피그몽 게임즈 — 링크로 바로 하는 무료 미니 게임</title>
+<meta name="description" content="설치 없이 링크로 바로 즐기는 무료 미니 게임. 지금은 OB 나면 또 환생함(골프)을 플레이할 수 있어요.">
+<meta name="theme-color" content="#0b1f16">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23174d32'/%3E%3Crect x='36' y='12' width='3' height='40' rx='1.5' fill='%23f4f0e3'/%3E%3Cpath d='M39 14 L54 20 L39 26 Z' fill='%23f0c34e'/%3E%3Ccircle cx='22' cy='44' r='8' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#08150f; --bg2:#0e2419; --card:#11291e; --card2:#163426;
+  --line:#22402f; --line2:#2d5540;
+  --ink:#eef6f0; --dim:#9db8a8; --dim2:#7b9788;
+  --gold:#f0c34e; --gold2:#d9a72e; --green:#3aa76d; --green2:#2a784c;
+  --radius:22px;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{color-scheme:dark}
+body{
+  min-height:100vh; background:
+    radial-gradient(1200px 600px at 50% -10%, rgba(42,120,76,.55), transparent 60%),
+    radial-gradient(800px 500px at 100% 100%, rgba(240,195,78,.10), transparent 60%),
+    linear-gradient(180deg, var(--bg) 0%, #07120d 100%);
+  color:var(--ink);
+  font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,-apple-system,sans-serif;
+  line-height:1.5; letter-spacing:-.01em;
+  -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:960px;margin:0 auto;padding:28px 20px 44px}
+/* ── 브랜드 ── */
+.brand{display:flex;align-items:center;gap:12px}
+.brand img{width:42px;height:42px;border-radius:12px;display:block;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+.brand b{display:block;font-size:17px;font-weight:800;letter-spacing:-.02em}
+.brand span{display:block;font-size:12px;color:var(--dim2);letter-spacing:.04em}
+/* ── 히어로 ── */
+.hero{padding:44px 0 28px}
+.hero .pill{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#cfead9;
+  background:rgba(58,167,109,.16);border:1px solid rgba(58,167,109,.42);border-radius:999px;padding:7px 14px}
+.hero .pill i{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px rgba(58,167,109,.22)}
+.hero h1{margin-top:18px;font-size:clamp(30px,6.4vw,50px);font-weight:900;line-height:1.14;letter-spacing:-.035em}
+.hero h1 em{font-style:normal;color:var(--gold)}
+.hero p{margin-top:14px;font-size:clamp(14px,3.6vw,17px);color:var(--dim);max-width:520px}
+/* ── 카드 그리드 ── */
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:12px}
+@media (max-width:720px){.cards{grid-template-columns:1fr}}
+.card{position:relative;display:flex;flex-direction:column;background:linear-gradient(180deg,var(--card2) 0%,var(--card) 100%);
+  border:1px solid var(--line);border-radius:var(--radius);padding:22px;overflow:hidden}
+.card.live{border-color:rgba(240,195,78,.42);box-shadow:0 18px 50px -22px rgba(240,195,78,.35), inset 0 1px 0 rgba(255,255,255,.05)}
+.card.live::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:linear-gradient(90deg,var(--gold),#f7dc8e 55%,var(--green))}
+.card.soon{opacity:.82}
+.card-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.thumb{width:76px;height:76px;border-radius:20px;display:block;object-fit:cover;box-shadow:0 8px 22px rgba(0,0,0,.35)}
+.thumb.soon{display:grid;place-items:center;background:
+  linear-gradient(180deg,#22362b 0%,#172a20 100%);border:1px solid var(--line);box-shadow:none}
+.thumb.soon svg{width:40px;height:40px;display:block}
+.badge{font-size:12px;font-weight:800;letter-spacing:.01em;border-radius:999px;padding:6px 11px;white-space:nowrap}
+.badge.live{color:#10241a;background:var(--gold)}
+.badge.soon{color:#c6d6cb;background:rgba(255,255,255,.07);border:1px solid var(--line2)}
+.card h2{margin-top:18px;font-size:22px;font-weight:800;letter-spacing:-.025em;line-height:1.25}
+.card .sub{margin-top:2px;font-size:13px;font-weight:700;color:var(--dim2)}
+.card .desc{margin-top:10px;font-size:14px;color:var(--dim);line-height:1.62;flex:1 1 auto}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:16px}
+.chip{font-size:12px;font-weight:600;color:#c3d6c9;background:rgba(255,255,255,.055);border:1px solid var(--line);border-radius:999px;padding:5px 10px}
+.cta{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:18px;height:52px;border-radius:15px;
+  font-size:16px;font-weight:800;letter-spacing:-.01em;text-decoration:none;transition:transform .12s ease, filter .12s ease}
+.cta.primary{color:#132417;background:linear-gradient(180deg,#f6cf62 0%,var(--gold) 55%,var(--gold2) 100%);
+  box-shadow:0 10px 24px -10px rgba(240,195,78,.65), inset 0 1px 0 rgba(255,255,255,.55)}
+.cta.primary:active{transform:scale(.985);filter:brightness(.97)}
+.cta.disabled{color:var(--dim2);background:rgba(255,255,255,.05);border:1px solid var(--line);cursor:default}
+.cta .arrow{transition:transform .15s ease}
+.a-hover:hover .arrow{transform:translateX(3px)}
+/* ── 안내 배너 ── */
+.tip{display:flex;align-items:center;gap:12px;margin-top:20px;padding:15px 18px;border-radius:16px;
+  background:rgba(255,255,255,.035);border:1px solid var(--line);font-size:13.5px;color:#c6d8cc}
+.tip b{color:var(--ink);font-weight:700}
+.tip .ico{flex:0 0 34px;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;
+  background:rgba(240,195,78,.14);color:var(--gold);font-size:17px}
+footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;
+  font-size:12.5px;color:var(--dim2);border-top:1px solid var(--line);padding-top:18px}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="brand">
+    <img src="golf/icon-192.png" alt="피그몽 게임즈 아이콘" width="42" height="42">
+    <div>
+      <b>피그몽 게임즈</b>
+      <span>PIGGMONG GAMES</span>
+    </div>
+  </header>
+
+  <section class="hero">
+    <span class="pill"><i></i>무료 미니 게임 · 설치 없이 바로</span>
+    <h1>오늘의 한 판,<br>골라서 <em>바로</em> 시작하세요</h1>
+    <p>링크만 열면 바로 플레이돼요. 휴대폰 홈 화면에 추가하면 앱처럼 전체 화면으로 열려요.</p>
+  </section>
+
+  <section class="cards" aria-label="게임 목록">
+    <!-- 골프 — LIVE -->
+    <article class="card live">
+      <div class="card-top">
+        <img class="thumb" src="golf/icon-512.png" alt="OB 나면 또 환생함 아이콘" width="76" height="76">
+        <span class="badge live">● 지금 플레이 가능</span>
+      </div>
+      <h2>OB 나면 또 환생함</h2>
+      <div class="sub">프로 골퍼 키우기</div>
+      <p class="desc">9홀 투어를 살아남아라. 스윙 파워 게이지와 바람, 벙커·워터·OB, 그린 경사 퍼팅까지 직접 조작. 컷에서 떨어지면 환생 포인트로 더 강해져 다시 도전해요.</p>
+      <div class="chips">
+        <span class="chip">골프 · 로그라이크</span>
+        <span class="chip">한 판 3~5분</span>
+        <span class="chip">무료 · 광고 없음</span>
+      </div>
+      <a class="cta primary a-hover" href="golf/">바로 플레이 <span class="arrow">→</span></a>
+    </article>
+
+    <!-- 카페 — 준비 중 -->
+    <article class="card soon" aria-disabled="true">
+      <div class="card-top">
+        <span class="thumb soon" aria-hidden="true">
+          <svg viewBox="0 0 48 48" fill="none">
+            <path d="M11 16h20v12a8 8 0 0 1-8 8h-4a8 8 0 0 1-8-8V16Z" fill="#c9a47a" opacity=".55"/>
+            <path d="M31 19h4a5 5 0 0 1 0 10h-4" stroke="#c9a47a" stroke-width="3" stroke-linecap="round" opacity=".55"/>
+            <path d="M17 11c0 2 2 2 2 4M23 10c0 2 2 2 2 4" stroke="#e8d3b5" stroke-width="2.4" stroke-linecap="round" opacity=".6"/>
+            <ellipse cx="21" cy="41" rx="13" ry="3" fill="#c9a47a" opacity=".25"/>
+          </svg>
+        </span>
+        <span class="badge soon">준비 중</span>
+      </div>
+      <h2>망하면 또 오픈함</h2>
+      <div class="sub">동네 카페 사장님 키우기</div>
+      <p class="desc">9bar 에스프레소 샷과 우유 스팀, 8명의 단골 손님과 28일 커리어. 폐업해도 권리금은 남아 또 오픈하는 동네 카페 게임이 곧 업데이트돼요.</p>
+      <div class="chips">
+        <span class="chip">카페 · 경영 시뮬레이션</span>
+        <span class="chip">곧 공개</span>
+      </div>
+      <span class="cta disabled" aria-disabled="true">곧 업데이트 예정</span>
+    </article>
+  </section>
+
+  <div class="tip">
+    <span class="ico">📱</span>
+    <div><b>홈 화면에 추가</b>하면 앱처럼 열려요. 휴대폰 브라우저 공유 메뉴 → ‘홈 화면에 추가’ (안드로이드 크롬은 메뉴 ⋮ → ‘앱 설치’).</div>
+  </div>
+
+  <footer>
+    <span>© 2026 피그몽연구소</span>
+    <span>무료 · 광고 없음 · 기록은 내 기기에만 저장</span>
+  </footer>
+</main>
+</body>
+</html>

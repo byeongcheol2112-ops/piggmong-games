@@ -1,0 +1,22 @@
+{
+  "name": "OB 나면 또 환생함",
+  "short_name": "OB환생",
+  "description": "프로 골퍼 키우기 — 9홀 투어 로그라이크 골프. 스윙 손맛, 바람, OB, 환생 강화.",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "id": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "fullscreen"],
+  "orientation": "portrait",
+  "theme_color": "#174d32",
+  "background_color": "#0f3a26",
+  "categories": ["games", "sports", "entertainment"],
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
