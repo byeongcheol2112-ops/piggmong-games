@@ -21,6 +21,18 @@
 | `cafe/icon-180.png` · `icon-192.png` · `icon-512.png` | 홈 화면 아이콘 |
 | `tools/make_icons.py` | 골프 아이콘·600×600 로고 생성 스크립트 (PIL) |
 | `tools/make_cafe_icons.py` | 카페 아이콘·600×600 로고 생성 스크립트 (PIL) |
+| `golf/onestore/` | 원스토어 Web 상품(ONEplay) 등록용 실행 주소 — H5 SDK v1.2.0 래퍼·safeArea·이용등급 자리 추가본 |
+| `cafe/onestore/` | 원스토어 Web 상품(ONEplay) 등록용 실행 주소 — 위와 동일 |
+| `tools/make_onestore.py` | 위 `onestore/` 페이지를 원본 `index.html`에서 다시 만드는 스크립트 |
+| `tools/qa_onestore_local.py` | 원스토어 페이지 로컬 QA (직접 접속·가짜 원스토어 호스트 iframe) |
+
+## 원스토어 Web 상품 실행 주소
+
+- 골프: <https://byeongcheol2112-ops.github.io/piggmong-games/golf/onestore/>
+- 카페: <https://byeongcheol2112-ops.github.io/piggmong-games/cafe/onestore/>
+
+원본 게임을 고친 뒤에는 `python3 tools/make_onestore.py`로 두 주소를 다시 만들고 함께 푸시합니다.
+원스토어 앱 안(iframe)에서는 ONE store H5 Game SDK v1.2.0을 불러오고, 일반 브라우저에서 직접 열면 SDK 요청 없이 그대로 동작합니다.
 
 ## 게임 추가·업데이트
 
