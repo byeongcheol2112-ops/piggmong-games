@@ -11,7 +11,7 @@
 
 | 경로 | 내용 |
 | --- | --- |
-| `index.html` | 게임 선택 랜딩 화면 — 판매중 게임 3종 카드에 `[원스토어에서 열기]`(딥링크 `onestore://common/product/{PID}` + 안내 시트) · `[웹에서 바로 하기]` 듀얼 버튼 |
+| `index.html` | 게임 선택 랜딩 화면 — 판매중 게임 3종 카드에 메인 CTA `[원스토어에서 열기]`(게임 상세 직행 딥링크 `onestore://common/oneplay/webgame/detail/{PID}` + 안내 시트)와 그 아래 작은 서브 버튼 `[웹에서 바로 하기]` |
 | `golf/` | 「OB 나면 또 환생함」 — 프로 골퍼 키우기 (PWA) |
 | `golf/manifest.json` | PWA 매니페스트 (이름·아이콘·딥 그린 테마) |
 | `golf/sw.js` | 오프라인 캐시 서비스워커 |
@@ -36,11 +36,19 @@
 | `tools/qa_tidy_v2.py` | 정리 퍼즐 v2 로컬 QA (390×844 · 솔버 12/12 검증 · 실제 탭 회전+드래그로 스테이지1 클리어 · 스크린샷 `downloads/tidy-v2-qa/`) |
 | `tools/qa_onestore_tidy.py` | 정리 퍼즐 v2 원스토어 페이지 QA (직접 접속·가짜 호스트 iframe·전면/보상형 광고 흐름) |
 | `tools/qa_hub_v2.py` | 허브 듀얼 버튼 QA (390×844·1280×900·안드로이드 UA — 원스토어 딥링크·안내 시트·웹 이동·콘솔 에러 0, 스크린샷 `downloads/piggmong-games-hub-v2*.png`) |
+| `tools/qa_hub_v3.py` | 허브 버튼 개편 QA v3 (390×844·1280×900·안드로이드 UA — 원스토어 직행 딥링크 `common/oneplay/webgame/detail/{PID}`·메인 56px/서브 36px 버튼 계층·안내 시트·웹 이동·콘솔 에러 0, 스크린샷 `downloads/piggmong-games-hub-v3*.png`) |
 
 ## 원스토어 Web 상품 실행 주소
 
 랜딩 카드의 원스토어 PID: 골프 `0001015846` · 카페 `0001015847` · 정리 퍼즐 `0001016001`.
-안드로이드에서는 `onestore://common/product/{PID}` 딥링크(크롬·삼성 인터넷은 `intent://`로 감싸 미설치 시 허브로 폴백)를 시도한 뒤 안내 시트를 띄우고, PC·아이폰에서는 안내 시트에서 `웹에서 바로 하기`로 유도합니다.
+
+### 원스토어 게임 상세 직행 딥링크 (2026-12-26 실기기 검증)
+
+- AI 게임(Web 상품)은 원스토어 앱 게임 상세 화면의 **공유** 링크가 `https://onesto.re/oneplay/{PID}` 이고, 그 주소가 최종적으로 여는 원스토어 앱 딥링크가 **`onestore://common/oneplay/webgame/detail/{PID}`** 입니다. 공기계(SM-F721N)에서 세 게임 모두 원스토어 앱의 해당 게임 상세 화면으로 직행하는 것을 확인했습니다.
+  - 골프 `onestore://common/oneplay/webgame/detail/0001015846` · 카페 `…/0001015847` · 정리 퍼즐 `…/0001016001`
+- 기존 `onestore://common/product/{PID}`(일반 APK 상품용 규격)는 AI 게임에서 원스토어 **메인 화면**으로만 떨어져 폐기했습니다.
+- 안드로이드 크롬·삼성 인터넷에서는 `intent://common/oneplay/webgame/detail/{PID}#Intent;scheme=onestore;S.browser_fallback_url=…;end`로 감싸 실행하고, 앱 미설치 시 `?ones=게임` 폴백 주소로 돌아와 안내 시트를 띄웁니다. PC·아이폰에서는 안내 시트에서 `웹에서 바로 하기`로 유도합니다.
+- 카드 버튼은 `원스토어에서 열기`가 메인 CTA(높이 56px·금색 그라데이션)이고, `웹에서 바로 하기`는 그 아래 작은 서브 버튼(높이 36px·연한 테두리)입니다.
 
 - 골프: <https://byeongcheol2112-ops.github.io/piggmong-games/golf/onestore/>
 - 카페: <https://byeongcheol2112-ops.github.io/piggmong-games/cafe/onestore/>

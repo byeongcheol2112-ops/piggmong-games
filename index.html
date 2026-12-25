@@ -70,16 +70,18 @@ body{
 .cta.disabled{color:var(--dim2);background:rgba(255,255,255,.05);border:1px solid var(--line);cursor:default}
 .cta .arrow{transition:transform .15s ease}
 .a-hover:hover .arrow{transform:translateX(3px)}
-/* ── 듀얼 버튼: 원스토어에서 열기 + 웹에서 바로 하기 ── */
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
-@media (max-width:560px){.actions{grid-template-columns:1fr}}
-.actions .cta{margin-top:0;height:50px;font-size:15.5px;white-space:nowrap}
-.cta .ico{width:18px;height:18px;flex:0 0 18px;display:block}
-.cta.store{color:#132417;background:linear-gradient(180deg,#f6cf62 0%,var(--gold) 55%,var(--gold2) 100%);
+/* ── 버튼: 원스토어에서 열기(메인·크게) + 웹에서 바로 하기(서브·작게) ── */
+.actions{display:flex;flex-direction:column;align-items:stretch;gap:8px;margin-top:18px}
+.actions .cta{margin-top:0;white-space:nowrap}
+.cta .ico{width:20px;height:20px;flex:0 0 20px;display:block}
+.cta.store{height:56px;border-radius:16px;font-size:17px;font-weight:800;
+  color:#132417;background:linear-gradient(180deg,#f6cf62 0%,var(--gold) 55%,var(--gold2) 100%);
   box-shadow:0 10px 24px -10px rgba(240,195,78,.65), inset 0 1px 0 rgba(255,255,255,.55)}
 .cta.store:active{transform:scale(.985);filter:brightness(.97)}
-.cta.web{color:#d5ebdc;background:rgba(255,255,255,.05);border:1px solid var(--line2)}
-.cta.web:hover{background:rgba(255,255,255,.085);border-color:#3d6f54}
+.cta.web{align-self:center;height:36px;min-width:176px;padding:0 18px;border-radius:999px;gap:5px;
+  font-size:13px;font-weight:700;color:var(--dim);background:transparent;border:1px solid var(--line2)}
+.cta.web .arrow{font-size:12px}
+.cta.web:hover{color:#d5ebdc;background:rgba(255,255,255,.05);border-color:#3d6f54}
 .cta.web:active{transform:scale(.985)}
 /* ── 원스토어 안내 시트 ── */
 .store-layer{position:fixed;inset:0;z-index:100;display:flex;align-items:flex-end;justify-content:center}
@@ -151,7 +153,7 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
         <span class="chip">무료 · 광고 없음</span>
       </div>
       <div class="actions">
-        <a class="cta store" href="onestore://common/product/0001015846" data-store="golf" aria-haspopup="dialog">
+        <a class="cta store" href="onestore://common/oneplay/webgame/detail/0001015846" data-store="golf" aria-haspopup="dialog">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 8.5h13l1 11.5h-15l1-11.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 8.5V6.8a3 3 0 0 1 6 0v1.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           원스토어에서 열기
         </a>
@@ -174,7 +176,7 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
         <span class="chip">무료 · 광고 없음</span>
       </div>
       <div class="actions">
-        <a class="cta store" href="onestore://common/product/0001015847" data-store="cafe" aria-haspopup="dialog">
+        <a class="cta store" href="onestore://common/oneplay/webgame/detail/0001015847" data-store="cafe" aria-haspopup="dialog">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 8.5h13l1 11.5h-15l1-11.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 8.5V6.8a3 3 0 0 1 6 0v1.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           원스토어에서 열기
         </a>
@@ -197,7 +199,7 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
         <span class="chip">무료 · 광고 없음</span>
       </div>
       <div class="actions">
-        <a class="cta store" href="onestore://common/product/0001016001" data-store="tidy" aria-haspopup="dialog">
+        <a class="cta store" href="onestore://common/oneplay/webgame/detail/0001016001" data-store="tidy" aria-haspopup="dialog">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 8.5h13l1 11.5h-15l1-11.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 8.5V6.8a3 3 0 0 1 6 0v1.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           원스토어에서 열기
         </a>
@@ -236,9 +238,9 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
 <script>
 (function () {
   var GAMES = {
-    golf: { title: 'OB 나면 또 환생함', phrase: "'OB 나면 또 환생함'을", web: 'golf/' },
-    cafe: { title: '망하면 또 오픈함', phrase: "'망하면 또 오픈함'을", web: 'cafe/' },
-    tidy: { title: '딱 맞게 정리해!', phrase: "'딱 맞게 정리해!'를", web: 'tidy/' }
+    golf: { title: 'OB 나면 또 환생함', web: 'golf/' },
+    cafe: { title: '망하면 또 오픈함', web: 'cafe/' },
+    tidy: { title: '딱 맞게 정리해!', web: 'tidy/' }
   };
   var UA = navigator.userAgent || '';
   var isAndroid = /Android/i.test(UA);
@@ -257,11 +259,11 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
     if (!g) return;
     webEl.setAttribute('href', g.web);
     if (isAndroid) {
-      msgEl.textContent = '안드로이드 원스토어 앱에서 ' + g.phrase + ' 검색해 주세요!';
-      subEl.textContent = '원스토어 앱이 열리지 않았다면 앱 검색창에 게임 이름을 입력해 보세요. 원스토어 앱이 없다면 Play 스토어에서 ‘원스토어’를 설치할 수 있어요.';
+      msgEl.textContent = '원스토어 앱이 열리지 않았다면 아래 [웹에서 바로 하기]로 바로 플레이하세요!';
+      subEl.textContent = '원스토어 앱이 없다면 Play 스토어에서 ‘원스토어’를 설치하거나, 앱 검색창에 ‘' + g.title + '’을 검색해 보세요.';
     } else {
       msgEl.textContent = 'PC·아이폰에서는 원스토어 앱을 열 수 없어요. 아래 [웹에서 바로 하기]로 바로 플레이하세요!';
-      subEl.textContent = '안드로이드 휴대폰에서는 원스토어 앱에서 ' + g.phrase + ' 검색해 주세요!';
+      subEl.textContent = '안드로이드 휴대폰에서는 [원스토어에서 열기]를 누르면 ‘' + g.title + '’ 원스토어 페이지로 바로 이동해요!';
     }
     if (layer.hidden) lastFocus = document.activeElement;
     layer.hidden = false;
