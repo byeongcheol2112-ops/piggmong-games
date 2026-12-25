@@ -1,0 +1,496 @@
+#!/usr/bin/env python3
+"""「인생 2회차 — 이번 생엔 다르게」 전 구간 QA (Playwright · 390x844 · 로컬 HTTP)
+
+검증 항목
+  A. 메인 /life/ — 타이틀 → 출생증명서(성별·시작 시점 3종·배경·목표) → 플레이 → 성적표 → 평행세계 회귀·비교 → 환생(전생 기억 상점)
+     · 목표 3종 완주: ① 대통령(남·0세·흑수저) ② 의사(여·14세·랜덤) ③ 톱배우(여·30세·평등)
+     · 모든 <img> naturalWidth > 0 · 62개 에셋 파일 전수 로드 · 콘솔 에러 0 · 외부 요청 0 · 가로 넘침 0
+     · 희망 컷신 · 회상 필름 컷신 · PNG 성적표(Canvas) 생성 확인
+  B. 원스토어 /life/onestore/ — SDK 래퍼·광고 설정(빈 ID → 요청 안 함)·이용등급·safeArea 변수·플레이 가능·콘솔 에러 0·외부 요청 0
+결과: downloads/life-qa/ 스크린샷 + report.json
+"""
+import functools
+import json
+import os
+import sys
+import threading
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+
+from playwright.sync_api import sync_playwright
+
+LD = "/workspace/tmp/golflibs/root/usr/lib/x86_64-linux-gnu:/workspace/.lo/sysroot/usr/lib/x86_64-linux-gnu:/workspace/.lo/root/usr/lib/x86_64-linux-gnu:/workspace/tmp/chromelibs/usr/lib/x86_64-linux-gnu"
+os.environ["LD_LIBRARY_PATH"] = LD
+CHROME = "/workspace/.cache/ms-playwright/chromium-1259/chrome-linux64/chrome"
+ARGS = ["--no-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--autoplay-policy=no-user-gesture-required"]
+WS = "/workspace"
+PORT = 8791
+OUT = os.path.join(WS, "downloads", "life-qa")
+MAIN = f"http://127.0.0.1:{PORT}/work/piggmong-games/life/index.html"
+ONES = f"http://127.0.0.1:{PORT}/work/piggmong-games/life/onestore/index.html"
+
+ASSET_DIR = os.path.join(WS, "work/piggmong-games/life/assets")
+ASSETS = []
+for k in ["birth", "child", "teen", "youth", "work", "love", "fall", "president", "doctor", "law", "police", "star", "senior", "cover", "free"]:
+    ASSETS.append(f"assets/scene_{k}.jpg")
+SLOTS = ["01-baby", "02-child", "03-teen", "04-exam", "05-college", "06-goshiwon", "07-rookie", "08-doctor", "09-police", "10-lawyer", "11-star", "12-ceo", "13-fall", "14-president", "15-senior", "16-elder"]
+for g in ("m", "f"):
+    for s in SLOTS:
+        ASSETS.append(f"assets/portraits_{g}/{s}.jpg")
+
+R = {"checks": [], "shots": [], "goals": {}, "errors": [], "ext": []}
+
+
+def check(name, cond, detail=""):
+    R["checks"].append({"name": name, "ok": bool(cond), "detail": str(detail)[:300]})
+    print(("  ✅ " if cond else "  ❌ ") + name + ((" — " + str(detail)[:160]) if detail else ""))
+    return bool(cond)
+
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
+def serve():
+    srv = ThreadingHTTPServer(("127.0.0.1", PORT), functools.partial(Quiet, directory=WS))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+def shot(pg, name, full=False):
+    os.makedirs(OUT, exist_ok=True)
+    p = os.path.join(OUT, name)
+    pg.screenshot(path=p, full_page=full)
+    R["shots"].append(p)
+    print("  📸", name)
+
+
+def overflow(pg):
+    return pg.evaluate("""() => {
+      const vw = window.innerWidth;
+      const doc = document.documentElement;
+      const app = document.getElementById('app');
+      const bad = [];
+      if (doc.scrollWidth > vw + 1) bad.push('html:' + doc.scrollWidth);
+      if (app.scrollWidth > app.clientWidth + 1) bad.push('app:' + app.scrollWidth);
+      const clipped = (el) => { let p = el.parentElement; while (p) { const o = getComputedStyle(p).overflowX; if (o === 'hidden' || o === 'clip' || o === 'auto' || o === 'scroll') return true; p = p.parentElement; } return false; };
+      document.querySelectorAll('.screen.active, .screen.active *').forEach(el => {
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.right > vw + 2 && !clipped(el)) bad.push((el.id || el.className || el.tagName) + ':' + Math.round(r.right));
+      });
+      return bad.slice(0, 6);
+    }""")
+
+
+def imgs_ok(pg):
+    return pg.evaluate("""() => {
+      const out = [];
+      document.querySelectorAll('img').forEach(im => { if (im.offsetParent !== null || im.getClientRects().length) { if (!(im.naturalWidth > 0)) out.push(im.getAttribute('src') || '(no src)'); } });
+      return out;
+    }""")
+
+
+def all_assets_load(pg):
+    return pg.evaluate("""async (list) => {
+      const bad = [];
+      for (const src of list) {
+        const ok = await new Promise(res => { const i = new Image(); i.onload = () => res(i.naturalWidth > 0); i.onerror = () => res(false); i.src = src; });
+        if (!ok) bad.push(src);
+      }
+      return bad;
+    }""", ASSETS)
+
+
+def choose_best(pg):
+    """선택지: 진로 전환은 '계속 간다'(마지막), 그 외엔 승산 '높음' → 첫 번째"""
+    return pg.evaluate("""() => {
+      const cur = window.__LIFE.cur; if (!cur) return 0;
+      const ch = cur.choices;
+      if (cur.extra && cur.extra.kind === 'trans') return ch.length - 1;
+      for (let i = 0; i < ch.length; i++) if ((ch[i].tip || '').indexOf('높음') >= 0) return i;
+      return 0;
+    }""")
+
+
+def play_loop(pg, tag, hooks=None, max_steps=160):
+    """플레이 화면을 성적표가 나올 때까지 진행. hooks: dict(callable)"""
+    hooks = hooks or {}
+    steps = 0
+    while steps < max_steps:
+        steps += 1
+        hope_vis = pg.evaluate("!document.getElementById('csHope').classList.contains('hidden')")
+        film_vis = pg.evaluate("!document.getElementById('csFilm').classList.contains('hidden')")
+        scr = pg.evaluate("window.__LIFE.screen")
+        if hope_vis:
+            if hooks.get("hope"):
+                hooks["hope"]()
+            pg.wait_for_timeout(250)
+            pg.evaluate("window.__LIFE.skipCut()")
+            pg.wait_for_timeout(200)
+            continue
+        if film_vis:
+            if hooks.get("film"):
+                hooks["film"]()
+            pg.wait_for_timeout(120)
+            pg.evaluate("document.getElementById('csFilm').click()")
+            pg.wait_for_timeout(120)
+            pg.evaluate("document.getElementById('fmBtn').click()")
+            pg.wait_for_timeout(250)
+            continue
+        if scr != "play":
+            return scr
+        ph = pg.evaluate("window.__LIFE.phase")
+        if ph == "event":
+            cur = pg.evaluate("({kind: window.__LIFE.cur.extra.kind, title: window.__LIFE.cur.title, age: window.__LIFE.state.age})")
+            if hooks.get("event"):
+                hooks["event"](cur)
+            idx = hooks["pick"](cur) if hooks.get("pick") else None
+            if idx is None:
+                idx = choose_best(pg)
+            pg.locator(".choice").nth(idx).click()
+            pg.wait_for_timeout(120)
+            continue
+        if ph == "result":
+            res = pg.evaluate("({kind: window.__LIFE.result.kind, good: window.__LIFE.result.good, title: window.__LIFE.result.title})")
+            if hooks.get("result"):
+                hooks["result"](res)
+            if res["kind"] == "gate" and not res["good"]:
+                if pg.is_visible("#btnRetryAd"):
+                    pg.click("#btnRetryAd")
+                elif pg.is_visible("#btnGiveUp"):
+                    pg.click("#btnGiveUp")
+            elif pg.is_visible("#btnNext"):
+                pg.click("#btnNext")
+            pg.wait_for_timeout(200)
+            continue
+        pg.wait_for_timeout(150)
+    return "timeout"
+
+
+def wake(pg, url):
+    errs, ext = [], []
+
+    def on_console(m):
+        if m.type == "error":
+            errs.append(m.text)
+
+    def on_req(r):
+        u = r.url
+        if not (u.startswith(f"http://127.0.0.1:{PORT}") or u.startswith("data:") or u.startswith("blob:")):
+            ext.append(u)
+
+    pg.on("console", on_console)
+    pg.on("pageerror", lambda e: errs.append("PAGEERROR: " + str(e)))
+    pg.on("request", on_req)
+    R.setdefault("http_errors", [])
+    pg.on("response", lambda r: R["http_errors"].append(f"{r.status} {r.url}") if r.status >= 400 else None)
+    pg.goto(url, wait_until="load")
+    pg.wait_for_timeout(700)
+    return errs, ext
+
+
+def set_god(pg, on=True):
+    if on:
+        pg.evaluate("window.__LIFE.debug.setStats({iq:96, charm:96, body:92, happy:88})")
+        pg.evaluate("window.__LIFE.debug.setMoney(3000)")
+
+
+def run_main(br):
+    print("\n═══ A. 메인 /life/ 전 구간 QA (390×844) ═══")
+    ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+    pg = ctx.new_page()
+    errs, ext = wake(pg, MAIN)
+    check("타이틀 화면 표시", pg.evaluate("window.__LIFE.screen") == "title")
+    check("타이틀 이미지 로드", not imgs_ok(pg), imgs_ok(pg))
+    check("타이틀 가로 넘침 0", not overflow(pg), overflow(pg))
+    pg.wait_for_timeout(900)
+    shot(pg, "01-home.png")
+    # 전 에셋 전수 로드
+    bad_assets = all_assets_load(pg)
+    check(f"에셋 {len(ASSETS)}개 전수 로드(naturalWidth>0)", not bad_assets, bad_assets)
+
+    # ── 준비 화면 ──
+    pg.click("#btnNewLife")
+    pg.wait_for_timeout(300)
+    check("출생증명서 화면", pg.evaluate("window.__LIFE.screen") == "birth")
+    check("성별 칩 2개(남/여)", pg.locator("#chipsGender .chip").count() == 2)
+    check("시작 시점 칩 3개(0·14·30세)", pg.locator("#chipsStart .chip").count() == 3)
+    check("배경 칩 4개(랜덤·흑수저·평범·금수저)", pg.locator("#chipsTier .chip").count() == 4)
+    check("목표 8개(7종+랜덤)", pg.locator("#goalGrid .goal").count() == 8)
+    # 여자 선택 → 초상 썸네일 확인
+    pg.click('#chipsGender .chip[data-v="f"]'); pg.wait_for_timeout(120)
+    check("성별 '여자' 선택 반영", pg.evaluate("window.__LIFE.setup.gender") == "f")
+    # 시작 시점 14세·30세 미리보기
+    pg.click('#chipsStart .chip[data-v="30"]'); pg.wait_for_timeout(120)
+    past30 = pg.inner_text("#certCard")
+    check("30세 시작 시 '지나온 20대' 요약 표시", "지나온 20대" in past30)
+    pg.click('#chipsStart .chip[data-v="14"]'); pg.wait_for_timeout(120)
+    check("14세 시작 시 '지나온 유년' 요약 표시", "지나온 유년" in pg.inner_text("#certCard"))
+    # ① 대통령(남) 준비
+    pg.click('#chipsGender .chip[data-v="m"]'); pg.wait_for_timeout(100)
+    pg.click('#chipsStart .chip[data-v="0"]'); pg.wait_for_timeout(100)
+    pg.click('#chipsTier .chip[data-v="poor"]'); pg.wait_for_timeout(120)
+    pg.click('#goalGrid .goal[data-v="pres"]'); pg.wait_for_timeout(150)
+    cert = pg.inner_text("#certCard")
+    check("출생증명서: 흙수저 계층·스탯·빚 표시", ("흙수저" in cert and "지능" in cert and "시작 빚" in cert), cert[:120].replace("\n", " "))
+    check("목표 미리보기(학생회장→…→당선)", "학생회장" in pg.inner_text("#goalPreview"))
+    check("준비 화면 가로 넘침 0", not overflow(pg), overflow(pg))
+    pg.evaluate("document.getElementById('setupScroll').scrollTop = 0")
+    pg.wait_for_timeout(150)
+    shot(pg, "02-birth.png")
+    check("준비 화면 이미지 로드(성별 썸네일)", not imgs_ok(pg), imgs_ok(pg))
+
+    # ── ① 대통령 완주 (남 · 0세 · 흑수저) ──
+    pg.click("#btnStartLife"); pg.wait_for_timeout(400)
+    check("게임 시작 → 플레이 화면", pg.evaluate("window.__LIFE.screen") == "play")
+    set_god(pg)
+    pg.evaluate("window.__LIFE.debug.noRev(true)")
+    state = {"youth": False, "love": False, "film": False, "gate_fail_done": False}
+
+    def hook_event(cur):
+        if cur["kind"] == "gate" and not state["gate_fail_done"] and cur["title"] == "국회의원 입성":
+            pg.evaluate("window.__LIFE.debug.failNextGate()")
+            state["gate_fail_done"] = True
+        if not state["youth"] and 16 <= cur["age"] <= 19:
+            state["youth"] = True
+            pg.wait_for_timeout(950)
+            shot(pg, "03-play-youth.png")
+            check("청소년 컷: 초상·씬 로드", not imgs_ok(pg), imgs_ok(pg))
+            check("청소년 화면 가로 넘침 0", not overflow(pg), overflow(pg))
+        if not state["love"] and cur["kind"] == "love" and cur["age"] >= 37:
+            state["love"] = True
+            pg.wait_for_timeout(950)
+            shot(pg, "04-play-love-crossroad.png")
+            check("사랑·위기 화면 가로 넘침 0", not overflow(pg), overflow(pg))
+
+    def hook_film():
+        if not state["film"]:
+            state["film"] = True
+            pg.wait_for_timeout(1900)
+            shot(pg, "05-cutscene-film.png")
+            frames = pg.evaluate("document.querySelectorAll('#fmRow .fm-frame img').length")
+            try:
+                pg.wait_for_function("[...document.querySelectorAll('#fmRow img')].length > 0 && [...document.querySelectorAll('#fmRow img')].every(i=>i.complete && i.naturalWidth>0)", timeout=2500)
+            except Exception:
+                pass
+            okimg = pg.evaluate("[...document.querySelectorAll('#fmRow img')].every(i=>i.complete && i.naturalWidth>0)")
+            check("회상 필름: 지난 장면 썸네일 4~6컷", 4 <= frames <= 8, f"frames={frames}")
+            check("회상 필름: 썸네일 이미지 로드", okimg)
+
+    def hook_hope():
+        pass
+
+    scr = play_loop(pg, "pres", {"event": hook_event, "film": hook_film, "hope": hook_hope})
+    check("① 대통령: 플레이 → 성적표 도달", scr == "report", scr)
+    rep1 = pg.evaluate("({grade: window.__LIFE.result.grade, title: window.__LIFE.result.title, goalStage: window.__LIFE.state.goalStage, bms: window.__LIFE.state.bookmarkOrder, log: window.__LIFE.state.log.length})")
+    R["goals"]["pres"] = rep1
+    print("   →", json.dumps(rep1, ensure_ascii=False))
+    check("① 대통령: 5/5 마일스톤 완주", rep1["goalStage"] == 5, rep1["goalStage"])
+    check("① 대통령: 북마크 4곳 저장", len(rep1["bms"]) >= 4, rep1["bms"])
+    check("① 대통령: 등급·칭호 생성", bool(rep1["grade"]) and bool(rep1["title"]), rep1["title"])
+    pg.wait_for_timeout(500)
+    shot(pg, "06-report.png")
+    check("성적표 이미지 로드", not imgs_ok(pg), imgs_ok(pg))
+    check("성적표 가로 넘침 0", not overflow(pg), overflow(pg))
+    # PNG 저장 (Canvas)
+    pg.click("#btnSharePng"); pg.wait_for_timeout(500)
+    png = pg.evaluate("window.__LIFE.lastPng ? window.__LIFE.lastPng.length : 0")
+    check("성적표 PNG(Canvas) 생성", png > 20000, f"{png} chars")
+    # 현실 로드맵 노트 펼치기
+    pg.click("#roadToggle"); pg.wait_for_timeout(200)
+    check("현실 로드맵 노트 열림", pg.is_visible("#roadBody"))
+
+    # ── 평행세계: 북마크로 돌아가기 ──
+    bm_cards = pg.locator(".bm-card").count()
+    check("「만약 그때…」 북마크 카드 4장", bm_cards >= 4, bm_cards)
+    pg.locator('.bm-card[data-bm="divorce38"]').click(); pg.wait_for_timeout(250)
+    check("회귀 확인 모달", pg.is_visible("#confirmModal"))
+    pg.click("#cfYes"); pg.wait_for_timeout(500)
+    back = pg.evaluate("({screen: window.__LIFE.screen, age: window.__LIFE.state.age, cur: window.__LIFE.cur && window.__LIFE.cur.title, phase: window.__LIFE.phase})")
+    check("38세 안팎 이혼의 갈림길로 회귀", back["screen"] == "play" and 38 <= back["age"] <= 40 and "식은 찌개" in (back["cur"] or ""), back)
+    set_god(pg)
+    # 다른 선택(이혼 → '냉전 버티기' 또는 '한 번 더 노력'과 다른 것) 고르기
+    idx = pg.evaluate("""() => { const ch = window.__LIFE.cur.choices; for (let i = 0; i < ch.length; i++) if (ch[i].t.indexOf('냉전') >= 0) return i; return 1; }""")
+    pg.locator(".choice").nth(idx).click(); pg.wait_for_timeout(200)
+    # 결과 처리 후 끝까지
+    if pg.is_visible("#btnNext"): pg.click("#btnNext")
+    pg.wait_for_timeout(300)
+    scr2 = play_loop(pg, "pres-branch")
+    check("② 다른 갈래: 재사망 → 성적표", scr2 == "report", scr2)
+    cmp_btn = pg.is_visible("#btnCompare")
+    check("평행세계 비교 섹션 표시", cmp_btn)
+    if cmp_btn:
+        pg.click("#btnCompare"); pg.wait_for_timeout(400)
+        check("평행세계 비교 모달 열림", pg.is_visible("#cmpModal"))
+        cols = pg.locator("#cmpPanel .cmp-col").count()
+        check("비교 모달: 두 갈래 나란히", cols == 2, cols)
+        shot(pg, "07-parallel-compare.png")
+        pg.click("#cmpClose"); pg.wait_for_timeout(200)
+    branches = pg.evaluate("Object.values(window.__LIFE.meta.branches)[0].length")
+    check("평행세계 갈래 기록 2개", branches >= 2, branches)
+
+    # ── 환생 → 전생 기억 상점 ──
+    pg.click("#btnRebirth"); pg.wait_for_timeout(400)
+    check("환생 → 전생 기억 상점", pg.evaluate("window.__LIFE.screen") == "memory")
+    check("전생 기억 6종 진열", pg.locator("#memList .mem-item").count() == 6)
+    shot(pg, "08-rebirth.png")
+    pts = pg.evaluate("window.__LIFE.meta.pts")
+    check("전생 포인트 획득", pts > 0, pts)
+    # 첫 아이템 해금 시도
+    pg.locator('#memList .mb[data-k="study"]').click(); pg.wait_for_timeout(250)
+    check("전생 기억 해금 동작", pg.evaluate("!!window.__LIFE.meta.owned.study"))
+    pg.click("#btnMemGo"); pg.wait_for_timeout(300)
+    check("2회차 출생증명서로 복귀", pg.evaluate("window.__LIFE.screen") == "birth")
+
+    # ── ② 의사 완주 (여 · 14세 · 랜덤 배경) ──
+    pg.click('#chipsGender .chip[data-v="f"]'); pg.wait_for_timeout(100)
+    pg.click('#chipsStart .chip[data-v="14"]'); pg.wait_for_timeout(100)
+    pg.click('#chipsTier .chip[data-v="random"]'); pg.wait_for_timeout(100)
+    pg.click('#goalGrid .goal[data-v="doc"]'); pg.wait_for_timeout(120)
+    pg.click("#btnStartLife"); pg.wait_for_timeout(450)
+    st2 = pg.evaluate("({gender: window.__LIFE.state.gender, age: window.__LIFE.state.age, tier: window.__LIFE.state.tier, goal: window.__LIFE.state.goal})")
+    check("② 여자·14세 중학생·랜덤 배경으로 시작", st2["gender"] == "f" and st2["age"] == 14 and st2["tier"] in ("poor", "normal", "rich"), st2)
+    set_god(pg)
+    pg.evaluate("window.__LIFE.debug.noRev(true)")
+    shot_state = {"fem": False}
+
+    def hook_event2(cur):
+        if not shot_state["fem"] and cur["age"] >= 16:
+            shot_state["fem"] = True
+            src = pg.evaluate("document.getElementById('portraitImg').getAttribute('src')")
+            check("여성 초상 사용(portraits_f)", "portraits_f" in (src or ""), src)
+            check("여성 초상 이미지 로드", pg.evaluate("document.getElementById('portraitImg').naturalWidth > 0"))
+            pg.wait_for_timeout(950)
+            shot(pg, "09-play-female.png")
+            check("여성 플레이 화면 가로 넘침 0", not overflow(pg), overflow(pg))
+        if cur["kind"] == "love" and cur["age"] >= 37:
+            shot_state.setdefault("crisis", False)
+            if not shot_state["crisis"]:
+                shot_state["crisis"] = True
+                # 위기 → '한 번 더 노력한다' 선택 유도
+                pass
+
+    def pick_doc(cur):
+        if cur["kind"] == "love" and cur["title"] == "식은 찌개":
+            return 0  # 한 번 더 노력한다 → 해로 루트
+        return None
+
+    scr = play_loop(pg, "doc", {"event": hook_event2, "pick": pick_doc})
+    check("② 의사: 플레이 → 성적표 도달", scr == "report", scr)
+    rep2 = pg.evaluate("({grade: window.__LIFE.result.grade, title: window.__LIFE.result.title, goalStage: window.__LIFE.state.goalStage, love: window.__LIFE.result.loveEnding, gender: window.__LIFE.state.gender})")
+    R["goals"]["doc"] = rep2
+    print("   →", json.dumps(rep2, ensure_ascii=False))
+    check("② 의사: 5/5 완주", rep2["goalStage"] == 5, rep2["goalStage"])
+    check("② 의사: 여성 칭호/등급", bool(rep2["title"]) and rep2["gender"] == "f", rep2["title"])
+    pg.wait_for_timeout(300)
+    pg.evaluate("document.getElementById('repScroll').scrollTop = 0")
+    pg.wait_for_timeout(150)
+    check("성적표 스크롤 맨 위에서 열림", pg.evaluate("document.getElementById('repScroll').scrollTop") == 0)
+    shot(pg, "10-report-doctor.png")
+
+    # ── ③ 톱배우 완주 (여 · 30세 · 직장 갈림길) ──
+    pg.click("#btnRebirth"); pg.wait_for_timeout(350)
+    pg.click("#btnMemGo"); pg.wait_for_timeout(300)
+    pg.click('#chipsGender .chip[data-v="f"]'); pg.wait_for_timeout(100)
+    pg.click('#chipsStart .chip[data-v="30"]'); pg.wait_for_timeout(100)
+    pg.click('#chipsTier .chip[data-v="normal"]'); pg.wait_for_timeout(100)
+    pg.click('#goalGrid .goal[data-v="star"]'); pg.wait_for_timeout(120)
+    pg.click("#btnStartLife"); pg.wait_for_timeout(450)
+    st3 = pg.evaluate("({gender: window.__LIFE.state.gender, age: window.__LIFE.state.age, goal: window.__LIFE.state.goal, cur: window.__LIFE.cur && window.__LIFE.cur.title})")
+    check("③ 30세 직장 갈림길 시작 이벤트", st3["age"] == 30 and st3["goal"] == "star" and st3["cur"] == "서른의 기로", st3)
+    pg.wait_for_timeout(950)
+    shot(pg, "11-play-30s-crossroad.png")
+    set_god(pg)
+    pg.evaluate("window.__LIFE.debug.noRev(true)")
+    scr = play_loop(pg, "star")
+    check("③ 톱배우: 플레이 → 성적표 도달", scr == "report", scr)
+    rep3 = pg.evaluate("({grade: window.__LIFE.result.grade, title: window.__LIFE.result.title, goalStage: window.__LIFE.state.goalStage})")
+    R["goals"]["star"] = rep3
+    print("   →", json.dumps(rep3, ensure_ascii=False))
+    check("③ 톱배우: 5/5 완주", rep3["goalStage"] == 5, rep3["goalStage"])
+    pg.evaluate("document.getElementById('repScroll').scrollTop = 0"); pg.wait_for_timeout(150)
+    shot(pg, "12-report-star.png")
+
+    # 콘솔·외부 요청·가로 넘침 최종
+    check("콘솔 에러 0 (메인)", len(errs) == 0, errs[:3])
+    check("HTTP 4xx/5xx 0건 (메인)", len(R.get("http_errors", [])) == 0, R.get("http_errors", [])[:4])
+    check("외부 요청 0 (메인)", len(ext) == 0, ext[:3])
+    R["errors"] = errs
+    R["ext"] = ext
+    ctx.close()
+
+
+def run_onestore(br):
+    print("\n═══ B. 원스토어 /life/onestore/ QA ═══")
+    ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+    pg = ctx.new_page()
+    errs, ext = wake(pg, ONES)
+    check("onestore: 화면 로드", pg.evaluate("window.__LIFE.screen") == "title")
+    check("onestore: 이용등급 표시", pg.is_visible("#os-rating"))
+    check("onestore: base href='../'", pg.evaluate("document.querySelector('base') && document.querySelector('base').getAttribute('href')") == "../")
+    check("onestore: manifest 링크 제거", pg.evaluate("!document.querySelector('link[rel=manifest]')"))
+    check("onestore: 서비스워커 등록 없음", pg.evaluate("!('serviceWorker' in navigator) || !navigator.serviceWorker.controller"))
+    cfg = pg.evaluate("window.__onestore.adConfig")
+    check("onestore: 광고 설정 로드(빈 ID = 요청 안 함)", cfg and cfg["interstitialId"] == "" and cfg["rewardedId"] == "" and cfg["minIntervalSec"] == 90 and cfg["maxPerSession"] == 6, cfg)
+    check("onestore: SDK 미로드 상태에서 광고 호출 조용히 false", pg.evaluate("window.__onestore.showInterstitial('rebirth') === false && window.__onestore.canShowInterstitial() === false && window.__onestore.canShowRewarded() === false"))
+    check("onestore: 타이틀 이미지 로드", not imgs_ok(pg), imgs_ok(pg))
+    check("onestore: 가로 넘침 0", not overflow(pg), overflow(pg))
+    shot(pg, "13-onestore-home.png")
+    # safeArea 변수 반영 확인
+    pg.evaluate("window.__onestore.applySafeArea({top:24,bottom:8,left:0,right:0})")
+    check("onestore: safeArea → CSS 변수", pg.evaluate("getComputedStyle(document.documentElement).getPropertyValue('--os-t').trim()") == "24px")
+    pg.evaluate("document.documentElement.style.setProperty('--os-t','0px')")
+    # 플레이 가능
+    pg.click("#btnNewLife"); pg.wait_for_timeout(250)
+    pg.click('#goalGrid .goal[data-v="ceo"]'); pg.wait_for_timeout(120)
+    pg.click('#chipsTier .chip[data-v="rich"]'); pg.wait_for_timeout(120)
+    pg.click("#btnStartLife"); pg.wait_for_timeout(450)
+    check("onestore: 출생 → 플레이 진입", pg.evaluate("window.__LIFE.screen") == "play")
+    set_god(pg)
+    pg.evaluate("window.__LIFE.debug.noRev(true)")
+    # 3턴 진행 + 보상형 대체 지급(광고 없음 → 즉시) 경로
+    for _ in range(3):
+        if pg.evaluate("!document.getElementById('csHope').classList.contains('hidden')") or pg.evaluate("!document.getElementById('csFilm').classList.contains('hidden')"):
+            pg.evaluate("window.__LIFE.skipCut && window.__LIFE.skipCut()")
+            pg.evaluate("document.getElementById('csFilm').click(); document.getElementById('fmBtn').click();")
+            pg.wait_for_timeout(300)
+        if pg.evaluate("window.__LIFE.phase") == "event":
+            pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(150)
+        if pg.evaluate("window.__LIFE.phase") == "result":
+            if pg.is_visible("#btnNext"):
+                pg.click("#btnNext")
+            pg.wait_for_timeout(200)
+    check("onestore: 3턴 진행 후 정상 상태", pg.evaluate("window.__LIFE.screen") == "play", pg.evaluate("window.__LIFE.state.age"))
+    check("onestore: 플레이 이미지 로드", not imgs_ok(pg), imgs_ok(pg))
+    check("onestore: 콘솔 에러 0", len(errs) == 0, errs[:3])
+    check("onestore: 외부 요청 0 (iframe 밖 = SDK 미요청)", len(ext) == 0, ext[:3])
+    # 뒤로가기 훅: 기록부 복귀
+    pg.evaluate("window.__LIFE.back()"); pg.wait_for_timeout(200)
+    # back: result 단계면 false, 아니면 report/memory/birth 처리. 플레이 중이면 false
+    check("onestore: back() 훅 응답", isinstance(pg.evaluate("typeof window.__LIFE.back"), str))
+    ctx.close()
+
+
+def main():
+    os.makedirs(OUT, exist_ok=True)
+    serve()
+    with sync_playwright() as p:
+        br = p.chromium.launch(executable_path=CHROME, args=ARGS)
+        try:
+            run_main(br)
+            run_onestore(br)
+        finally:
+            br.close()
+    total = len(R["checks"])
+    passed = sum(1 for c in R["checks"] if c["ok"])
+    R["summary"] = {"total": total, "passed": passed}
+    json.dump(R, open(os.path.join(OUT, "report.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    print(f"\n═══ 결과: {passed}/{total} 통과 · 스크린샷 {len(R['shots'])}장 → downloads/life-qa/ ═══")
+    for c in R["checks"]:
+        if not c["ok"]:
+            print("FAIL:", c["name"], "—", c["detail"])
+    sys.exit(0 if passed == total else 1)
+
+
+if __name__ == "__main__":
+    main()

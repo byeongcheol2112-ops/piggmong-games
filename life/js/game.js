@@ -1,0 +1,1232 @@
+/* ═══════════════════════════════════════════════════════════════
+   「인생 2회차 — 이번 생엔 다르게」 게임 엔진 (v1.0)
+   장면 삽화 + 초상 32컷 · 목표 7종 · 이벤트 120+ · 게이트 35 · 사랑 16 · 조언 36
+   ═══════════════════════════════════════════════════════════════ */
+(function () {
+'use strict';
+
+/* ───────── 공용 유틸 ───────── */
+var $ = function (id) { return document.getElementById(id); };
+var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+var pick = function (a) { return a[Math.floor(Math.random() * a.length)]; };
+var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
+var STATN = { iq: '지능', charm: '매력', body: '체력', happy: '행복' };
+var STATI = { iq: '🧠', charm: '✨', body: '💪', happy: '☀️' };
+var NAMES_F = ['수진', '지영', '은지', '하은', '세라', '민주', '유나', '다은', '소희', '채원'];
+var NAMES_M = ['도현', '준호', '민재', '태윤', '성민', '재훈', '현우', '지훈', '우진', '승호'];
+
+function fmtMoney(m) {
+  var neg = m < 0; m = Math.abs(Math.round(m));
+  var s;
+  if (m >= 10000) { var eok = Math.floor(m / 10000), man = m % 10000; s = eok + '억' + (man ? ' ' + man.toLocaleString() + '만' : ''); }
+  else s = m.toLocaleString() + '만';
+  return (neg ? '−' : '') + s + ' 원';
+}
+function todayStr() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function yesterStr() { var d = new Date(Date.now() - 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+function store(k, v) { try { if (v === undefined) { return JSON.parse(localStorage.getItem(k) || 'null'); } localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } return null; }
+
+/* ───────── 데이터 정규화 ───────── */
+var GOALS = window.GOALS, TIERS = window.TIERS, TITLES = window.TITLES, MEMORY_ITEMS = window.MEMORY_ITEMS, STARTS = window.STARTS;
+var LIFE_GATES = window.LIFE_GATES, GATE_REQ = window.LIFE_GATE_REQ, LIFE_LOVE = window.LIFE_LOVE, LIFE_ADVICE = window.LIFE_ADVICE, SPECIAL = window.LIFE_SPECIAL;
+var EV = (window.LIFE_EVENTS || []).map(function (a) {
+  return { id: a[0], amin: a[1], amax: a[2], scene: a[3], stamp: a[4], title: a[5], text: a[6],
+    choices: a[7].map(function (c) { var o = { t: c[0], eff: c[1] || {}, res: c[2] || '' }; if (c[3]) for (var k in c[3]) o[k] = c[3][k]; return o; }),
+    opts: a[8] || {} };
+});
+var ADV = {}; LIFE_ADVICE.forEach(function (a) { ADV[a.id] = a; });
+var TOTAL_GATES = 0; Object.keys(LIFE_GATES).forEach(function (k) { TOTAL_GATES += LIFE_GATES[k].length; });
+
+/* ───────── 사운드 (Web Audio API · 외부 파일 0) ───────── */
+var SFX = (function () {
+  var ctx = null, muted = false;
+  function ac() { if (muted) return null; try { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); return ctx; } catch (e) { return null; } }
+  function noise(c, dur, freq, gain) {
+    var n = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
+    for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
+    var src = c.createBufferSource(); src.buffer = buf;
+    var f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq;
+    var g = c.createGain(); g.gain.value = gain;
+    src.connect(f); f.connect(g); g.connect(c.destination); src.start();
+  }
+  function tone(c, freq, dur, type, gain, when, slide) {
+    var o = c.createOscillator(), g = c.createGain(); o.type = type || 'sine'; o.frequency.value = freq;
+    if (slide) o.frequency.exponentialRampToValueAtTime(slide, c.currentTime + dur);
+    g.gain.setValueAtTime(0.0001, c.currentTime + (when || 0));
+    g.gain.exponentialRampToValueAtTime(gain || 0.15, c.currentTime + (when || 0) + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + (when || 0) + dur);
+    o.connect(g); g.connect(c.destination); o.start(c.currentTime + (when || 0)); o.stop(c.currentTime + (when || 0) + dur + 0.02);
+  }
+  return {
+    setMuted: function (m) { muted = !!m; },
+    isMuted: function () { return muted; },
+    stamp: function () { var c = ac(); if (!c) return; noise(c, 0.18, 500, 0.4); tone(c, 70, 0.2, 'sine', 0.35, 0, 45); },
+    page: function () { var c = ac(); if (!c) return; noise(c, 0.22, 2400, 0.16); },
+    success: function () { var c = ac(); if (!c) return; tone(c, 523.25, 0.5, 'sine', 0.16, 0, 0); tone(c, 659.25, 0.55, 'sine', 0.14, 0.09, 0); tone(c, 783.99, 0.7, 'sine', 0.15, 0.18, 0); },
+    heartbeat: function () { var c = ac(); if (!c) return; tone(c, 55, 0.16, 'triangle', 0.45, 0, 40); tone(c, 55, 0.16, 'triangle', 0.36, 0.24, 40); },
+    bell: function () { var c = ac(); if (!c) return; tone(c, 220, 1.6, 'sine', 0.28, 0, 0); tone(c, 440, 1.2, 'sine', 0.12, 0, 0); tone(c, 660, 0.8, 'sine', 0.05, 0, 0); },
+    ding: function () { var c = ac(); if (!c) return; tone(c, 1600, 0.1, 'sine', 0.14, 0, 0); },
+    brass: function () { var c = ac(); if (!c) return; tone(c, 220, 0.9, 'sine', 0.2, 0, 0); tone(c, 330, 0.9, 'sine', 0.14, 0.05, 0); tone(c, 440, 1.1, 'sine', 0.12, 0.12, 0); },
+    suspend: function () { try { if (ctx && ctx.state === 'running') ctx.suspend(); } catch (e) { } },
+    resume: function () { try { if (ctx && ctx.state === 'suspended' && !muted) ctx.resume(); } catch (e) { } }
+  };
+})();
+
+/* ───────── 메타(전생 기억·최고 기록·스트릭) ───────── */
+var META_KEY = 'life2_meta_v1', BRANCH_KEY = 'life2_branches_v1';
+var meta = store(META_KEY) || {};
+meta.pts = meta.pts || 0;
+meta.owned = meta.owned || {};
+meta.best = meta.best || null;
+meta.sound = meta.sound !== false;
+meta.streak = meta.streak || { last: null, count: 0, total: 0 };
+meta.gender = meta.gender || 'm';
+meta.lives = meta.lives || 0;
+meta.branches = meta.branches || {};
+function saveMeta() { store(META_KEY, meta); }
+SFX.setMuted(!meta.sound);
+
+(function updateStreak() {
+  var t = todayStr();
+  if (meta.streak.last !== t) {
+    meta.streak.count = (meta.streak.last === yesterStr()) ? (meta.streak.count + 1) : 1;
+    meta.streak.last = t;
+    meta.streak.total = (meta.streak.total || 0) + 1;
+    meta.streak.fresh = true;
+    saveMeta();
+  }
+})();
+
+/* ───────── 상태 ───────── */
+var S = {
+  screen: 'title',
+  setup: { gender: meta.gender, startAge: 0, tier: 'random', goal: null },
+  cur: null, phase: 'event', result: null, debugGate: null, softHint: false,
+  filmBusy: false, hopeSkip: null, filmSkip: null
+};
+var st = null;
+
+/* ───────── 화면 전환 ───────── */
+var SCREENS = ['scTitle', 'scBirth', 'scPlay', 'scReport', 'scMemory'];
+function show(name) {
+  S.screen = name;
+  SCREENS.forEach(function (id) { $(id).classList.toggle('active', id === 'sc' + name.charAt(0).toUpperCase() + name.slice(1)); });
+}
+function screenId(n) { return 'sc' + n.charAt(0).toUpperCase() + n.slice(1); }
+function goto(name) { S.screen = name; SCREENS.forEach(function (id) { $(id).classList.toggle('active', id === screenId(name)); }); }
+
+/* ───────── 토스트 ───────── */
+function toast(title, text) {
+  var box = $('toast'), el = document.createElement('div');
+  el.className = 'toast-item';
+  el.innerHTML = '<b>' + title + '</b><div><small>' + (text && text.tag ? text.tag : '') + '</small>' + (text && text.text ? text.text : (text || '')) + '</div>';
+  box.appendChild(el);
+  setTimeout(function () { el.style.transition = 'opacity .4s'; el.style.opacity = '0'; setTimeout(function () { el.remove(); }, 420); }, 3600);
+}
+
+/* ───────── 타이틀 ───────── */
+function renderTitle() {
+  $('titlePts').textContent = meta.pts;
+  var sb = $('streakBadge');
+  if (meta.streak.count > 1) sb.innerHTML = '<span class="sd">生</span>연속 <b>' + meta.streak.count + '일째</b> · 인생 기록부';
+  else sb.innerHTML = '<span class="sd">生</span>오늘의 인생 기록부';
+  $('titleBest').textContent = meta.best ? ('최고 기록: ' + meta.best.grade + ' · “' + meta.best.title + '”') : '최고 기록: 아직 없음';
+  $('btnTitleSound').textContent = meta.sound ? '♪' : '✕';
+  if (meta.streak.fresh) { meta.streak.fresh = false; setTimeout(function () { $('titleStamp').classList.remove('in'); void $('titleStamp').offsetWidth; $('titleStamp').classList.add('in'); SFX.stamp(); }, 250); }
+}
+
+/* ───────── 설정(출생증명서) ───────── */
+var certNo = (Math.floor(Math.random() * 9000000) + 1000000).toLocaleString();
+$('certNo').textContent = String(certNo).replace(/,/g, ' ');
+function rollTier() {
+  var r = Math.random() * 100;
+  return r < TIERS.poor.prob ? 'poor' : r < TIERS.poor.prob + TIERS.normal.prob ? 'normal' : 'rich';
+}
+function startStatsFor(tierKey, startAge) {
+  var t = TIERS[tierKey], s = { iq: t.stats.iq, charm: t.stats.charm, body: t.stats.body, happy: t.stats.happy }, money = t.money;
+  if (startAge === 14) { s.iq += 6; s.charm += 4; s.body += 4; s.happy += 1; }
+  if (startAge === 30) {
+    s.iq += 12; s.charm += 10; s.body += 8;
+    if (tierKey === 'poor') { s.happy += 5; money = 400; }
+    else if (tierKey === 'normal') { s.happy += 0; money = 2500; }
+    else { s.happy += 8; money = 12000; }
+  }
+  return { stats: s, money: money };
+}
+function renderSetup() {
+  var su = S.setup;
+  // 칩 상태
+  [].forEach.call($('chipsGender').children, function (b) { b.classList.toggle('on', b.dataset.v === su.gender); });
+  [].forEach.call($('chipsTier').children, function (b) { b.classList.toggle('on', b.dataset.v === su.tier); });
+  // 시작 시점
+  var cs = $('chipsStart');
+  if (!cs.children.length) {
+    [0, 14, 30].forEach(function (k) {
+      var b = document.createElement('button'); b.className = 'chip col'; b.dataset.v = k;
+      b.innerHTML = '<b>' + STARTS[k].label + '</b><small>' + STARTS[k].desc + '</small>';
+      b.addEventListener('click', function () { su.startAge = k; SFX.page(); renderSetup(); });
+      cs.appendChild(b);
+    });
+  }
+  [].forEach.call(cs.children, function (b) { b.classList.toggle('on', Number(b.dataset.v) === su.startAge); });
+  // 목표
+  var gg = $('goalGrid');
+  if (!gg.children.length) {
+    ['pres', 'doc', 'law', 'pol', 'star', 'ceo', 'free'].forEach(function (k) {
+      var g = GOALS[k], b = document.createElement('button'); b.className = 'goal'; b.dataset.v = k;
+      b.innerHTML = '<span class="ge">' + g.emoji + '</span><span class="gn">' + g.name + '</span>';
+      b.addEventListener('click', function () { su.goal = k; SFX.page(); renderSetup(); });
+      gg.appendChild(b);
+    });
+    var br = document.createElement('button'); br.className = 'goal'; br.dataset.v = 'random';
+    br.innerHTML = '<span class="ge">🎲</span><span class="gn">랜덤</span>';
+    br.addEventListener('click', function () { su.goal = 'random'; SFX.page(); renderSetup(); });
+    gg.appendChild(br);
+  }
+  [].forEach.call(gg.children, function (b) { b.classList.toggle('on', b.dataset.v === su.goal); });
+  var gp = $('goalPreview');
+  if (su.goal === 'random') gp.innerHTML = '🎲 <b>뜻밖의 인생</b> — 일곱 목표 중 하나가 무작위로 정해집니다.';
+  else if (su.goal) { var g = GOALS[su.goal]; gp.innerHTML = g.emoji + ' <b>' + g.name + '</b> — ' + g.ms.map(function (m) { return m.n; }).join(' → ') + ' <span style="color:var(--muted)">(' + g.statName + ')</span>'; }
+  else gp.innerHTML = '이번 생의 목표를 하나 고르세요. 고른 목표에 따라 5개의 관문과 엔딩이 달라집니다.';
+  // 증명서
+  var card = $('certCard');
+  if (su.tier === 'random') {
+    card.innerHTML =
+      '<div class="cert-top"><div class="cert-title">출 생 증 명 서</div><span class="stamp st-navy">미정</span></div>' +
+      '<div class="cert-tier"><span class="em">🎲</span><div><div class="nm">운명의 주사위</div><div class="lb">무작위 뽑기 — 인생은 시작선을 고를 수 없다</div></div></div>' +
+      '<div class="odds"><i style="width:28%;background:#B84535"></i><i style="width:60%;background:#2E6A50"></i><i style="width:12%;background:#C59632"></i></div>' +
+      '<div class="cert-row" style="margin-top:6px"><span class="k">확률</span><span>🥣 흙수저 28% · 🍚 평범 60% · 💎 금수저 12%</span></div>' +
+      '<div class="cert-note">“이번 생은 뽑기의 결과로 시작한다. 어떤 수저가 나와도 목표를 바꾸지는 않는다.”</div>' +
+      (su.startAge ? '<div class="cert-past"><b>' + (su.startAge === 14 ? '14세 · 지나온 유년' : '30세 · 지나온 20대') + '</b><br>' + (su.startAge === 14 ? '유년기는 짧은 회상 두 줄로 지나간다. 중학교 교복을 입고, 그 시절로 다시 돌아간다.' : '학창과 20대는 지나갔다. 이제 30세, 지금 이 자리에서 다시 선택한다.') + '</div>' : '');
+  } else {
+    var t = TIERS[su.tier], ss = startStatsFor(su.tier, su.startAge);
+    var past = su.startAge === 14 ? t.past14 : su.startAge === 30 ? t.past30 : '';
+    card.innerHTML =
+      '<div class="cert-top"><div class="cert-title">출 생 증 명 서</div><span class="stamp ' + (su.tier === 'poor' ? 'st-verm' : su.tier === 'rich' ? 'st-gold' : 'st-green') + '">' + t.name + '</span></div>' +
+      '<div class="cert-tier"><span class="em">' + t.emoji + '</span><div><div class="nm">' + t.name + '</div><div class="lb">' + t.home + '</div></div></div>' +
+      '<div class="cert-rows"><div class="cert-row"><span class="k">부모</span><span>' + t.parents + '</span></div></div>' +
+      '<div class="cert-stats">' + ['iq', 'charm', 'body', 'happy'].map(function (k) { return '<div class="cstat"><span>' + STATN[k] + '</span><b>' + ss.stats[k] + '</b></div>'; }).join('') + '</div>' +
+      '<div class="cert-money"><span>' + (ss.money < 0 ? '시작 빚' : '시작 자산') + '</span><b style="color:' + (ss.money < 0 ? 'var(--verm)' : 'var(--green)') + '">' + fmtMoney(ss.money).replace(' 원', '') + ' 원</b></div>' +
+      '<div class="cert-note">“' + t.note + '”</div>' +
+      (past ? '<div class="cert-past"><b>' + (su.startAge === 14 ? '14세 · 지나온 유년' : '30세 · 지나온 20대') + '</b><br>' + past + '</div>' : '') +
+      (Object.keys(meta.owned).length ? '<div class="cert-past"><b>✦ 전생의 기억</b><br>' + Object.keys(meta.owned).map(function (k) { var it = MEMORY_ITEMS.filter(function (m) { return m.key === k; })[0]; return it.icon + ' ' + it.name; }).join(' · ') + '</div>' : '');
+  }
+}
+
+/* ───────── 인생 시작 ───────── */
+function newLifeState() {
+  var su = S.setup;
+  var tierKey = su.tier === 'random' ? rollTier() : su.tier;
+  var goalKey = su.goal === 'random' ? pick(Object.keys(GOALS)) : su.goal;
+  var ss = startStatsFor(tierKey, su.startAge);
+  var s = {
+    id: 'L' + Date.now() + Math.floor(Math.random() * 999),
+    gender: su.gender, startAge: su.startAge, tier: tierKey, goal: goalKey,
+    age: su.startAge === 30 ? 30 : su.startAge === 14 ? 14 : 6,
+    stats: ss.stats, money: ss.money,
+    goalStage: 0, gateCursor: 0, reqMul: null, retryBonus: 0, switched: false,
+    used: {}, flags: {}, triedTr: {}, log: [], marks: [], adviceSeen: {},
+    love: { path: su.startAge >= 30 ? 'miss' : null, stage: null, crisis: null, crisisDone: 0, engaged: 0, ending: null },
+    rel: { firstLove: null, partner: null, spouse: null, children: [] },
+    bookmarks: {}, bookmarkOrder: [], alive: true, deathAge: 80 + Math.floor(Math.random() * 9),
+    rewinds: 0, bmReturn: null, revs: 0, returning: null
+  };
+  s.stats.iq = clamp(s.stats.iq, 0, 100); s.stats.charm = clamp(s.stats.charm, 0, 100); s.stats.body = clamp(s.stats.body, 0, 100); s.stats.happy = clamp(s.stats.happy, 0, 100);
+  // 전생 기억 적용
+  var owned = meta.owned;
+  if (owned.study) s.stats.iq = clamp(s.stats.iq + 4, 0, 100);
+  if (owned.money) s.money += 300;
+  if (owned.people) { s.stats.charm = clamp(s.stats.charm + 4, 0, 100); s.stats.happy = clamp(s.stats.happy + 3, 0, 100); }
+  if (owned.body) { s.stats.body = clamp(s.stats.body + 6, 0, 100); s.deathAge += 3; }
+  if (owned.time) s.rewinds = 1;
+  // 과거 요약
+  if (su.startAge === 14) {
+    log(s, '유년 회상', TIERS[tierKey].past14);
+  } else if (su.startAge === 30) {
+    log(s, '20대 회상', TIERS[tierKey].past30);
+    s.stats.happy = clamp(s.stats.happy + (TIERS[tierKey].key === 'poor' ? 4 : 0), 0, 100);
+  }
+  if (su.startAge === 30) { s.love.path = 'miss'; }
+  return s;
+}
+function startLife() {
+  if (!S.setup.goal) { toast('🎯', '이번 생의 목표를 하나 고르세요.'); return; }
+  st = newLifeState();
+  meta.lives = (meta.lives || 0) + 1; meta.gender = S.setup.gender; saveMeta();
+  S.softHint = !!meta.owned.hint;
+  S.cur = null; S.result = null; S.phase = 'event';
+  goto('play');
+  renderPlayShell(); updatePlayMeta();
+  SFX.page();
+  if (st.startAge === 30) { openSpecial(SPECIAL.start30, 'bm'); }
+  else { nextStep(); }
+}
+function log(s, title, text) { s.log.push({ age: s.age, t: title, c: text || '' }); }
+function mark(s, scene, title) { if (scene) { s.marks.push({ scene: scene, title: title, age: s.age }); if (s.marks.length > 24) s.marks.shift(); } }
+
+/* ───────── 목표 스탯 · 게이트 ───────── */
+function goalStat(s) {
+  var g = GOALS[s.goal], w = g.statW, v = 0;
+  for (var k in w) v += (s.stats[k] || 0) * w[k];
+  return v;
+}
+function nextGate() {
+  var gs = LIFE_GATES[st.goal];
+  if (st.gateCursor >= gs.length) return null;
+  return gs[st.gateCursor];
+}
+function bigFor(s) {
+  if (s.goal === 'pres' || s.goal === 'law') return SPECIAL.bigPol;
+  if (s.goal === 'ceo' || s.goal === 'free') return SPECIAL.bigBiz;
+  return SPECIAL.bigCareer;
+}
+function pickTransition(s) {
+  if (s.switched) return null;
+  var cands = SPECIAL.trans.filter(function (t) { return t.goal === s.goal && s.age >= t.amin && s.age <= t.amax && !s.triedTr[t.id]; });
+  if (!cands.length) return null;
+  var c = cands[0], p = s.age >= c.amax ? 1 : 0.32;
+  if (Math.random() < p) { s.triedTr[c.id] = 1; return c; }
+  return null;
+}
+function pickGeneral(s) {
+  var pool = EV.filter(function (e) {
+    if (s.used[e.id]) return false;
+    if (s.age < e.amin || s.age > e.amax) return false;
+    var o = e.opts;
+    if (o.tier) { if (typeof o.tier === 'string') { if (o.tier !== s.tier) return false; } else if (o.tier.indexOf(s.tier) < 0) return false; }
+    if (o.sex && o.sex !== s.gender) return false;
+    if (o.req && o.req.flag && s.flags[o.req.flag] !== o.req.val) return false;
+    return true;
+  });
+  if (!pool.length) return null;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+/* ───────── 다음 단계 ───────── */
+function nextStep() {
+  S.phase = 'event'; S.result = null;
+  if (!st || !st.alive) return;
+  if (st.age >= st.deathAge || st.stats.body <= 0) return die();
+  // 1) 목표 게이트
+  var g = nextGate();
+  if (g && st.age >= g.age) return openGate(g);
+  // 2) 사랑 체인
+  for (var i = 0; i < LIFE_LOVE.length; i++) {
+    var lv = LIFE_LOVE[i];
+    if (st.used[lv.id]) continue;
+    if (st.age < lv.amin || st.age > lv.amax) continue;
+    try { if (lv.need(st)) return openLove(lv); } catch (e) { }
+  }
+  // 3) 북마크 ① 수능
+  if (!st.flags.bmExam && st.startAge !== 30 && st.age >= 18 && st.age <= 19) return openSpecial(SPECIAL.exam18, 'bm');
+  // 4) 북마크 ④ 대형 사업·선거
+  if (!st.flags.bmBig && st.startAge !== 30 && st.age >= 44 && st.age <= 48) return openSpecial(bigFor(st), 'bm');
+  // 5) 중도 전환
+  var tr = pickTransition(st);
+  if (tr) return openTrans(tr);
+  // 6) 일반 이벤트
+  var ev = pickGeneral(st);
+  if (ev) return openGeneral(ev);
+  // 남은 이벤트 없음 → 나이 살짝 진행
+  var before = st.age;
+  advanceAge(2);
+  if (st.age === before || st.age >= 86) { st.age = st.deathAge; return die(); }
+  return setTimeout(nextStep, 0);
+}
+function defaultJump(age) { return age < 13 ? 2 : age < 19 ? 1 : age < 30 ? 2 : age < 50 ? 3 : 4; }
+function nextSpecialAge() {
+  var cands = [];
+  var g = nextGate(); if (g) cands.push(g.age);
+  LIFE_LOVE.forEach(function (lv) { if (!st.used[lv.id] && !st.love.ending) cands.push(lv.amin); });
+  if (!st.flags.bmExam && st.startAge !== 30) cands.push(18);
+  if (!st.flags.bmBig && st.startAge !== 30) cands.push(44);
+  cands = cands.filter(function (a) { return a > st.age; });
+  return cands.length ? Math.min.apply(null, cands) : null;
+}
+function advanceAge(jump) {
+  var j = jump || defaultJump(st.age);
+  st.age += j;
+  var ns = nextSpecialAge();
+  if (ns !== null && st.age > ns) st.age = ns;
+  if (st.age > st.deathAge) st.age = st.deathAge;
+}
+
+/* ───────── 초상 선택 ───────── */
+var PRO = { doc: '08-doctor', pol: '09-police', law: '10-lawyer', star: '11-star', ceo: '12-ceo', pres: '14-president', free: null };
+function portraitFor(s) {
+  var age = s.age;
+  if (s.flags.bottom || s.money <= -800 || s.stats.body < 18 && age > 25) return '13-fall';
+  if (age < 6) return '01-baby';
+  if (age < 13) return '02-child';
+  if (age < 17) return '03-teen';
+  if (age < 20) return '04-exam';
+  if (age < 24) return '05-college';
+  var pro = PRO[s.goal]; if (s.goal === 'pres') pro = s.goalStage >= 4 ? '14-president' : (s.goalStage >= 2 ? '12-ceo' : null);
+  if (age < 27) return (s.goalStage >= 1 && pro) ? pro : '06-goshiwon';
+  if (age < 32) return (s.goalStage >= 1 && pro) ? pro : '07-rookie';
+  if (age < 40) return (s.goalStage >= 2 && pro) ? pro : (s.goalStage >= 1 ? '07-rookie' : '06-goshiwon');
+  if (age < 56) return (s.goalStage >= 3 && pro) ? pro : ((s.goalStage >= 2 && pro) ? pro : '07-rookie');
+  if (age < 62) return (s.goal === 'pres' && s.goalStage >= 5) ? '14-president' : '15-senior';
+  if (age < 66) return s.goal === 'pres' && s.goalStage >= 5 ? '14-president' : '15-senior';
+  return '16-elder';
+}
+function portraitSrc(key) { return 'assets/portraits_' + st.gender + '/' + key + '.jpg'; }
+
+/* ───────── 연출: 파티클 · 장면 · 초상 ───────── */
+var PART = { birth: ['dust', 'up'], child: ['petal', 'fall'], teen: ['petal', 'fall'], youth: ['rain', 'fall'], work: ['dust', 'up'], love: ['petal', 'fall'], fall: ['rain', 'fall'], president: ['gold', 'up'], doctor: ['dust', 'up'], law: ['dust', 'up'], police: ['rain', 'fall'], star: ['gold', 'up'], senior: ['leaf', 'fall'], cover: ['dust', 'up'], free: ['petal', 'fall'] };
+function spawnParticles(container, scene, n) {
+  container.innerHTML = '';
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var cfg = PART[scene] || ['dust', 'up'], cls = cfg[0], dir = cfg[1];
+  var count = Math.min(n || 16, 22);
+  for (var i = 0; i < count; i++) {
+    var sp = document.createElement('span');
+    sp.className = 'pt ' + cls + ' ' + dir;
+    sp.style.left = (Math.random() * 100) + '%';
+    if (dir === 'up') sp.style.top = (55 + Math.random() * 45) + '%';
+    sp.style.setProperty('--dx', (Math.random() * 60 - 30) + 'px');
+    sp.style.setProperty('--rot', (Math.random() * 420 - 210) + 'deg');
+    sp.style.setProperty('--dur', (4.5 + Math.random() * 4) + 's');
+    sp.style.setProperty('--delay', (Math.random() * 5) + 's');
+    container.appendChild(sp);
+  }
+}
+var lastScene = null;
+function setScene(sceneKey) {
+  var a = $('sceneA'), b = $('sceneB');
+  var url = 'assets/scene_' + sceneKey + '.jpg';
+  if (lastScene === null) { a.src = url; a.style.opacity = 1; b.src = url; b.style.opacity = 0; lastScene = sceneKey; spawnParticles($('particles'), sceneKey, 16); return; }
+  if (lastScene === sceneKey) {
+    // 같은 장면 연속 → 줌 방향 토글
+    a.classList.toggle('alt'); b.classList.toggle('alt');
+    return;
+  }
+  // 크로스페이드: 앞 레이어(b)에 새 컷을 깔고 페이드 인
+  var showingA = a.style.opacity !== '0' && a.style.opacity !== '';
+  var front = showingA ? a : b, back = showingA ? b : a;
+  back.src = url; back.style.transition = 'opacity .8s ease'; back.style.opacity = 0;
+  back.classList.remove('alt'); void back.offsetWidth; back.classList.add('alt');
+  requestAnimationFrame(function () { back.style.opacity = 1; front.style.opacity = 0; });
+  lastScene = sceneKey; spawnParticles($('particles'), sceneKey, 16);
+}
+function faceTagFor(kind, good) {
+  if (kind === 'gate') return good ? '성취' : '절망';
+  if (kind === 'love') return '설렘';
+  if (kind === 'bm') return '갈림길';
+  if (st.flags.bottom) return '절망';
+  return '';
+}
+
+/* ───────── 플레이 화면 셸 ───────── */
+function renderPlayShell() { }
+function updatePlayMeta() {
+  if (!st) return;
+  var g = GOALS[st.goal];
+  var ms = g.ms, next = nextGate();
+  var label = st.age + '세';
+  if (st.age < 13) label += ' · 유년'; else if (st.age < 17) label += ' · 중학생'; else if (st.age < 20) label += ' · 고등·수험'; else if (st.age < 25) label += ' · 20대'; else if (st.age < 30) label += ' · 사회초년생'; else if (st.age < 50) label += ' · 중년'; else if (st.age < 66) label += ' · 장년'; else label += ' · 노년';
+  $('playAgePill').textContent = label;
+  $('ageFill').style.width = Math.min(100, st.age / 84 * 100) + '%';
+  $('ageTxt').textContent = st.age + ' / 84세';
+  $('goalName').textContent = g.emoji + ' ' + g.name;
+  $('goalDots').innerHTML = ms.map(function (m, i) { return '<i class="' + (i < st.goalStage ? 'on' : '') + '"></i>'; }).join('');
+  $('goalMs').textContent = st.goalStage >= ms.length ? '5/5 완주' : (st.goalStage + 1) + '/' + ms.length + ' ' + ms[st.goalStage].n;
+  $('loveChip').textContent = loveChipText();
+  ['iq', 'charm', 'body', 'happy'].forEach(function (k) { $('playAgePill').parentNode; var el = document.querySelector('.stat-row .st[data-k="' + k + '"] b'); if (el) el.textContent = st.stats[k]; });
+  var mt = $('moneyTxt'); mt.textContent = fmtMoney(st.money) + (st.money < 0 ? '' : ''); mt.classList.toggle('neg', st.money < 0);
+  $('tierMini').textContent = TIERS[st.tier].emoji + ' ' + TIERS[st.tier].name + ' 출신' + (st.switched ? ' · 전환' : '');
+  $('btnPlaySound').textContent = meta.sound ? '♪' : '✕';
+  // 초상
+  var pk = portraitFor(st);
+  var pi = $('portraitImg'), src = portraitSrc(pk);
+  if (pi.getAttribute('data-k') !== src) { pi.src = src; pi.setAttribute('data-k', src); }
+  $('faceTag').textContent = faceTagOf(st).text || '';
+}
+function faceTagOf(s) { return { text: S.faceTag || '' }; }
+function loveChipText() {
+  var l = st.love, rel = st.rel;
+  if (!l) return '';
+  if (l.ending === 'haero' || l.stage === 'haero') return '❤️ 해로 · ' + (rel.spouse ? rel.spouse.name : '');
+  if (l.stage === 'late') return '❤️ 늦은 화해';
+  if (l.stage === 'cold') return '💔 냉전';
+  if (l.stage === 'reunion') return '❤️ 재회 · ' + (rel.firstLove ? rel.firstLove.name : '');
+  if (l.stage === 'remarried') return '❤️ 재혼 · ' + (rel.spouse ? rel.spouse.name : '');
+  if (l.stage === 'divorced') return '💔 이혼';
+  if (l.stage === 'alone_ok' || l.stage === 'alone') return '🌿 혼자의 삶';
+  if (l.stage === 'married') return '❤️ 배우자 ' + (rel.spouse ? rel.spouse.name : '');
+  if (l.stage === 'dating' || l.stage === 'dating2') return '❤️ ' + (rel.partner ? rel.partner.name : '연인');
+  if (l.stage === 'broken') return '💔 이별';
+  if (l.path) return '❤️ 첫사랑의 기억';
+  return '';
+}
+function ensureNames() {
+  var l = st.love;
+  var toName = st.gender === 'm' ? pick(NAMES_F) : pick(NAMES_M);
+  if (l.path && !st.rel.firstLove) st.rel.firstLove = { name: toName, memo: '첫사랑' };
+}
+
+/* ───────── 이벤트 열기 ───────── */
+function tok(t) {
+  if (!t) return '';
+  var m = st && st.gender === 'm';
+  return t.replace(/\{child\}/g, m ? '아들' : '딸').replace(/\{call\}/g, m ? '아빠' : '엄마');
+}
+function showCur(scene, stamp, stampCls, title, text, choices, extra) {
+  S.cur = { scene: scene, stamp: stamp, stampCls: stampCls, title: title, text: tok(text), choices: choices, extra: extra || {} };
+  S.faceTag = extra && extra.kind === 'love' ? '설렘' : extra && extra.kind === 'bm' ? '갈림길' : (extra && extra.kind === 'gate' ? '관문' : '');
+  S.phase = 'event'; S.result = null;
+  setScene(scene);
+  updatePlayMeta();
+  $('vpCap').innerHTML = '<b>' + st.age + '세</b>' + (S.cur.extra.cap || title);
+  renderCard();
+  var card = $('eventCard'); card.scrollTop = 0;
+}
+function openGeneral(ev) {
+  var chs = ev.choices.map(function (c, i) { return { t: c.t, tip: optTip(c), eff: c.eff, res: c.res, raw: c }; });
+  showCur(ev.scene, ev.stamp, '', ev.title, ev.text, chs, { kind: 'event', ev: ev, adv: ev.opts.adv });
+  if (S.softHint && ev.opts.adv) showAdvInline(ev.opts.adv);
+}
+function optTip(c) { return c.tip || ''; }
+function openGate(g) {
+  var gi = st.goalCursor; gi = st.gateCursor;
+  var chs = g.choices.map(function (c) { return { t: c.t, tip: c.tip || '', eff: c.eff, raw: c }; });
+  showCur(g.scene, g.stamp, 'gold', g.title, g.text, chs, { kind: 'gate', ev: g, gi: gi, cap: GOALS[st.goal].name + ' · ' + GOALS[st.goal].ms[gi].n });
+  $('vpCap').innerHTML = '<b>' + st.age + '세 · 관문</b>' + g.title;
+}
+function openLove(lv) {
+  ensureNames();
+  if (lv.bm) saveBookmark(lv.bm, lv.title, lv.id, 'love');
+  var chs = lv.choices.map(function (c) { return { t: c.t, tip: c.tip || '', eff: c.eff, res: c.res, raw: c }; });
+  showCur(lv.scene, lv.stamp, 'verm', lv.title, lv.text, chs, { kind: 'love', ev: lv, bm: lv.bm });
+}
+function openSpecial(ev, as) {
+  if (ev.bm) saveBookmark(ev.bm, ev.title, ev.id, 'special');
+  var chs = ev.choices.map(function (c) { return { t: c.t, tip: c.tip || '', eff: c.eff, res: c.res, raw: c }; });
+  showCur(ev.scene, ev.stamp, 'verm', ev.title, ev.text, chs, { kind: 'bm', ev: ev });
+}
+function openTrans(tr) {
+  var chs = [{ t: tr.t, tip: '전환', eff: { happy: 3, iq: 2 }, res: tr.r, raw: { trans: true } }, { t: '지금 길을 계속 간다', tip: '유지', eff: { iq: 3 }, res: '흔들리는 마음을 접어 두었다. 원래 가던 길이 여전히 내 길이다.', raw: {} }];
+  showCur(tr.scene, tr.stamp, 'verm', tr.title, tr.text, chs, { kind: 'trans', ev: tr });
+}
+function saveBookmark(bm, title, evId, kind) {
+  if (st.bookmarks[bm]) return;
+  var snap = clone(st); snap.snapAge = st.age;
+  st.bookmarks[bm] = { bm: bm, title: title, age: st.age, evId: evId, kind: kind, snap: snap, choiceLabel: null };
+  if (st.bookmarkOrder.indexOf(bm) < 0) st.bookmarkOrder.push(bm);
+}
+
+/* ───────── 카드 렌더 (이벤트 / 결과) ───────── */
+function renderCard() {
+  var c = $('eventCard');
+  if (!S.cur) return;
+  var cur = S.cur, phase = S.phase, res = S.result;
+  if (phase === 'result' && res) S.faceTag = res.kind === 'gate' ? (res.good ? '성취' : '절망') : res.kind === 'love' ? '마음' : (res.kind === 'bm' ? '갈림길' : S.faceTag);
+  var ft = $('faceTag'); if (ft) ft.textContent = S.faceTag || '';
+  if (phase === 'event') {
+    var html = '<div class="card-head"><span class="tag ' + (cur.stampCls || '') + '">' + cur.stamp + '</span><span class="card-title">' + cur.title + '</span></div>';
+    html += '<div class="prose">' + cur.text + '</div>';
+    html += '<div id="advInline"></div>';
+    html += '<div class="choices">';
+    cur.choices.forEach(function (ch, i) {
+      var tipCls = /높음/.test(ch.tip) ? '' : /낮음/.test(ch.tip) ? 'low' : /보통/.test(ch.tip) ? 'mid' : '';
+      html += '<button class="choice" data-i="' + i + '"><span class="no">' + (i + 1) + '</span><span class="ct">' + ch.t + '</span>' + (ch.tip ? '<span class="tip ' + tipCls + '">' + ch.tip + '</span>' : '') + '</button>';
+    });
+    html += '</div>';
+    c.innerHTML = html;
+    [].forEach.call(c.querySelectorAll('.choice'), function (b) { b.addEventListener('click', function () { onChoose(Number(b.dataset.i)); }); });
+    if (S.softHint && cur.extra.adv) showAdvInline(cur.extra.adv);
+  } else if (phase === 'result') {
+    var html2 = '<div class="card-head"><span class="tag ' + (res.good ? 'green' : 'verm') + '">' + (res.kind === 'gate' ? (res.good ? '합격' : '불합격') : res.kind === 'love' ? '마음' : res.kind === 'trans' ? '전환' : '결과') + '</span><span class="card-title">' + (res.title || cur.title) + '</span></div>';
+    html2 += '<div class="result-line ' + (res.good ? '' : 'bad') + '">' + (res.rev ? '<span class="rev-tag ' + res.rev + '">' + (res.rev === 'jackpot' ? '🍀 뜻밖의 대박' : '⚡ 뜻밖의 악재') + '</span><br>' : '') + res.text + '</div>';
+    if (res.deltas && res.deltas.length) {
+      html2 += '<div class="deltas">' + res.deltas.map(function (d) { return '<span class="dl ' + (d.v < 0 ? 'dn' : '') + '">' + d.label + ' ' + (d.v > 0 ? '+' : '') + (d.money ? fmtMoney(d.v) : d.v) + '</span>'; }).join('') + '</div>';
+    }
+    var acts = '<div class="result-acts">';
+    if (res.kind === 'gate' && !res.good) {
+      acts += '<button class="btn-primary" id="btnRetryAd">🔁 재도전 <small style="font-size:11px;font-weight:700;opacity:.8"> (광고 · 승률 +30%)</small></button>';
+      acts += '<button class="btn-ghost" id="btnRetryNext">한 해 뒤 다시</button>';
+      acts += '<button class="btn-ghost" id="btnGiveUp">다음 생에</button>';
+      if (!st.rewindAdUsed) acts += '<button class="btn-ghost" id="btnRewindAd">⏳ 타임머신 되감기 (광고 · 생당 1회)</button>';
+    } else {
+      acts += '<button class="btn-primary" id="btnNext">계속</button>';
+      if (st.rewinds > 0 && res.kind !== 'gate') acts += '<button class="btn-ghost" id="btnRewind">⏳ 되돌리기 ' + st.rewinds + '</button>';
+    }
+    acts += '</div>';
+    html2 += acts;
+    c.innerHTML = html2;
+    if ($('btnNext')) $('btnNext').addEventListener('click', afterResult);
+    if ($('btnRetryAd')) $('btnRetryAd').addEventListener('click', function () { osReward('retry', function (ok) { if (ok) doRetryGate(0.30); }); });
+    if ($('btnRetryNext')) $('btnRetryNext').addEventListener('click', function () { doRetryGate(0.15); });
+    if ($('btnGiveUp')) $('btnGiveUp').addEventListener('click', giveUpGate);
+    if ($('btnRewindAd')) $('btnRewindAd').addEventListener('click', function () { osReward('rewind', function (ok) { if (ok && st.rewinds <= 0) { st.rewindAdUsed = 1; st.rewinds = 1; doRewind(); } }); });
+    if ($('btnRewind')) $('btnRewind').addEventListener('click', doRewind);
+  }
+}
+function showAdvInline(id) {
+  var box = $('advInline'); if (!box || !ADV[id]) return;
+  box.innerHTML = '<div class="adv-inline">💡 <b>전생의 조언</b> — ' + ADV[id].text + '</div>';
+  if (!st.adviceSeen[id]) st.adviceSeen[id] = 1;
+}
+
+/* ───────── 선택 처리 ───────── */
+function onChoose(i) {
+  if (!S.cur || S.phase !== 'event') return;
+  var cur = S.cur, ch = cur.choices[i];
+  // 되돌리기용 스냅샷
+  st._pre = { stats: clone(st.stats), money: st.money, happyLog: st.log.length, loved: clone(st.love), flags: clone(st.flags), goalStage: st.goalStage, gateCursor: st.gateCursor };
+  st._preChoice = i;
+  if (cur.extra.kind === 'gate') return chooseGate(i, ch);
+  if (cur.extra.kind === 'trans') return chooseTrans(i, ch);
+  if (cur.extra.kind === 'love') return chooseLove(i, ch);
+  if (cur.extra.kind === 'bm') return chooseSpecial(i, ch);
+  return chooseGeneral(i, ch);
+}
+function applyEff(s, eff) {
+  var out = [];
+  ['iq', 'charm', 'body', 'happy'].forEach(function (k) {
+    if (eff[k]) { var b = s.stats[k]; s.stats[k] = clamp(b + eff[k], 0, 100); if (s.stats[k] !== b) out.push({ k: k, label: STATN[k], v: s.stats[k] - b }); }
+  });
+  if (eff.money) { s.money += eff.money; out.push({ k: 'money', label: '자산', v: eff.money, money: true }); }
+  return out;
+}
+function reversalRoll(res) {
+  if (S.debugNoRev) return null;
+  var r = Math.random();
+  if (r < 0.05) { res.rev = 'jackpot'; res.deltas = res.deltas.concat(applyEff(st, { money: 150, happy: 4, iq: 2 })); res.text += ' ' + pick(window.JACKPOTS); st.revs++; }
+  else if (r < 0.10) { res.rev = 'mishap'; res.deltas = res.deltas.concat(applyEff(st, { money: -100, happy: -4, body: -2 })); res.text += ' ' + pick(window.MISHAPS); }
+  return res.rev;
+}
+function chooseGeneral(i, ch) {
+  var ev = S.cur.extra.ev, c = ch.raw;
+  st.used[ev.id] = 1;
+  var deltas = applyEff(st, c.eff || {});
+  log(st, ev.title, ch.t);
+  mark(st, ev.scene, ev.title);
+  S.result = { kind: 'event', good: true, title: ev.title, text: ch.res, deltas: deltas };
+  reversalRoll(S.result);
+  S.phase = 'result'; SFX.page(); updatePlayMeta(); renderCard();
+}
+function chooseLove(i, ch) {
+  var lv = S.cur.extra.ev, c = ch.raw;
+  st.used[lv.id] = 1;
+  var deltas = applyEff(st, c.eff || {});
+  if (c.set) Object.assign(st.love, c.set);
+  if (c.flag) st.flags[c.flag] = 1;
+  ensureNames();
+  if (st.love.partner === 1 || st.love.partner === 2 || st.love.partner === 3) { st.rel.partner = { name: st.rel.firstLove ? st.rel.firstLove.name : pick(st.gender === 'm' ? NAMES_F : NAMES_M), memo: st.love.partner === 1 ? '첫사랑' : '두 번째 인연' }; }
+  if (st.love.spouse === 1) st.rel.spouse = { name: st.rel.firstLove ? st.rel.firstLove.name : (st.rel.partner ? st.rel.partner.name : pick(st.gender === 'm' ? NAMES_F : NAMES_M)), memo: '배우자' };
+  if (st.love.spouse === 2 || st.love.spouse === 3) st.rel.spouse = { name: pick(st.gender === 'm' ? NAMES_F : NAMES_M), memo: st.love.spouse === 3 ? '재혼 배우자' : '배우자' };
+  if (st.love.stage === 'reunion' && !st.rel.firstLove) st.rel.firstLove = { name: pick(st.gender === 'm' ? NAMES_F : NAMES_M), memo: '첫사랑' };
+  log(st, lv.title, ch.t);
+  mark(st, lv.scene, lv.title);
+  if (st.bookmarks[lv.bm] && !(st.bmReturn && st.bmReturn.bm === lv.bm)) st.bookmarks[lv.bm].choiceLabel = ch.t;
+  if (lv.bm) { st.bmChoices = st.bmChoices || {}; st.bmChoices[lv.bm] = ch.t; }
+  if (st.returning && st.bmReturn && st.returning === lv.bm) { st.bmReturn.chosenLabel = ch.t; st.returning = null; }
+  S.result = { kind: 'love', good: true, title: lv.title, text: ch.res, deltas: deltas };
+  var hope = (lv.id === 'lv4' || lv.id === 'lv5b') && st.love.stage === 'married';
+  var film = (lv.id === 'lv6' && st.love.crisis === 'divorce') || (lv.id === 'lv7b') || (lv.id === 'lv6' && st.love.crisis === 'cold');
+  S.phase = 'result'; updatePlayMeta();
+  if (hope) { SFX.brass(); playHope(lv.scene, '결혼', '두 사람이 한 가족이 됐다.', '결혼', function () { renderCard(); }); return; }
+  if (film) { SFX.heartbeat(); playFilm(st, lv.id === 'lv6' ? '식탁 위에 남은 두 그릇, 그리고 오래된 침묵.' : '아픈 기억도 지나가면 한 장면이 된다.', '그래도 그날의 너는 최선을 다했어.', function () { renderCard(); }); return; }
+  SFX.ding(); renderCard();
+}
+function chooseSpecial(i, ch) {
+  var ev = S.cur.extra.ev, c = ch.raw;
+  st.used[ev.id] = 1;
+  var deltas = applyEff(st, c.eff || {});
+  if (c.flag) st.flags[c.flag] = 1;
+  if (ev.bm) { st.flags['bm_' + ev.bm] = 1; if (ev.id === 'bm_exam18') st.flags.bmExam = 1; if (ev.bm === 'big') st.flags.bmBig = 1; if (st.bookmarks[ev.bm] && !(st.bmReturn && st.bmReturn.bm === ev.bm)) st.bookmarks[ev.bm].choiceLabel = ch.t; st.bmChoices = st.bmChoices || {}; st.bmChoices[ev.bm] = ch.t; }
+  if (st.returning && st.bmReturn && st.returning === ev.bm) { st.bmReturn.chosenLabel = ch.t; st.returning = null; }
+  log(st, ev.title, ch.t);
+  mark(st, ev.scene, ev.title);
+  S.result = { kind: 'bm', good: true, title: ev.title, text: ch.res, deltas: deltas };
+  S.phase = 'result'; SFX.page(); updatePlayMeta(); renderCard();
+}
+function chooseTrans(i, ch) {
+  var tr = S.cur.extra.ev;
+  if (i === 0) {
+    var deltas = applyEff(st, { happy: 3, iq: 2 });
+    switchGoal(tr.to);
+    st.switched = true;
+    log(st, tr.title, tr.t);
+    mark(st, tr.scene, tr.title);
+    S.result = { kind: 'trans', good: true, title: '진로 전환 → ' + GOALS[tr.to].name, text: tr.r, deltas: deltas };
+  } else {
+    var d2 = applyEff(st, { iq: 3 });
+    log(st, tr.title, '지금 길을 계속 간다');
+    S.result = { kind: 'trans', good: true, title: tr.title, text: '흔들리는 마음을 접어 두었다. 원래 가던 길이 여전히 내 길이다.', deltas: d2 };
+  }
+  S.phase = 'result'; SFX.page(); updatePlayMeta(); renderCard();
+}
+function switchGoal(newKey) {
+  st.goal = newKey;
+  var gs = LIFE_GATES[newKey], n = 0;
+  while (n < gs.length - 1 && gs[n].age <= st.age - 1) n++;
+  st.goalStage = n; st.gateCursor = n; st.reqMul = 0.7;
+}
+
+/* ───────── 게이트 판정 ───────── */
+function chooseGate(i, ch) {
+  var cur = S.cur, g = cur.extra.ev, c = ch.raw, gi = cur.extra.gi;
+  var deltas = applyEff(st, c.eff || {});
+  var req0 = GATE_REQ[gi] != null ? GATE_REQ[gi] : 60;
+  var req = st.reqMul ? req0 * st.reqMul : req0;
+  var stat = goalStat(st);
+  if (st.goal === 'ceo') stat += clamp(st.money / 800, 0, 12);
+  var memB = meta.owned.study ? 0.04 : 0;
+  var p = 0.25 + (stat - req) * 0.02 + (c.bonus || 0) + memB + (st.retryBonus || 0);
+  p = clamp(p, 0.10, 0.95);
+  st.lastProb = p;
+  var win = S.debugGate === 'win' ? true : S.debugGate === 'fail' ? false : (Math.random() < p);
+  S.debugGate = null;
+  st.retryBonus = 0; st.reqMul = null;
+  log(st, g.title, ch.t + (win ? ' → ' + GOALS[st.goal].ms[gi].n : ' (실패)'));
+  mark(st, g.scene, g.title);
+  if (win) {
+    st.goalStage++; st.gateCursor++;
+    S.result = { kind: 'gate', good: true, title: g.title, text: g.win, deltas: deltas, gi: gi };
+    S.phase = 'result'; updatePlayMeta();
+    SFX.brass();
+    playHope(g.scene, 'HOPE ' + (gi + 1), g.win, GOALS[st.goal].msTag[gi], function () { updatePlayMeta(); renderCard(); });
+  } else {
+    S.result = { kind: 'gate', good: false, title: g.title, text: g.lose, deltas: deltas, gi: gi };
+    S.phase = 'result'; updatePlayMeta();
+    SFX.heartbeat();
+    playFilm(st, '그 문은 이번엔 열리지 않았다. 그래도 달려온 길은 사라지지 않는다.', '열여덟의 너는 꽤 괜찮았어.', function () { renderCard(); });
+  }
+}
+function doRetryGate(bonus) {
+  st.retryBonus = bonus;
+  // 같은 게이트를 다시 연다
+  S.debugGate = null;
+  openGate(LIFE_GATES[st.goal][st.gateCursor]);
+}
+function giveUpGate() {
+  st.gateCursor++; // 이 관문은 접고 다음 단계로 (목표 진척 없음)
+  log(st, '한 관문을 접었다', '다음 생에 다시');
+  S.result = null;
+  afterResult();
+}
+function afterResult() {
+  if (!st.alive) return;
+  var r = S.result;
+  if (r && r.kind === 'gate' && r.good) advanceAge(1); else advanceAge(0);
+  S.result = null;
+  nextStep();
+}
+function doRewind() {
+  if (st.rewinds <= 0 || !st._pre) return;
+  var p = st._pre;
+  st.rewinds--; st.stats = clone(p.stats); st.money = p.money; st.log.length = Math.min(st.log.length, p.happyLog); st.love = clone(p.loved); st.flags = clone(p.flags);
+  if (st.result && st.result.kind === 'gate') { st.goalStage = p.goalStage; st.gateCursor = p.gateCursor; }
+  S.result = null; S.phase = 'event';
+  log(st, '⏳ 타임머신', '방금 선택을 되돌렸다');
+  updatePlayMeta(); renderCard();
+  toast('⏳', '타임머신의 기억 — 방금 선택을 되돌렸습니다.');
+}
+
+/* ───────── 시네마틱 ① 희망 '빙글' 컷신 ───────── */
+function playHope(sceneKey, label, text, stampText, done) {
+  var el = $('csHope');
+  $('hpScene').style.backgroundImage = 'url("assets/scene_' + sceneKey + '.jpg")';
+  $('hpStamp').textContent = stampText || '합격';
+  $('hpLabel').textContent = label || 'HOPE';
+  $('hpText').textContent = text || '';
+  spawnParticles($('hpParticles'), sceneKey, 26);
+  // 파티클 상승형 강제
+  [].forEach.call($('hpParticles').children, function (sp, i) {
+    sp.className = 'hp-pt pt ' + (PART[sceneKey] && PART[sceneKey][0] === 'rain' ? 'gold' : (PART[sceneKey] ? PART[sceneKey][0] : 'gold'));
+    sp.style.left = (Math.random() * 100) + '%'; sp.style.top = (35 + Math.random() * 60) + '%';
+    sp.style.setProperty('--dx', (Math.random() * 120 - 60) + 'px');
+    sp.style.setProperty('--dy', -(80 + Math.random() * 180) + 'px');
+    sp.style.setProperty('--rot', (Math.random() * 500 - 250) + 'deg');
+    sp.style.setProperty('--dur', (1.1 + Math.random() * 0.9) + 's');
+    sp.style.setProperty('--delay', (0.15 + Math.random() * 0.55) + 's');
+    sp.style.animation = 'none'; void sp.offsetWidth; sp.style.animation = '';
+  });
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.classList.remove('hidden');
+  var finished = false;
+  function finish() {
+    if (finished) return; finished = true;
+    el.classList.add('hidden'); el.removeEventListener('click', finish); if (S.hopeSkip === finish) S.hopeSkip = null;
+    if (done) done();
+  }
+  S.hopeSkip = finish;
+  el.addEventListener('click', finish);
+  setTimeout(finish, reduced ? 900 : 2200);
+}
+
+/* ───────── 시네마틱 ② 35mm 회상 필름 몽타주 ───────── */
+function filmReelFor(s) {
+  var seen = {}, out = [];
+  s.marks.forEach(function (m) { if (!seen[m.scene] && out.length < 6) { seen[m.scene] = 1; out.push(m); } });
+  if (out.length < 3) {
+    ['birth', 'child', 'teen', 'love', 'fall', 'senior'].forEach(function (k) { var t = { birth: '태어나던 새벽', child: '골목의 해질녘', teen: '교실의 창가', love: '벚꽃길', fall: '비 오는 골목', senior: '한강의 저녁' }; if (!seen[k] && out.length < 4) { seen[k] = 1; out.push({ scene: k, title: t[k], age: null }); } });
+  }
+  return out;
+}
+var FILM_CAPS = ['그래도 그날의 너는 최선을 다했어.', '그 겨울, 네 곁에 누군가 있었잖아.', '열여덟의 너는 꽤 괜찮았어.', '빚더미에서도 너는 밥을 먹고 잠을 잤다.', '그래도 그날의 너는 최선을 다했어.'];
+function playFilm(s, capText, subText, done) {
+  var el = $('csFilm'), row = $('fmRow');
+  var reel = filmReelFor(s);
+  row.innerHTML = reel.map(function (m) {
+    return '<div class="fm-frame"><img src="assets/scene_' + m.scene + '.jpg" alt=""><span>' + (m.age != null ? m.age + '세 · ' : '') + (m.title || '') + '</span></div>';
+  }).join('');
+  // 마지막 칸은 현재 장면
+  var curScene = S.cur ? S.cur.scene : (reel.length ? reel[reel.length - 1].scene : 'cover');
+  row.innerHTML += '<div class="fm-frame"><img src="assets/scene_' + curScene + '.jpg" alt=""><span>지금, 이 순간</span></div>';
+  $('fmCap').innerHTML = '<b>REMEMBER</b>' + (capText || '그래도 그날의 너는 최선을 다했어.') + (subText ? '<br><span style="font-size:12.5px;color:#c9b68c">' + subText + '</span>' : '');
+  var btn = $('fmBtn');
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  el.classList.remove('hidden');
+  btn.classList.add('hidden');
+  // 애니메이션 재시작
+  var row2 = row; row2.style.animation = 'none'; void row2.offsetWidth; row2.style.animation = '';
+  var finished = false, btnShown = false;
+  function showBtn() { if (btnShown) return; btnShown = true; btn.classList.remove('hidden'); }
+  function finish() {
+    if (finished) return; finished = true;
+    el.classList.add('hidden'); el.removeEventListener('click', onTap); btn.removeEventListener('click', onBtn);
+    if (S.filmSkip === finish) S.filmSkip = null;
+    if (done) done();
+  }
+  function onTap() { if (btnShown) finish(); else { showBtn(); } }
+  function onBtn(e) { e.stopPropagation(); finish(); }
+  el.addEventListener('click', onTap);
+  btn.addEventListener('click', onBtn);
+  S.filmSkip = finish;
+  setTimeout(showBtn, reduced ? 300 : 2850);
+}
+
+/* ───────── 사망 · 성적표 ───────── */
+function die() {
+  if (!st.alive) return;
+  st.alive = false;
+  S.cur = null;
+  SFX.bell();
+  var lastCap = st.age >= st.deathAge && st.stats.body > 0 ? '강에 해가 지면, 지나온 봄들이 한꺼번에 떠오른다. 찻잔에서 김이 오르고, 그 사람은 오늘도 살아 있다.' : '숨이 멎는 순간, 인생이 한 편의 영화처럼 스쳐 지나간다.';
+  updatePlayMeta();
+  var go = function () { computeResult(); renderReport(); goto('report'); var rs = $('repScroll'); rs.scrollTop = 0; setTimeout(function () { rs.scrollTop = 0; }, 60); SFX.stamp(); };
+  // 사망도 회상 필름으로
+  if (S.fastDeath) { go(); return; }
+  playFilm(st, lastCap, '향년 ' + st.age + '세 — 이번 생의 마지막 장면', go);
+}
+function loveEndingOf(s) {
+  var l = s.love;
+  if (l.stage === 'haero') return 'haero';
+  if (l.stage === 'late') return 'late';
+  if (l.stage === 'cold') return 'cold';
+  if (l.stage === 'reunion') return 'reunion';
+  if (l.stage === 'alone_ok' || l.stage === 'alone') return 'alone_ok';
+  if (l.stage === 'remarried') return 'remarried';
+  if (l.stage === 'divorced') return 'divorced';
+  if (l.stage === 'married') return 'married';
+  if (l.stage === 'broken') return 'broken';
+  if (l.stage === 'dating' || l.stage === 'dating2') return 'dating';
+  return s.love.path ? 'firstlove' : 'none';
+}
+var LOVE_SCORE = { haero: 10, late: 7, reunion: 9, alone_ok: 6, remarried: 5, married: 4, cold: 2, dating: 3, divorced: 1, broken: 1, firstlove: 1, none: 0 };
+function titleFor(s, ge) {
+  var g = s.goal, le = ge.loveEnding;
+  if (s.goalStage >= 5) {
+    if (g === 'pres') return s.tier === 'poor' ? '흙수저 출신 제21대 대통령' : '제21대 대통령, 이 나라의 꼭대기';
+    if (g === 'doc') return '밤샘 끝에 흰 가운을 입은 사람';
+    if (g === 'law') return '법정의 스물아홉 번째 봄';
+    if (g === 'pol') return '밤거리를 지킨 사람';
+    if (g === 'star') return '스포트라이트 끝까지 걸어간 배우';
+    if (g === 'ceo') return s.tier === 'poor' ? '골목의 전설, 노숙자→재벌' : '재계 1위 그룹 회장';
+    if (g === 'free') return '아무것도 소유하지 않고 다 가진 사람';
+  }
+  if (le === 'haero') return '첫사랑과 50년을 손잡고 걸은 사람';
+  if (le === 'reunion') return '오십 년 만에 다시 잡은 손';
+  if (le === 'late') return '이혼을 돌이킨 늦은 화해의 주인공';
+  if (le === 'cold') return '성공했지만 끝내 마음을 놓친 사람';
+  if (le === 'alone_ok') return '혼자여도 인생을 다 채운 사람';
+  if (s.switched) return '꿈을 바꿀 용기가 있었던 사람';
+  if (s.goalStage >= 4) return '꿈의 문턱에서 손잡이를 잡은 사람';
+  if (s.goalStage === 3) return '꿈의 중턱까지 올라간 사람';
+  if (s.goalStage === 2) return '방향을 찾은 사람';
+  if (s.goalStage === 1) return '다시 일어선 사람';
+  if (s.tier === 'rich') return '황금 우리에 갇혔던 재벌 3세';
+  if (s.tier === 'normal') return '평범한 회사원의 조용한 승리';
+  if (s.tier === 'poor') return '흙수저, 끝까지 버틴 사람';
+  return '이번 생을 끝까지 살아낸 사람';
+}
+function computeResult() {
+  var le = loveEndingOf(st);
+  st.love.ending = le;
+  var avg = (st.stats.iq + st.stats.charm + st.stats.body + st.stats.happy) / 4;
+  var score = st.goalStage * 13 + avg * 0.25 + (LOVE_SCORE[le] || 0) + (st.switched ? 2 : 0);
+  score = clamp(score, 0, 100);
+  var grade = score >= 93 ? 'S+' : score >= 85 ? 'S' : score >= 75 ? 'A' : score >= 62 ? 'B' : score >= 48 ? 'C' : score >= 34 ? 'D' : 'F';
+  var title = titleFor(st, { loveEnding: le });
+  var g = GOALS[st.goal];
+  var sum1;
+  if (st.goalStage >= 5) sum1 = TIERS[st.tier].name + ' 출신, ' + g.name + '의 꿈을 끝까지 이뤄냈다 — “' + g.ms[4].n + '”.';
+  else if (st.goalStage >= 3) sum1 = TIERS[st.tier].name + ' 출신, ' + g.name + '의 꿈을 ' + st.goalStage + '단계까지 밀어붙였다. 마지막 문은 다음 생의 몫이다.';
+  else if (st.goalStage >= 1) sum1 = TIERS[st.tier].name + ' 출신이지만 ' + g.name + '의 길에 ' + st.goalStage + '번의 발자국을 남겼다.';
+  else sum1 = TIERS[st.tier].name + ' 출신으로 태어나 ' + g.name + '을 꿈꿨지만, 문 앞에서 돌아섰다.';
+  var sum2 = {
+    haero: '첫사랑과 끝까지 손을 잡고 ' + st.age + '년의 계절을 걸었다.',
+    reunion: '반세기가 지난 뒤에야 다시 잡은 손 — 늦은 봄이 오래 남았다.',
+    late: '이혼을 돌이킨 늦은 화해 — 오래된 식탁에 다시 두 그릇이 놓였다.',
+    cold: '성공은 했지만, 마지막 밤 식탁엔 늘 한 사람이 비어 있었다.',
+    alone_ok: '사랑 없이도 인생은 충분히 넓었다. 혼자의 계절을 다 채웠다.',
+    remarried: '한 번의 이별 끝에 새 가족을 만나 다시 웃는 법을 배웠다.',
+    married: '한 사람과 오래 결혼 생활을 이어 갔다.',
+    divorced: '한때 한 가족이었던 사람과 다른 길을 걸었다.',
+    dating: '끝내 마음을 정하지 못한 채, 곁에 사람을 두고 살았다.',
+    broken: '이별의 상처를 안고 각자의 계절로 흩어졌다.',
+    firstlove: '첫사랑의 기억 하나를 평생의 책갈피로 남겼다.',
+    none: '사랑은 오지 않았고, 그 시간 내내 자신과 살았다.'
+  }[le];
+  var sum3 = st.age + '세에 눈을 감았다. 자산 ' + fmtMoney(st.money).replace(' 원', '') + '만 원, 행복 ' + st.stats.happy + '. 남은 것은 ' + (st.goalStage >= 4 ? '‘' + g.ms[st.goalStage - 1].n + '’이라는 이름' : (le === 'haero' || le === 'late' ? '곁에 있던 손 하나' : '지나온 장면들')) + '이다.';
+  var pts = 1 + st.goalStage + (grade === 'S+' ? 1 : 0);
+  st.result = { grade: grade, score: Math.round(score), title: title, summary: [sum1, sum2, sum3], pts: pts, loveEnding: le, deathAge: st.age, cause: st.stats.body <= 0 ? '건강' : '노환' };
+  // 전생 포인트 지급 · 최고 기록
+  meta.pts += pts; saveMeta();
+  if (!meta.best || score > meta.best.score) { meta.best = { grade: grade, title: title, score: Math.round(score) }; saveMeta(); }
+  recordBranch();
+}
+function recordBranch() {
+  var r = st.result;
+  var arr = meta.branches[st.id] || [];
+  arr.push({
+    bm: st.bmReturn ? st.bmReturn.bm : null,
+    bmTitle: st.bmReturn ? st.bmReturn.bmTitle : null,
+    origChoice: st.bmReturn ? st.bmReturn.origChoice : null,
+    chosen: st.bmReturn ? st.bmReturn.chosenLabel : null,
+    grade: r.grade, score: r.score, title: r.title, summary: r.summary.slice(), age: r.deathAge,
+    goal: GOALS[st.goal].name, at: Date.now(), choices: clone(st.bmChoices || {})
+  });
+  meta.branches[st.id] = arr; saveMeta();
+}
+
+/* ───────── 성적표 렌더 ───────── */
+function renderReport() {
+  var r = st.result, box = $('repScroll');
+  var g = GOALS[st.goal];
+  var gcls = /^(S|A)/.test(r.grade) ? '' : /^B/.test(r.grade) ? 'g2' : /^[CD]/.test(r.grade) ? 'g3' : 'g4';
+  var html = '';
+  html += '<div class="rep-head"><div class="rep-death">' + (r.cause === '건강' ? '건강이 멎어' : '긴 생을 마치고') + ' · ' + (st.gender === 'm' ? '남자' : '여자') + '</div><div class="rep-age">향년 ' + r.deathAge + '세</div><span class="stamp st-ink rep-stamp">사망</span></div>';
+  html += '<div class="rep-main"><div class="grade-box ' + gcls + '">' + r.grade + '</div><div class="rep-title"><div class="lb">TITLE · 칭호</div><h2>' + r.title + '</h2><div class="sc">인생 점수 ' + r.score + ' · ' + g.emoji + ' ' + g.name + ' ' + st.goalStage + '/5 · ' + TIERS[st.tier].emoji + ' ' + TIERS[st.tier].name + ' 출신' + (st.switched ? ' · 진로 전환' : '') + '</div></div></div>';
+  html += '<div class="rep-sum">' + r.summary.map(function (l) { return '<p>' + l + '</p>'; }).join('') + '</div>';
+  html += '<div class="rep-grid">' + ['iq', 'charm', 'body', 'happy'].map(function (k) { return '<div class="st"><span>' + STATN[k] + '</span><b>' + st.stats[k] + '</b></div>'; }).join('') + '</div>';
+  html += '<div class="rep-meta"><span>자산 <b>' + fmtMoney(st.money) + '</b></span><span>' + (st.gender === 'm' ? '남자' : '여자') + ' · ' + STARTS[st.startAge].label.split(' ')[0] + '부터 · 전생 기억 ✦' + (Object.keys(meta.owned).length) + '</span><span>연대 <b>' + st.log.length + '장면</b></span></div>';
+  html += '<div class="rep-pts">✦ 전생 포인트 +' + r.pts + ' <span style="font-size:11.5px;font-weight:700;color:var(--goldD)">(보유 ' + meta.pts + ')</span></div>';
+
+  // 연대표
+  html += '<div class="rep-sec"><div class="rep-sec-h">📜 인생 연대표 <small>나이 · 한 줄</small></div><div style="background:var(--card);border:1px solid var(--line2);border-radius:14px;padding:6px 12px">';
+  var tl = st.log.slice(0, 14);
+  html += tl.map(function (l) { return '<div class="tl-item"><span class="ag">' + l.age + '세</span><span class="tx"><b>' + l.t + '</b>' + (l.c ? ' — ' + l.c : '') + '</span></div>'; }).join('');
+  if (st.log.length > 14) html += '<div class="tl-item"><span class="ag">…</span><span class="tx">외 ' + (st.log.length - 14) + '장면</span></div>';
+  html += '</div></div>';
+
+  // 평행세계 비교 (2개 이상 갈래)
+  var branches = meta.branches[st.id] || [];
+  html += '<div class="rep-sec"><div class="rep-sec-h">🔀 평행세계 <small>이 생에서 갈라진 갈래 ' + branches.length + '개</small></div>';
+  if (branches.length >= 2) {
+    var A = branches[branches.length - 2], B = branches[branches.length - 1];
+    html += '<div class="cmp-row" style="margin-bottom:8px">' +
+      '<div class="cmp-col"><div class="cl">갈래 1 · 원래</div><div class="cg">' + A.grade + '</div><div class="ct">' + A.title + '</div><div class="cc">' + A.summary[0] + '</div>' + ((A.chosen || (B.bm && A.choices ? A.choices[B.bm] : null)) ? '<div class="chosen">선택: ' + (A.chosen || A.choices[B.bm]) + '</div>' : '') + '</div>' +
+      '<div class="cmp-col win"><div class="cl">갈래 2 · 이번</div><div class="cg">' + B.grade + '</div><div class="ct">' + B.title + '</div><div class="cc">' + B.summary[0] + '</div>' + (B.chosen ? '<div class="chosen">선택: ' + B.chosen + '</div>' : '') + '</div>' +
+      '</div><button class="btn-ghost" id="btnCompare" style="width:100%">🔀 두 갈래 나란히 비교하기</button>';
+  } else {
+    html += '<div class="cmp-card" style="font-size:12.5px;line-height:1.6;color:var(--ink2)">아직 갈래가 하나입니다. 아래 「만약 그때…」에서 다른 선택을 살아보면, 두 인생이 이 자리에 나란히 놓입니다.</div>';
+  }
+  html += '</div>';
+
+  // 북마크 4곳
+  html += '<div class="rep-sec"><div class="rep-sec-h">🔀 만약 그때 다른 선택을 했다면? <small>탭해서 그 순간으로</small></div>';
+  var bms = st.bookmarkOrder.map(function (k) { return st.bookmarks[k]; });
+  if (!bms.length) html += '<div class="cmp-card" style="font-size:12.5px;color:var(--ink2)">이 생에는 남겨진 갈림길이 없습니다.</div>';
+  bms.forEach(function (b) {
+    html += '<button class="bm-card ' + (b.returned ? 'done' : '') + '" data-bm="' + b.bm + '"><span class="bi">' + (b.bm === 'exam18' ? '📚' : b.bm === 'love17' ? '🌸' : b.bm === 'divorce38' ? '💔' : '🏛️') + '</span><span class="bt"><b>' + b.age + '세 · ' + b.title + '</b><small>' + (b.choiceLabel ? '내 선택: ' + b.choiceLabel : '그 순간으로 돌아가기') + '</small></span><span class="ba">' + (b.returned ? '다른 갈래 생존' : '돌아가기 ›') + '</span></button>';
+  });
+  html += '</div>';
+
+  // 현실 로드맵 노트
+  var rd = g.road;
+  html += '<div class="rep-sec"><div class="road"><button class="road-toggle" id="roadToggle"><span>📋 현실 로드맵 노트 — ' + g.name + '</span><span id="roadArrow" style="font-size:12px;color:var(--muted)">펼치기 ▾</span></button>' +
+    '<div class="road-body hidden" id="roadBody">' +
+    '<div class="road-row"><span class="rk">중학교</span><span>' + rd.mid + '</span></div>' +
+    '<div class="road-row"><span class="rk">고등학교</span><span>' + rd.high + '</span></div>' +
+    '<div class="road-row"><span class="rk">진학·시험</span><span>' + rd.path + '</span></div>' +
+    '<div class="road-row"><span class="rk">난관·돌파</span><span>' + rd.tip + '</span></div>' +
+    '<div class="road-adv"><div style="font-weight:800;color:var(--ink);font-size:12.5px;margin-bottom:4px">💡 전생의 조언 ' + LIFE_ADVICE.length + '가지 중 이번 생에 스쳐 간 것들</div>' +
+    LIFE_ADVICE.filter(function (a) { return st.adviceSeen[a.id]; }).map(function (a) { return '<div><b>' + a.tag + '</b>' + a.text + '</div>'; }).join('') +
+    (Object.keys(st.adviceSeen).length ? '' : '<div style="color:var(--muted)">이번 생에서 마주친 조언이 없습니다.</div>') +
+    '</div></div></div></div>';
+
+  // 버튼
+  html += '<div class="rep-acts"><button class="btn-primary" id="btnRebirth">🔁 다음 생으로 환생하기</button>' +
+    '<div class="row2"><button class="btn-ghost" id="btnSharePng">📋 성적표 PNG 저장</button><button class="btn-ghost" id="btnTitleGo">🏠 기록부로</button></div></div>';
+  html += '<div class="fine-note">현실 제도·수치는 2026년 12월 기준이며 대학별 입결·요강은 해마다 달라질 수 있습니다.<br>인생 2회차 — 이번 생엔 다르게 · 피그몽 게임즈</div>';
+  box.innerHTML = html;
+  box.scrollTop = 0;
+
+  // 이벤트 바인딩
+  $('roadToggle').addEventListener('click', function () { var b = $('roadBody'); b.classList.toggle('hidden'); $('roadArrow').textContent = b.classList.contains('hidden') ? '펼치기 ▾' : '접기 ▴'; SFX.page(); });
+  $('btnSharePng').addEventListener('click', function () { downloadReportPng(); });
+  $('btnRebirth').addEventListener('click', doRebirth);
+  $('btnTitleGo').addEventListener('click', function () { renderTitle(); goto('title'); });
+  if ($('btnCompare')) $('btnCompare').addEventListener('click', openCompare);
+  [].forEach.call(box.querySelectorAll('.bm-card'), function (b) { b.addEventListener('click', function () { askReturn(b.dataset.bm); }); });
+}
+function openCompare() {
+  var arr = meta.branches[st.id] || []; if (arr.length < 2) return;
+  var A = arr[arr.length - 2], B = arr[arr.length - 1];
+  $('cmpPanel').innerHTML = '<h3>🔀 평행세계 비교</h3><div class="mh-sub">' + (B.bmTitle || A.bmTitle || '갈림길') + ' — 같은 순간, 다른 선택</div>' +
+    '<div class="cmp-row">' +
+    '<div class="cmp-col"><div class="cl">갈래 1</div><div class="cg">' + A.grade + '</div><div class="ct">' + A.title + '</div>' +
+    '<div class="cc">' + A.summary.join(' ') + '</div>' +
+    ((A.chosen || (B.bm && A.choices ? A.choices[B.bm] : null)) ? '<div class="chosen">선택: ' + (A.chosen || A.choices[B.bm]) + '</div>' : '') + '</div>' +
+    '<div class="cmp-col win"><div class="cl">갈래 2</div><div class="cg">' + B.grade + '</div><div class="ct">' + B.title + '</div>' +
+    '<div class="cc">' + B.summary.join(' ') + '</div>' +
+    (B.chosen ? '<div class="chosen">선택: ' + B.chosen + '</div>' : '') + '</div>' +
+    '</div>' +
+    '<div style="font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.5;text-align:center">같은 출생·같은 스탯, 갈림길 하나에서 다른 선택을 한 두 인생입니다.</div>' +
+    '<button class="btn-primary" id="cmpClose" style="margin-top:12px;min-height:46px;font-size:15px">닫기</button>';
+  $('cmpModal').classList.remove('hidden');
+  $('cmpClose').addEventListener('click', function () { $('cmpModal').classList.add('hidden'); });
+}
+function askReturn(bm) {
+  var b = st.bookmarks[bm]; if (!b) return;
+  $('cfTitle').textContent = '🔀 ' + b.age + '세 · ' + b.title;
+  $('cfText').innerHTML = '그 순간으로 돌아가 다른 선택으로 다시 살아봅니다.<br>지금까지의 인생은 <b>평행세계 갈래 1</b>로 보관됩니다.';
+  $('confirmModal').classList.remove('hidden');
+  var yes = $('cfYes'), no = $('cfNo');
+  function close() { $('confirmModal').classList.add('hidden'); yes.onclick = null; no.onclick = null; }
+  no.onclick = close;
+  yes.onclick = function () { close(); osReward('bookmark', function (ok) { if (ok) doReturn(bm); }); };
+}
+function doReturn(bm) {
+  var b = st.bookmarks[bm]; if (!b) return;
+  var snap = clone(b.snap);
+  snap.bmReturn = { bm: bm, bmTitle: b.title, origChoice: b.choiceLabel, chosenLabel: null };
+  snap.returning = bm;
+  snap.rewinds = st.rewinds;
+  snap.bookmarks = snap.bookmarks || {};
+  snap.bookmarks[bm] = { bm: b.bm, title: b.title, age: b.age, evId: b.evId, kind: b.kind, snap: null, choiceLabel: b.choiceLabel, returned: true };
+  snap.bookmarkOrder = snap.bookmarkOrder || []; if (snap.bookmarkOrder.indexOf(bm) < 0) snap.bookmarkOrder.push(bm);
+  if (st.bookmarks && st.bookmarks[bm]) st.bookmarks[bm].returned = true;
+  // 앞서 만든 다른 북마크 선택은 스냅샷에 그대로 남아 있음
+  st = snap;
+  S.result = null; S.phase = 'event';
+  goto('play');
+  toast('🔀', b.age + '세 · ' + b.title + '로 돌아왔습니다. 다른 선택으로 살아보세요.');
+  SFX.page();
+  // 같은 이벤트를 다시 연다
+  if (b.kind === 'love') { var lv = LIFE_LOVE.filter(function (x) { return x.id === b.evId; })[0]; if (lv) { lv.used = lv.used; st.used[lv.id] = 0; return openLove(lv); } }
+  if (b.kind === 'special') { var sp = SPECIAL.exam18.id === b.evId ? SPECIAL.exam18 : (SPECIAL.start30.id === b.evId ? SPECIAL.start30 : (SPECIAL.bigBiz.id === b.evId ? SPECIAL.bigBiz : SPECIAL.bigPol.id === b.evId ? SPECIAL.bigPol : SPECIAL.bigCareer)); st.used[sp.id] = 0; return openSpecial(sp, 'bm'); }
+  nextStep();
+}
+function downloadReportPng() {
+  var r = st.result, g = GOALS[st.goal];
+  var W = 720, H = 1080, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  var x = cv.getContext('2d');
+  x.fillStyle = '#F6F1E7'; x.fillRect(0, 0, W, H);
+  x.strokeStyle = '#C59632'; x.lineWidth = 4; x.strokeRect(22, 22, W - 44, H - 44);
+  x.strokeStyle = 'rgba(197,150,50,.45)'; x.lineWidth = 1.5; x.strokeRect(32, 32, W - 64, H - 64);
+  x.fillStyle = '#7a8494'; x.font = '700 20px "Noto Sans KR", sans-serif'; x.textAlign = 'center';
+  x.fillText('LIFE RECORD · 인생 성적표', W / 2, 84);
+  x.fillStyle = '#162338'; x.font = '900 46px "Noto Serif KR", Georgia, serif';
+  x.fillText('향년 ' + r.deathAge + '세', W / 2, 146);
+  // 등급 박스
+  x.save(); x.translate(150, 236); x.rotate(-0.07);
+  x.strokeStyle = /^(S|A)/.test(r.grade) ? '#C59632' : /^B/.test(r.grade) ? '#2E6A50' : '#B84535'; x.lineWidth = 5;
+  x.strokeRect(-62, -62, 124, 124);
+  x.fillStyle = x.strokeStyle; x.font = '900 74px "Noto Serif KR", Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillText(r.grade, 0, 4); x.restore(); x.textBaseline = 'alphabetic';
+  x.fillStyle = '#7a8494'; x.font = '700 18px "Noto Sans KR", sans-serif'; x.textAlign = 'left'; x.fillText('TITLE · 칭호', 250, 206);
+  x.fillStyle = '#162338'; x.font = '900 30px "Noto Serif KR", Georgia, serif';
+  wrapText(x, r.title, 250, 248, 420, 38);
+  x.fillStyle = '#7a8494'; x.font = '700 18px "Noto Sans KR", sans-serif';
+  x.fillText('인생 점수 ' + r.score + ' · ' + g.emoji + ' ' + g.name + ' ' + st.goalStage + '/5 · ' + TIERS[st.tier].name + ' 출신', 250, 336);
+  // 요약
+  x.fillStyle = '#162338'; x.font = '500 22px "Noto Serif KR", Georgia, serif';
+  var y = 404;
+  r.summary.forEach(function (line) { y = wrapText(x, line, 70, y, 580, 34) + 12; });
+  // 스탯
+  y = Math.max(y + 14, 560);
+  ['iq', 'charm', 'body', 'happy'].forEach(function (k, i) {
+    var bx = 70 + i * 148;
+    x.fillStyle = 'rgba(22,35,56,.06)'; x.fillRect(bx, y, 132, 76);
+    x.fillStyle = '#7a8494'; x.font = '700 16px "Noto Sans KR", sans-serif'; x.textAlign = 'center'; x.fillText(STATN[k], bx + 66, y + 28);
+    x.fillStyle = '#162338'; x.font = '900 30px "Noto Sans KR", sans-serif'; x.fillText(String(st.stats[k]), bx + 66, y + 62);
+  });
+  x.textAlign = 'left'; x.fillStyle = '#3c4a5e'; x.font = '700 19px "Noto Sans KR", sans-serif';
+  y += 118; x.fillText('자산 ' + fmtMoney(st.money) + '   ·   연대 ' + st.log.length + '장면   ·   ' + (st.gender === 'm' ? '남자' : '여자') + ' · ' + (STARTS[st.startAge] ? STARTS[st.startAge].label : ''), 70, y);
+  // 연대표 6줄
+  y += 40; x.fillStyle = '#C59632'; x.font = '900 20px "Noto Sans KR", sans-serif'; x.fillText('📜 인생 연대표', 70, y);
+  y += 32; x.font = '500 18px "Noto Sans KR", sans-serif'; x.fillStyle = '#3c4a5e';
+  st.log.slice(0, 7).forEach(function (l) { x.fillStyle = '#8f6c1f'; x.fillText(l.age + '세', 70, y); x.fillStyle = '#3c4a5e'; x.fillText((l.t + (l.c ? ' — ' + l.c : '')).slice(0, 34), 140, y); y += 28; });
+  // 워터마크
+  x.textAlign = 'center'; x.fillStyle = '#7a8494'; x.font = '700 18px "Noto Sans KR", sans-serif';
+  x.fillText('인생 2회차 — 이번 생엔 다르게', W / 2, H - 70);
+  x.fillStyle = '#a39a88'; x.font = '500 14px "Noto Sans KR", sans-serif';
+  x.fillText('피그몽 게임즈 · byeongcheol2112-ops.github.io/piggmong-games/life/', W / 2, H - 46);
+  window.__LIFE.lastPng = cv.toDataURL('image/png');
+  try {
+    cv.toBlob(function (blob) {
+      if (!blob) return;
+      var url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = '인생성적표_' + r.grade + '_' + r.deathAge + '세.png';
+      document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); URL.revokeObjectURL(url); }, 1500);
+    }, 'image/png');
+  } catch (e) { }
+  toast('📋', '인생 성적표를 PNG 이미지로 저장했습니다.');
+  SFX.stamp();
+}
+function wrapText(ctx, text, x, y, maxW, lh) {
+  var line = '', lines = [];
+  for (var i = 0; i < text.length; i++) {
+    var test = line + text[i];
+    if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = text[i]; } else line = test;
+  }
+  if (line) lines.push(line);
+  lines.forEach(function (l, i) { ctx.fillText(l, x, y + i * lh); });
+  return y + lines.length * lh;
+}
+
+/* ───────── 환생 · 전생 기억 상점 ───────── */
+function doRebirth() {
+  osInterstitial('rebirth');
+  renderMemory(); goto('memory');
+}
+function renderMemory() {
+  $('memPts').textContent = '✦ ' + meta.pts;
+  var html = MEMORY_ITEMS.map(function (it) {
+    var owned = !!meta.owned[it.key], can = meta.pts >= it.cost && !owned;
+    return '<div class="mem-item ' + (owned ? 'owned' : '') + '"><span class="mi">' + it.icon + '</span><div class="mt"><b>' + it.name + '</b><small>' + it.desc + '</small></div>' +
+      (owned ? '<button class="mb owned" disabled>해금 ✓</button>' : '<button class="mb" data-k="' + it.key + '" ' + (can ? '' : 'disabled') + '>✦ ' + it.cost + '</button>') + '</div>';
+  }).join('');
+  $('memList').innerHTML = html;
+  [].forEach.call($('memList').querySelectorAll('.mb[data-k]'), function (b) {
+    b.addEventListener('click', function () {
+      var it = MEMORY_ITEMS.filter(function (m) { return m.key === b.dataset.k; })[0];
+      if (!it || meta.owned[it.key] || meta.pts < it.cost) return;
+      meta.pts -= it.cost; meta.owned[it.key] = 1; saveMeta(); SFX.ding(); renderMemory();
+      toast('✦', it.name + ' — ' + it.desc + ' (다음 생부터 자동 적용)');
+    });
+  });
+  $('btnMemGo').textContent = meta.pts > 0 ? '이번 생으로 태어나기 (✦ ' + meta.pts + ' 남음)' : '이번 생으로 태어나기';
+}
+
+/* ───────── 꾸미기: 시트(연대기 · 관계 · 조언) ───────── */
+function openSheet(title, html) { $('sheetTitle').textContent = title; $('sheetBody').innerHTML = html; $('sheet').classList.remove('hidden'); }
+function openChronicle() {
+  if (!st) return;
+  var html = st.log.map(function (l) { return '<div class="tl-item"><span class="ag">' + l.age + '세</span><span class="tx"><b>' + l.t + '</b>' + (l.c ? ' — ' + l.c : '') + '</span></div>'; }).join('');
+  openSheet('📜 연대기', html || '<div>아직 기록이 없습니다.</div>'); SFX.page();
+}
+function openRelation() {
+  if (!st) return;
+  var rows = [];
+  rows.push({ i: '👤', n: (st.gender === 'm' ? '나' : '나') + ' (' + (st.gender === 'm' ? '남' : '여') + ')', m: TIERS[st.tier].label + ' · ' + GOALS[st.goal].name + ' ' + st.goalStage + '/5' });
+  if (st.rel.firstLove) rows.push({ i: '🌸', n: st.rel.firstLove.name, m: '첫사랑' + (st.love.path === 'confess' ? ' · 고백함' : st.love.path === 'miss' ? ' · 놓침' : st.love.path === 'study' ? ' · 공부 선택' : '') });
+  if (st.rel.partner) rows.push({ i: '❤️', n: st.rel.partner.name, m: st.rel.partner.memo });
+  if (st.rel.spouse) rows.push({ i: '💍', n: st.rel.spouse.name, m: st.rel.spouse.memo + ' · ' + (st.love.stage === 'haero' ? '해로' : st.love.stage === 'divorced' ? '이혼' : st.love.stage === 'late' ? '늦은 화해' : st.love.stage === 'cold' ? '냉전' : '함께') });
+  html = rows.map(function (r) { return '<div class="rel-row"><span class="ri">' + r.i + '</span><div><b>' + r.n + '</b><small>' + r.m + '</small></div></div>'; }).join('');
+  openSheet('❤️ 관계', html || '<div>아직 곁에 사람이 없습니다.</div>'); SFX.page();
+}
+function openAdvice() {
+  if (!st) return;
+  var seen = st.adviceSeen || {};
+  var list = LIFE_ADVICE.map(function (a) { var s = seen[a.id]; return '<div class="road-row" style="opacity:' + (s ? 1 : .55) + '"><span class="rk">' + a.tag + (s ? ' ✦' : '') + '</span><span>' + a.text + '</span></div>'; }).join('');
+  openSheet('💡 전생의 조언', '<div style="margin-bottom:8px;color:var(--muted);font-size:12px">2026년 12월 대한민국 제도 기준 · 마주친 조언 ' + Object.keys(seen).length + ' / ' + LIFE_ADVICE.length + '</div>' + list);
+  SFX.ding();
+}
+
+/* ───────── 광고 래퍼 (원스토어 H5 SDK · 미지원 시 즉시 지급) ───────── */
+function osReward(reason, cb) {
+  var OS = window.__onestore;
+  if (OS && typeof OS.canShowRewarded === 'function' && OS.canShowRewarded()) {
+    OS.showRewarded(reason, function (ok) { if (ok) cb(true); else toast('💡', '광고를 끝까지 보지 않아 보상을 받지 않았어요.'); });
+  } else { cb(true); }
+}
+function osInterstitial(reason) { try { if (window.__onestore && window.__onestore.showInterstitial) window.__onestore.showInterstitial(reason); } catch (e) { } }
+
+/* ───────── 이벤트 바인딩 ───────── */
+function bind() {
+  $('btnNewLife').addEventListener('click', function () { SFX.unlock && SFX.unlock(); S.setup.gender = meta.gender || 'm'; S.setup.startAge = 0; S.setup.tier = 'random'; S.setup.goal = null; renderSetup(); goto('birth'); SFX.page(); });
+  $('btnMemory').addEventListener('click', function () { renderMemory(); goto('memory'); SFX.page(); });
+  $('btnTitleSound').addEventListener('click', toggleSound);
+  $('btnBirthSound').addEventListener('click', toggleSound);
+  $('btnPlaySound').addEventListener('click', toggleSound);
+  $('btnBirthBack').addEventListener('click', function () { renderTitle(); goto('title'); SFX.page(); });
+  [].forEach.call($('chipsGender').children, function (b) { b.addEventListener('click', function () { S.setup.gender = b.dataset.v; SFX.page(); renderSetup(); }); });
+  [].forEach.call($('chipsTier').children, function (b) { b.addEventListener('click', function () { S.setup.tier = b.dataset.v; SFX.page(); renderSetup(); }); });
+  $('btnStartLife').addEventListener('click', startLife);
+  $('btnPlayHome').addEventListener('click', function () {
+    if (!st) { renderTitle(); goto('title'); return; }
+    confirmLeave();
+  });
+  $('btnChronicle').addEventListener('click', openChronicle);
+  $('btnRelation').addEventListener('click', openRelation);
+  $('btnAdvice').addEventListener('click', openAdvice);
+  $('sheetClose').addEventListener('click', function () { $('sheet').classList.add('hidden'); });
+  $('sheet').addEventListener('click', function (e) { if (e.target === $('sheet')) $('sheet').classList.add('hidden'); });
+  $('btnMemBack').addEventListener('click', function () { renderTitle(); goto('title'); });
+  $('btnMemGo').addEventListener('click', function () { S.setup.startAge = 0; S.setup.tier = 'random'; S.setup.goal = null; renderSetup(); goto('birth'); SFX.page(); });
+  $('cmpModal').addEventListener('click', function (e) { if (e.target === $('cmpModal')) $('cmpModal').classList.add('hidden'); });
+  $('confirmModal').addEventListener('click', function (e) { if (e.target === $('confirmModal')) $('confirmModal').classList.add('hidden'); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) SFX.suspend(); else SFX.resume(); });
+}
+function confirmLeave() {
+  $('cfTitle').textContent = '기록부로 돌아갈까요?';
+  $('cfText').textContent = '진행 중인 이번 생은 사라집니다.';
+  $('confirmModal').classList.remove('hidden');
+  var yes = $('cfYes'), no = $('cfNo');
+  function close() { $('confirmModal').classList.add('hidden'); yes.onclick = null; no.onclick = null; }
+  no.onclick = close;
+  yes.onclick = function () { close(); st = null; renderTitle(); goto('title'); };
+}
+function toggleSound() {
+  meta.sound = !meta.sound; SFX.setMuted(!meta.sound); saveMeta();
+  ['btnTitleSound', 'btnPlaySound'].forEach(function (id) { $(id).textContent = meta.sound ? '♪' : '✕'; });
+  $('btnBirthSound').textContent = meta.sound ? '♪' : '✕';
+  if (meta.sound) SFX.ding();
+}
+
+/* ───────── 초기화 ───────── */
+function init() {
+  bind();
+  renderTitle();
+  goto('title');
+  // 커버·배경 미리 로드
+  ['scene_birth', 'scene_child', 'scene_teen', 'scene_love', 'scene_work', 'scene_fall', 'scene_senior'].forEach(function (k) { var i = new Image(); i.src = 'assets/' + k + '.jpg'; });
+  window.__LIFE = {
+    get state() { return st; }, get screen() { return S.screen; }, get cur() { return S.cur; }, get phase() { return S.phase; }, get result() { return S.result || (st && st.result); },
+    setup: S.setup, meta: meta, EV: EV, GATES: LIFE_GATES, LOVE: LIFE_LOVE, ADVICE: LIFE_ADVICE, TITLES: TITLES, GOALS: GOALS, TIERS: TIERS, SPECIAL: SPECIAL, STARTS: STARTS, STATS: { EV: EV.length, GATES: TOTAL_GATES, LOVE: LIFE_LOVE.length, ADVICE: LIFE_ADVICE.length, TITLES: TITLES.length },
+    newLife: function (o) { Object.assign(S.setup, o || {}); if (S.setup.goal === 'press') S.setup.goal = 'pres'; startLife(); },
+    skipCut: function () { if (S.hopeSkip) S.hopeSkip(); },
+    pause: function () { try { SFX.suspend(); } catch (e) { } },
+    resume: function () { try { SFX.resume(); } catch (e) { } },
+    save: function () { try { saveMeta(); } catch (e) { } },
+    back: function () {
+      try {
+        if (!$('sheet').classList.contains('hidden')) { $('sheet').classList.add('hidden'); return true; }
+        if (!$('cmpModal').classList.contains('hidden')) { $('cmpModal').classList.add('hidden'); return true; }
+        if (!$('confirmModal').classList.contains('hidden')) { $('confirmModal').classList.add('hidden'); return true; }
+        if (S.screen === 'play') { if ($('eventCard') && S.phase === 'result' && S.result && S.result.kind === 'gate' && !S.result.good) { return false; } }
+        if (S.screen === 'report' || S.screen === 'memory' || S.screen === 'birth') { renderTitle(); goto('title'); return true; }
+      } catch (e) { }
+      return false;
+    },
+    debug: {
+      setStats: function (o) { if (!st) return; for (var k in o) if (k in st.stats) st.stats[k] = o[k]; updatePlayMeta(); },
+      setMoney: function (v) { if (st) { st.money = v; updatePlayMeta(); } },
+      failNextGate: function () { S.debugGate = 'fail'; },
+      winNextGate: function () { S.debugGate = 'win'; },
+      killNow: function () { if (st) { st.deathAge = st.age; if (S.screen === 'play') die(); } },
+      fastDeath: function (v) { S.fastDeath = !!v; },
+      noRev: function (v) { S.debugNoRev = !!v; },
+      jumpToBm: function () { /* noop */ }
+    }
+  };
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+
+})();
