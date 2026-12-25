@@ -416,6 +416,23 @@ function faceTagFor(kind, good) {
   if (st.flags.bottom) return '절망';
   return '';
 }
+/* 사랑 체인의 위기·이혼·냉전(장면 'fall')은 설렘이 아니라 고민 표정 */
+function loveIsCrisis(lv) {
+  return !!(lv && (lv.scene === 'fall' || lv.stamp === '위기' || lv.stamp === '이혼' || lv.stamp === '냉전'));
+}
+function loveFaceTag(lv) { return loveIsCrisis(lv) ? '고민' : '설렘'; }
+/* 나이대 라벨 — 이벤트 태그와 같은 학제 기준
+   (유년 6~8 / 초등 9~12 / 중학 13~15 / 고1~고3 16~18 / 20대 이벤트 19~ → 청년)
+   청년 19~39 · 중년 40~59 · 노년 60~ */
+function ageBandLabel(age) {
+  if (age <= 8) return '유년';
+  if (age <= 12) return '초등학생';
+  if (age <= 15) return '중학생';
+  if (age <= 18) return '고등학생';
+  if (age <= 39) return '청년';
+  if (age <= 59) return '중년';
+  return '노년';
+}
 
 /* ───────── 플레이 화면 셸 ───────── */
 function renderPlayShell() { }
@@ -423,8 +440,7 @@ function updatePlayMeta() {
   if (!st) return;
   var g = GOALS[st.goal];
   var ms = g.ms, next = nextGate();
-  var label = st.age + '세';
-  if (st.age < 13) label += ' · 유년'; else if (st.age < 17) label += ' · 중학생'; else if (st.age < 20) label += ' · 고등·수험'; else if (st.age < 25) label += ' · 20대'; else if (st.age < 30) label += ' · 사회초년생'; else if (st.age < 50) label += ' · 중년'; else if (st.age < 66) label += ' · 장년'; else label += ' · 노년';
+  var label = st.age + '세 · ' + ageBandLabel(st.age);
   $('playAgePill').textContent = label;
   $('ageFill').style.width = Math.min(100, st.age / 84 * 100) + '%';
   $('ageTxt').textContent = st.age + ' / 84세';
@@ -469,11 +485,11 @@ function ensureNames() {
 function tok(t) {
   if (!t) return '';
   var m = st && st.gender === 'm';
-  return t.replace(/\{child\}/g, m ? '아들' : '딸').replace(/\{call\}/g, m ? '아빠' : '엄마');
+  return t.replace(/\{child\}/g, m ? '아들' : '딸').replace(/\{call\}/g, m ? '아빠' : '엄마').replace(/\{he\}/g, m ? '그가' : '그녀가');
 }
 function showCur(scene, stamp, stampCls, title, text, choices, extra) {
   S.cur = { scene: scene, stamp: stamp, stampCls: stampCls, title: title, text: tok(text), choices: choices, extra: extra || {} };
-  S.faceTag = extra && extra.kind === 'love' ? '설렘' : extra && extra.kind === 'bm' ? '갈림길' : (extra && extra.kind === 'gate' ? '관문' : '');
+  S.faceTag = extra && extra.kind === 'love' ? loveFaceTag(extra.ev) : extra && extra.kind === 'bm' ? '갈림길' : (extra && extra.kind === 'gate' ? '관문' : '');
   S.phase = 'event'; S.result = null;
   setScene(scene);
   updatePlayMeta();
@@ -520,7 +536,7 @@ function renderCard() {
   var c = $('eventCard');
   if (!S.cur) return;
   var cur = S.cur, phase = S.phase, res = S.result;
-  if (phase === 'result' && res) S.faceTag = res.kind === 'gate' ? (res.good ? '성취' : '절망') : res.kind === 'love' ? '마음' : (res.kind === 'bm' ? '갈림길' : S.faceTag);
+  if (phase === 'result' && res) S.faceTag = res.kind === 'gate' ? (res.good ? '성취' : '절망') : res.kind === 'love' ? (res.face || '마음') : (res.kind === 'bm' ? '갈림길' : S.faceTag);
   var ft = $('faceTag'); if (ft) ft.textContent = S.faceTag || '';
   if (phase === 'event') {
     var html = '<div class="card-head"><span class="tag ' + (cur.stampCls || '') + '">' + cur.stamp + '</span><span class="card-title">' + cur.title + '</span></div>';
@@ -622,7 +638,7 @@ function chooseLove(i, ch) {
   if (st.bookmarks[lv.bm] && !(st.bmReturn && st.bmReturn.bm === lv.bm)) st.bookmarks[lv.bm].choiceLabel = ch.t;
   if (lv.bm) { st.bmChoices = st.bmChoices || {}; st.bmChoices[lv.bm] = ch.t; }
   if (st.returning && st.bmReturn && st.returning === lv.bm) { st.bmReturn.chosenLabel = ch.t; st.returning = null; }
-  S.result = { kind: 'love', good: true, title: lv.title, text: ch.res, deltas: deltas };
+  S.result = { kind: 'love', good: true, title: lv.title, text: ch.res, deltas: deltas, face: loveIsCrisis(lv) ? '고민' : '마음' };
   var hope = (lv.id === 'lv4' || lv.id === 'lv5b') && st.love.stage === 'married';
   var film = (lv.id === 'lv6' && st.love.crisis === 'divorce') || (lv.id === 'lv7b') || (lv.id === 'lv6' && st.love.crisis === 'cold');
   S.phase = 'result'; updatePlayMeta();
@@ -881,7 +897,7 @@ function computeResult() {
     firstlove: '첫사랑의 기억 하나를 평생의 책갈피로 남겼다.',
     none: '사랑은 오지 않았고, 그 시간 내내 자신과 살았다.'
   }[le];
-  var sum3 = st.age + '세에 눈을 감았다. 자산 ' + fmtMoney(st.money).replace(' 원', '') + '만 원, 행복 ' + st.stats.happy + '. 남은 것은 ' + (st.goalStage >= 4 ? '‘' + g.ms[st.goalStage - 1].n + '’이라는 이름' : (le === 'haero' || le === 'late' ? '곁에 있던 손 하나' : '지나온 장면들')) + '이다.';
+  var sum3 = st.age + '세에 눈을 감았다. 자산 ' + fmtMoney(st.money) + ', 행복 ' + st.stats.happy + '. 남은 것은 ' + (st.goalStage >= 4 ? '‘' + g.ms[st.goalStage - 1].n + '’이라는 이름' : (le === 'haero' || le === 'late' ? '곁에 있던 손 하나' : '지나온 장면들')) + '이다.';
   var pts = 1 + st.goalStage + (grade === 'S+' ? 1 : 0);
   st.result = { grade: grade, score: Math.round(score), title: title, summary: [sum1, sum2, sum3], pts: pts, loveEnding: le, deathAge: st.age, cause: st.stats.body <= 0 ? '건강' : '노환' };
   // 전생 포인트 지급 · 최고 기록
@@ -1199,7 +1215,7 @@ function init() {
   ['scene_birth', 'scene_child', 'scene_teen', 'scene_love', 'scene_work', 'scene_fall', 'scene_senior'].forEach(function (k) { var i = new Image(); i.src = 'assets/' + k + '.jpg'; });
   window.__LIFE = {
     get state() { return st; }, get screen() { return S.screen; }, get cur() { return S.cur; }, get phase() { return S.phase; }, get result() { return S.result || (st && st.result); },
-    setup: S.setup, meta: meta, EV: EV, GATES: LIFE_GATES, LOVE: LIFE_LOVE, ADVICE: LIFE_ADVICE, TITLES: TITLES, GOALS: GOALS, TIERS: TIERS, SPECIAL: SPECIAL, STARTS: STARTS, STATS: { EV: EV.length, GATES: TOTAL_GATES, LOVE: LIFE_LOVE.length, ADVICE: LIFE_ADVICE.length, TITLES: TITLES.length },
+    setup: S.setup, meta: meta, EV: EV, GATES: LIFE_GATES, LOVE: LIFE_LOVE, ADVICE: LIFE_ADVICE, TITLES: TITLES, GOALS: GOALS, TIERS: TIERS, SPECIAL: SPECIAL, STARTS: STARTS, ageBand: ageBandLabel, fmtMoney: fmtMoney, STATS: { EV: EV.length, GATES: TOTAL_GATES, LOVE: LIFE_LOVE.length, ADVICE: LIFE_ADVICE.length, TITLES: TITLES.length },
     newLife: function (o) { Object.assign(S.setup, o || {}); if (S.setup.goal === 'press') S.setup.goal = 'pres'; startLife(); },
     skipCut: function () { if (S.hopeSkip) S.hopeSkip(); },
     pause: function () { try { SFX.suspend(); } catch (e) { } },

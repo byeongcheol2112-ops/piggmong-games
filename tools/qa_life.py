@@ -205,6 +205,14 @@ def run_main(br):
     check("타이틀 가로 넘침 0", not overflow(pg), overflow(pg))
     pg.wait_for_timeout(900)
     shot(pg, "01-home.png")
+    # ── 미세 오타 4건 수정 검증(단위): 나이대 라벨 경계값 · 금액 포맷터 ──
+    bands = pg.evaluate("() => [0,5,6,8,9,12,13,15,16,18,19,30,39,40,59,60,84].map(a => [a, window.__LIFE.ageBand(a)])")
+    exp_bands = {0: "유년", 5: "유년", 6: "유년", 8: "유년", 9: "초등학생", 12: "초등학생", 13: "중학생", 15: "중학생",
+                 16: "고등학생", 18: "고등학생", 19: "청년", 30: "청년", 39: "청년", 40: "중년", 59: "중년", 60: "노년", 84: "노년"}
+    check("나이대 라벨 경계값(유년≤8·초등9~12·중학13~15·고등16~18·청년19~39·중년40~59·노년60+)",
+          all(exp_bands[a] == b for a, b in bands), bands)
+    fm = pg.evaluate("() => [window.__LIFE.fmtMoney(3400), window.__LIFE.fmtMoney(12345), window.__LIFE.fmtMoney(-300), window.__LIFE.fmtMoney(10000)]")
+    check("금액 포맷터(3400만 원에 '만' 중복 없음)", fm == ["3,400만 원", "1억 2,345만 원", "−300만 원", "1억 원"], fm)
     # 전 에셋 전수 로드
     bad_assets = all_assets_load(pg)
     check(f"에셋 {len(ASSETS)}개 전수 로드(naturalWidth>0)", not bad_assets, bad_assets)
@@ -245,7 +253,7 @@ def run_main(br):
     check("게임 시작 → 플레이 화면", pg.evaluate("window.__LIFE.screen") == "play")
     set_god(pg)
     pg.evaluate("window.__LIFE.debug.noRev(true)")
-    state = {"youth": False, "love": False, "film": False, "gate_fail_done": False}
+    state = {"youth": False, "love": False, "film": False, "gate_fail_done": False, "bands": set(), "crisis": False, "loveTender": False}
 
     def hook_event(cur):
         if cur["kind"] == "gate" and not state["gate_fail_done"] and cur["title"] == "국회의원 입성":
@@ -253,15 +261,39 @@ def run_main(br):
             state["gate_fail_done"] = True
         if not state["youth"] and 16 <= cur["age"] <= 19:
             state["youth"] = True
+            pill = pg.inner_text("#playAgePill").strip()
+            exp = f"{cur['age']}세 · " + ("고등학생" if cur["age"] <= 18 else "청년")
+            check("청소년 나이대 라벨(16~18 고등학생 · 19 청년)", pill == exp, f"pill={pill} / exp={exp}")
             pg.wait_for_timeout(950)
             shot(pg, "03-play-youth.png")
             check("청소년 컷: 초상·씬 로드", not imgs_ok(pg), imgs_ok(pg))
             check("청소년 화면 가로 넘침 0", not overflow(pg), overflow(pg))
-        if not state["love"] and cur["kind"] == "love" and cur["age"] >= 37:
-            state["love"] = True
+        if cur["age"] >= 30:
+            pill = pg.inner_text("#playAgePill").strip()
+            for key, lo, hi, lab in (("30s", 30, 39, "청년"), ("40s", 40, 59, "중년"), ("60s", 60, 120, "노년")):
+                if lo <= cur["age"] <= hi and key not in state["bands"]:
+                    state["bands"].add(key)
+                    check(f"나이대 라벨 {cur['age']}세 → {lab}", pill == f"{cur['age']}세 · {lab}", pill)
+                    break
+        if cur["kind"] == "love" and not state["loveTender"] and cur["title"] in ("첫사랑 씨앗", "벚꽃길의 연인", "청혼의 밤", "우연한 재회"):
+            state["loveTender"] = True
+            tag = pg.inner_text("#faceTag").strip()
+            check("일반 사랑 이벤트 초상 배지 = 설렘", tag == "설렘", f"{cur['title']} / {tag}")
+        if cur["kind"] == "love" and cur["title"] == "식은 찌개" and not state["crisis"]:
+            state["crisis"] = True
+            txt = pg.inner_text("#eventCard .prose")
+            tag = pg.inner_text("#faceTag").strip()
+            check("이혼 갈림길(식은 찌개) 남자 플레이: '그녀가·그가' 없이 '그가'만",
+                  ("그녀가·그가" not in txt and "그가 현관문" in txt and "그녀가" not in txt), txt[:90])
+            check("위기 이벤트 초상 배지 = 고민(설렘 아님)", tag == "고민", f"{cur['title']} / {tag}")
             pg.wait_for_timeout(950)
             shot(pg, "04-play-love-crossroad.png")
             check("사랑·위기 화면 가로 넘침 0", not overflow(pg), overflow(pg))
+
+    def hook_result(res):
+        if res["kind"] == "love" and res["title"] == "식은 찌개":
+            tag = pg.inner_text("#faceTag").strip()
+            check("위기 결과 화면 초상 배지 = 고민", tag == "고민", tag)
 
     def hook_film():
         if not state["film"]:
@@ -280,9 +312,9 @@ def run_main(br):
     def hook_hope():
         pass
 
-    scr = play_loop(pg, "pres", {"event": hook_event, "film": hook_film, "hope": hook_hope})
+    scr = play_loop(pg, "pres", {"event": hook_event, "result": hook_result, "film": hook_film, "hope": hook_hope})
     check("① 대통령: 플레이 → 성적표 도달", scr == "report", scr)
-    rep1 = pg.evaluate("({grade: window.__LIFE.result.grade, title: window.__LIFE.result.title, goalStage: window.__LIFE.state.goalStage, bms: window.__LIFE.state.bookmarkOrder, log: window.__LIFE.state.log.length})")
+    rep1 = pg.evaluate("({grade: window.__LIFE.result.grade, title: window.__LIFE.result.title, goalStage: window.__LIFE.state.goalStage, bms: window.__LIFE.state.bookmarkOrder, log: window.__LIFE.state.log.length, summary: window.__LIFE.result.summary})")
     R["goals"]["pres"] = rep1
     print("   →", json.dumps(rep1, ensure_ascii=False))
     check("① 대통령: 5/5 마일스톤 완주", rep1["goalStage"] == 5, rep1["goalStage"])
@@ -290,6 +322,10 @@ def run_main(br):
     check("① 대통령: 등급·칭호 생성", bool(rep1["grade"]) and bool(rep1["title"]), rep1["title"])
     pg.wait_for_timeout(500)
     shot(pg, "06-report.png")
+    reps = pg.inner_text(".rep-sum")
+    import re as _re
+    check("성적표 세 줄 요약: 자산 '만 원' 표기 정상('만만 원' 없음)",
+          ("만만" not in reps and _re.search(r"자산 (?:\d+억 )?\d[\d,]*만 원,", reps) is not None), reps.replace("\n", " ")[-120:])
     check("성적표 이미지 로드", not imgs_ok(pg), imgs_ok(pg))
     check("성적표 가로 넘침 0", not overflow(pg), overflow(pg))
     # PNG 저장 (Canvas)
@@ -350,6 +386,8 @@ def run_main(br):
     pg.click("#btnStartLife"); pg.wait_for_timeout(450)
     st2 = pg.evaluate("({gender: window.__LIFE.state.gender, age: window.__LIFE.state.age, tier: window.__LIFE.state.tier, goal: window.__LIFE.state.goal})")
     check("② 여자·14세 중학생·랜덤 배경으로 시작", st2["gender"] == "f" and st2["age"] == 14 and st2["tier"] in ("poor", "normal", "rich"), st2)
+    pill14 = pg.inner_text("#playAgePill").strip()
+    check("② 14세 나이대 라벨 = 14세 · 중학생", pill14 == "14세 · 중학생", pill14)
     set_god(pg)
     pg.evaluate("window.__LIFE.debug.noRev(true)")
     shot_state = {"fem": False}
@@ -368,7 +406,14 @@ def run_main(br):
             if not shot_state["crisis"]:
                 shot_state["crisis"] = True
                 # 위기 → '한 번 더 노력한다' 선택 유도
-                pass
+                if cur["title"] == "식은 찌개":
+                    txt = pg.inner_text("#eventCard .prose")
+                    tag = pg.inner_text("#faceTag").strip()
+                    check("여자 플레이 위기 본문: '그녀가'만 출력('그가' 없음)",
+                          ("그녀가 현관문" in txt and "그가" not in txt and "그녀가·그가" not in txt), txt[:90])
+                    check("여자 플레이 위기 초상 배지 = 고민", tag == "고민", tag)
+                    pg.wait_for_timeout(950)
+                    shot(pg, "14-love-crisis-female.png")
 
     def pick_doc(cur):
         if cur["kind"] == "love" and cur["title"] == "식은 찌개":
@@ -400,6 +445,8 @@ def run_main(br):
     check("③ 30세 직장 갈림길 시작 이벤트", st3["age"] == 30 and st3["goal"] == "star" and st3["cur"] == "서른의 기로", st3)
     pg.wait_for_timeout(950)
     shot(pg, "11-play-30s-crossroad.png")
+    pill30 = pg.inner_text("#playAgePill").strip()
+    check("③ 30세 나이대 라벨 = 30세 · 청년", pill30 == "30세 · 청년", pill30)
     set_god(pg)
     pg.evaluate("window.__LIFE.debug.noRev(true)")
     scr = play_loop(pg, "star")
