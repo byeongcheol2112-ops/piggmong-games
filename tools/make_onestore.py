@@ -299,10 +299,10 @@ TIDY_CSS = r'''
 /* ─── ONE store Web 상품 대응: SDK safeArea(여백) + 이용등급 안내 ─── */
 :root{ --os-t:0px; --os-r:0px; --os-b:0px; --os-l:0px; }
 #app{ padding-top:var(--os-t); padding-right:var(--os-r); padding-bottom:var(--os-b); padding-left:var(--os-l); }
-.os-rating{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:10.5px;color:#8b735d;letter-spacing:.01em;line-height:1.2}
+.os-rating{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:10.5px;color:#7b6a58;letter-spacing:.01em;line-height:1.2}
 .os-rating .osk{font-weight:800}
-.os-rating b{display:inline-block;background:#23a085;color:#fff;border-radius:5px;padding:2px 7px 3px;font-size:10.5px;font-weight:800;letter-spacing:.02em;forced-color-adjust:none;-webkit-forced-color-adjust:none}
-.os-rating .osn{color:#a58d76}
+.os-rating b{display:inline-block;background:#2f4c3e;color:#f6efe2;border-radius:5px;padding:2px 7px 3px;font-size:10.5px;font-weight:800;letter-spacing:.02em;forced-color-adjust:none;-webkit-forced-color-adjust:none}
+.os-rating .osn{color:#a3907b}
 '''
 
 TIDY_RATING_HTML = """      <!-- 이용등급: IARC 자체등급분류 설문 결과가 나오면 id="os-rating-grade" 문구를 그 값으로 맞춘다 -->
@@ -431,7 +431,7 @@ def build_tidy():
     s = rep(s, '</style>\n<!-- PWA · 공유 메타', TIDY_CSS + '</style>\n<!-- PWA · 공유 메타', label="tidy:css")
     # 2) 홈 타이틀 아래 이용등급 안내
     s = rep(s,
-            '      <div class="home-tag" data-t="tagline">끌어다 놓으면 착! 정리 완성</div>\n',
+            '      <div class="home-tag" data-t="tagline">빈틈없이, 딱 맞게.</div>\n',
             '      <div class="home-tag" data-t="tagline">끌어다 놓으면 착! 정리 완성</div>\n'
             + TIDY_RATING_HTML, label="tidy:rating")
     # 3) SDK 훅 (window.__T 직후 · pause/resume/save/back + 전면광고 트리거)

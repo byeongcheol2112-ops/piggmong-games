@@ -1,5 +1,5 @@
 /* 딱 맞게 정리해! — 오프라인 캐시 서비스워커 (tidy/ 스코프) */
-const CACHE = 'tidy-tidy-v1';
+const CACHE = 'tidy-tidy-v2';
 const ASSETS = [
   './',
   './index.html',

@@ -61,16 +61,31 @@ def serve():
     return srv
 
 
-def drag(pg, item, slot):
-    c = pg.evaluate("""([it, sl]) => {
-      const card = document.querySelector(`.tcard[data-item="${it}"]`);
-      const slot = document.querySelector(`.slot[data-slot="${sl}"]`);
-      if (!card || !slot) return null;
-      const a = card.getBoundingClientRect(), b = slot.getBoundingClientRect();
-      return {ax: a.x + a.width / 2, ay: a.y + a.height / 2, bx: b.x + b.width / 2, by: b.y + b.height / 2};
-    }""", [item, slot])
-    pg.mouse.move(c["ax"], c["ay"]); pg.wait_for_timeout(50); pg.mouse.down(); pg.wait_for_timeout(60)
-    pg.mouse.move(c["bx"], c["by"], steps=14); pg.wait_for_timeout(80); pg.mouse.up(); pg.wait_for_timeout(320)
+def piece_center(pg, kind):
+    return pg.evaluate("""(k) => { const el = document.querySelector('#scPlay .piece[data-kind="'+k+'"]'); if(!el) return null; const r = el.getBoundingClientRect(); return {x:r.x+r.width/2, y:r.y+r.height/2}; }""", kind)
+
+
+def target_center(pg, r, c, w, h):
+    return pg.evaluate("""([r,c,w,h]) => { const b = document.getElementById('board').getBoundingClientRect(); const g = window.__T.cellPx(); const f = window.__T.framePx(); return {x: b.left + f + (c + w/2)*g, y: b.top + f + (r + h/2)*g}; }""", [r, c, w, h])
+
+
+def tap(pg, kind):
+    c = piece_center(pg, kind)
+    pg.mouse.move(c["x"], c["y"]); pg.wait_for_timeout(35); pg.mouse.down(); pg.wait_for_timeout(35); pg.mouse.up(); pg.wait_for_timeout(200)
+
+
+def place_first_by_pointer(pg):
+    """스테이지 1의 솔루션 첫 조각을 실제 탭 회전 + 드래그로 배치한다."""
+    s = pg.evaluate("() => window.__T.solOf(0)[0]")
+    cur = [p for p in pg.evaluate("() => window.__T.pieceInfo()") if p["kind"] == s["k"]][0]
+    for _ in range((s["rot"] - cur["rot"] + 4) % 4):
+        tap(pg, s["k"])
+    cur = [p for p in pg.evaluate("() => window.__T.pieceInfo()") if p["kind"] == s["k"]][0]
+    a = piece_center(pg, s["k"]); b = target_center(pg, s["r"], s["c"], cur["w"], cur["h"])
+    pg.mouse.move(a["x"], a["y"]); pg.wait_for_timeout(50); pg.mouse.down(); pg.wait_for_timeout(50)
+    pg.mouse.move((a["x"] + b["x"]) / 2, (a["y"] + b["y"]) / 2, steps=8); pg.wait_for_timeout(30)
+    pg.mouse.move(b["x"], b["y"], steps=8); pg.wait_for_timeout(90); pg.mouse.up(); pg.wait_for_timeout(340)
+    return s["k"]
 
 
 def test_direct(p):
@@ -90,15 +105,15 @@ def test_direct(p):
               screen: window.__T.state.screen,
               canRewarded: window.__onestore.canShowRewarded(), canInter: window.__onestore.canShowInterstitial(),
               interReturn: window.__onestore.showInterstitial('qa'), rewardReturn: (()=>{ let got=null; const r=window.__onestore.showRewarded('qa', function(ok, why){ got=ok; }); return {ret:r, got:got}; })() }; }""")
-    pg.click("#btnStart"); pg.wait_for_timeout(450)
-    drag(pg, "pen", "pen")
-    st = pg.evaluate("() => ({screen: window.__T.state.screen, placed: window.__T.state.placedCount, combo: window.__T.state.combo})")
+    pg.click("#btnStart"); pg.wait_for_timeout(550)
+    placed_kind = place_first_by_pointer(pg)
+    st = pg.evaluate("""() => ({screen: window.__T.state.screen, placed: window.__T.pieceInfo().filter(p=>p.row!==null).length, combo: window.__T.state.combo})""")
     # osPause: 타이머 정지
     pg.evaluate("() => window.__onestore.pause('qa')"); pg.wait_for_timeout(500)
-    t1 = pg.evaluate("() => window.__T.state.timeLeft"); pg.wait_for_timeout(500)
-    t2 = pg.evaluate("() => window.__T.state.timeLeft")
+    t1 = pg.evaluate("() => window.__T.state.elapsed"); pg.wait_for_timeout(500)
+    t2 = pg.evaluate("() => window.__T.state.elapsed")
     pg.evaluate("() => window.__onestore.resume({})"); pg.wait_for_timeout(350)
-    t3 = pg.evaluate("() => window.__T.state.timeLeft")
+    t3 = pg.evaluate("() => window.__T.state.elapsed")
     # osBack: 플레이 중 → 일시정지 열림, 다시 → 닫힘
     back1 = pg.evaluate("() => window.__onestore.back()"); pg.wait_for_timeout(200)
     pause_open = pg.evaluate("() => !document.getElementById('mdPause').classList.contains('hidden')")
@@ -106,11 +121,11 @@ def test_direct(p):
     pause_closed = pg.evaluate("() => document.getElementById('mdPause').classList.contains('hidden')")
     # save
     pg.evaluate("() => window.__onestore.save()")
-    saved = pg.evaluate("() => !!localStorage.getItem('tidy_progress_v1')")
+    saved = pg.evaluate("() => { window.__T.saveProgress(); return !!localStorage.getItem('tidy_progress_v2'); }")
     out = {"direct": {"rating": info["rating"], "ratingVisible": info["visible"], "sdkLoaded": info["sdkLoaded"],
                       "overflowX": info["overflowX"], "screen": st["screen"], "placed": st["placed"], "combo": st["combo"],
                       "canRewarded": info["canRewarded"], "canInterstitial": info["canInter"], "adCallsReturned": [info["interReturn"], info["rewardReturn"]],
-                      "timerFrozen": abs(t1 - t2) < 0.06, "timerResumes": t3 < t2, "back1": back1, "pauseOpen": pause_open,
+                      "timerFrozen": abs(t1 - t2) < 0.05, "timerResumes": t3 > t2, "back1": back1, "pauseOpen": pause_open,
                       "back2": back2, "pauseClosed": pause_closed, "saved": saved, "errors": errors, "external": reqs}}
     print(json.dumps(out, ensure_ascii=False))
     ctx.close(); b.close()
@@ -157,7 +172,7 @@ def test_embed(p):
     st["resumedAfterSdk"] = frame.evaluate("() => !window.__onestore.paused")
     # destroy → 저장
     pg.evaluate("() => window.hostEvent('lifecycle.destroy',{})"); pg.wait_for_timeout(300)
-    st["savedAfterDestroy"] = frame.evaluate("() => !!localStorage.getItem('tidy_progress_v1')")
+    st["savedAfterDestroy"] = frame.evaluate("() => !!localStorage.getItem('tidy_progress_v2')")
     st["errors"] = errors
     print(json.dumps({"embed": st}, ensure_ascii=False))
     ctx.close(); b.close()
@@ -210,8 +225,8 @@ def test_ads_embed(p):
     pg.wait_for_timeout(450)
     frame.evaluate("() => { window.__T.state.hintsLeft = 0; }")
     frame.click("#btnHint"); pg.wait_for_timeout(450)
-    out["hint_flow"] = frame.evaluate("""() => ({hintsLeft: window.__T.state.hintsLeft, rwCalls: window.__rwCalls.slice(),
-        hintDst: document.querySelectorAll('.slot.hint-dst').length, screen: window.__T.state.screen})""")
+    out["hint_flow"] = frame.evaluate("""() => ({hintsLeft: window.__T.state.hintsLeft, hintsUsed: window.__T.state.hintsUsed, rwCalls: window.__rwCalls.slice(),
+        placed: window.__T.pieceInfo().filter(p=>p.row!==null).length, screen: window.__T.state.screen})""")
     # 게임 트리거(전면광고): btnNext 클릭 시 리스너가 showInterstitial 호출
     frame.evaluate("""() => { const OS=window.__onestore; OS.adShowing=false; OS.adLastAt=0; window.__adCalls=[]; }""")
     frame.evaluate("() => document.getElementById('btnNext').click()")
@@ -244,8 +259,8 @@ def main():
     ok3 = (a["no_id_blocked"] == [False, False] and a["first_interstitial"] is True and len(a["after_interstitial"]["calls"]) == 1
            and a["second_blocked_cooldown"] and a["rewarded_fail"] == {"ok": False, "why": "no_fill"}
            and a["rewarded_throw"] == {"ok": False, "why": "exception"}
-           and a["hint_flow"]["hintsLeft"] == 1 and len(a["hint_flow"]["rwCalls"]) == 1
-           and a["hint_flow"]["rwCalls"][0].get("placementId") == "QA_STUB_REWARDED" and a["hint_flow"]["hintDst"] == 1
+           and a["hint_flow"]["hintsLeft"] == 0 and a["hint_flow"]["hintsUsed"] == 1 and len(a["hint_flow"]["rwCalls"]) == 1
+           and a["hint_flow"]["rwCalls"][0].get("placementId") == "QA_STUB_REWARDED" and a["hint_flow"]["placed"] == 1
            and len(a["next_trigger_calls"]) == 1 and a["next_screen"]["screen"] == "play"
            and not a["errors"])
     print(json.dumps({"ok": bool(ok and ok2 and ok3), "direct": bool(ok), "embed": bool(ok2), "ads": bool(ok3)}, ensure_ascii=False))

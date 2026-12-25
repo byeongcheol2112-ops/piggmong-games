@@ -27,12 +27,14 @@
 | `tools/make_onestore.py` | 위 `onestore/` 페이지를 원본 `index.html`에서 다시 만드는 스크립트 |
 | `tools/onestore_ads.json` | 원스토어 인앱광고(IAA) 전면 광고 지면 ID(placementId) 설정 — 발급 전에는 빈 문자열 |
 | `tools/qa_onestore_local.py` | 원스토어 페이지 로컬 QA (직접 접속·가짜 원스토어 호스트 iframe·전면 광고 흐름) |
-| `tidy/` | 「딱 맞게 정리해!」 — 정리·수납 드래그&스냅 퍼즐 10스테이지 (PWA · 단일 HTML) |
-| `tidy/manifest.json` · `tidy/sw.js` · `tidy/icon-*.png` | PWA 매니페스트 · 서비스워커 · 홈 화면 아이콘 (민트/크림 테마) |
+| `tidy/` | 「딱 맞게 정리해!」 v2 — 성인 공간 퍼즐(폴리오미노 패킹 · 4×4~6×6 · 12스테이지) (PWA · 단일 HTML) |
+| `tidy/manifest.json` · `tidy/sw.js` · `tidy/icon-*.png` | PWA 매니페스트 · 서비스워커 · 홈 화면 아이콘 (월넛/리넨 테마) |
 | `tidy/onestore/` | 원스토어 Web 상품(ONEplay) 등록용 실행 주소 — H5 SDK v1.2.0 래퍼·safeArea·이용등급·전면/보상형 광고 훅 |
-| `tools/make_tidy_icons.py` | 정리 퍼즐 PWA 아이콘(180/192/512) 생성 스크립트 (SVG → Playwright 렌더 → PIL) |
-| `tools/qa_tidy.py` | 정리 퍼즐 로컬 QA (390×844 · 실제 드래그로 스테이지1 클리어 · 스크린샷 `downloads/tidy-qa/`) |
-| `tools/qa_onestore_tidy.py` | 정리 퍼즐 원스토어 페이지 QA (직접 접속·가짜 호스트 iframe·전면/보상형 광고 흐름) |
+| `tools/make_tidy_icons.py` | 정리 퍼즐 v2 PWA 아이콘(180/192/512) 생성 스크립트 (게임의 미니어처 아트 재사용 → Playwright 렌더 → PIL) |
+| `tools/tidy_v2_stages.py` | 정리 퍼즐 v2 스테이지 정의 · 정확 덮기 솔버 검증 · `tidy/index.html` 데이터 주입 (`verify` / `build`) |
+| `tools/tidy_v2_src/` · `tools/tidy_v2_build.py` | 정리 퍼즐 v2 단일 HTML 소스 조각(헤드·본문·아트·로직)과 빌드 스크립트 |
+| `tools/qa_tidy_v2.py` | 정리 퍼즐 v2 로컬 QA (390×844 · 솔버 12/12 검증 · 실제 탭 회전+드래그로 스테이지1 클리어 · 스크린샷 `downloads/tidy-v2-qa/`) |
+| `tools/qa_onestore_tidy.py` | 정리 퍼즐 v2 원스토어 페이지 QA (직접 접속·가짜 호스트 iframe·전면/보상형 광고 흐름) |
 
 ## 원스토어 Web 상품 실행 주소
 
@@ -50,7 +52,7 @@
 - 노출 지점(자연스러운 화면 전환에서 1회, 화면 전환은 즉시 진행하고 광고는 비동기):
   - 골프 `/golf/onestore/`: 결과 화면의 **환생하고 강화하기** 버튼(환생 시점)
   - 카페 `/cafe/onestore/`: 결과 화면의 **다시 오픈하기**(재오픈 시점) · 7일차 주간 정산의 **다음으로**(영업 마감 시점)
-  - 정리 퍼즐 `/tidy/onestore/`: 클리어 화면의 **다음 스테이지**·**다시 하기**, 실패 화면의 **다시 도전** · 힌트 보상형은 `sdk.ads.showRewardedAsync` 자리(`tidy.rewarded`, 발급 전에는 게임이 자체 대체 동작으로 힌트 즉시 지급)
+  - 정리 퍼즐 v2 `/tidy/onestore/`: 클리어 화면의 **다음 스테이지**·**한 번 더** · 힌트 보상형은 `sdk.ads.showRewardedAsync` 자리(`tidy.rewarded`, 발급 전에는 게임이 자체 대체 동작으로 힌트 즉시 지급)
 - 과노출 방지: 첫 노출까지 15초 대기 · 연속 노출 최소 간격 90초 · 세션당 최대 6회 (`tools/onestore_ads.json`에서 조정).
 - 안전한 폴백: SDK 미로드·일반 브라우저·미지원·지면 ID 미발급(빈 값)·`no_fill`·`ad_opt_out`·타임아웃·예외 모두 게임 진행을 막지 않는다.
 - **활성화 순서**: ONEconsole [계정설정 > 정산정보] 등록·승인 → [상품현황 > Web 상품관리 > 기본정보 > 광고 적용 여부] `예` 저장 → [수익화 > 인앱 광고]에서 전면 광고 `ID 발급 요청`(영업일 평균 1일) → 받은 지면 ID를 `tools/onestore_ads.json`의 `golf.interstitial` / `cafe.interstitial` / `tidy.interstitial`(＋힌트 보상형은 `tidy.rewarded`)에 넣고 `python3 tools/make_onestore.py` → `git push origin main main:gh-pages`.
@@ -67,4 +69,5 @@
    ```
 
 > 골프 게임 원본은 `work/mini-apps/golf-reincarnation/index.html`, 카페 원본은 `work/mini-apps/cafe-reincarnation/index.html`이며, 각 폴더의 `index.html`은 원본에 PWA 메타태그와 서비스워커 등록 스크립트만 추가한 복사본입니다(카페 복사본은 Pickle 앱용 74px 상단 여백을 뺀 상태). 게임 로직·저장값 키는 원본과 같습니다.
-> 정리 퍼즐 `tidy/`는 이 저장소 안에서 직접 제작한 원본입니다(별도 원본 폴더 없음 · UI 문자열은 `STRINGS` 객체 `ko`/`en` 분리, `__T.setLang('en')`으로 1분 전환).
+> 정리 퍼즐 `tidy/` v2는 `tools/tidy_v2_src/`(소스 조각) + `tools/tidy_v2_stages.py`(스테이지·솔버)로 `python3 tools/tidy_v2_build.py`가 단일 `tidy/index.html`을 생성합니다(외부 요청 0 · UI 문자열은 `STRINGS` 객체 `ko`/`en` 분리, `__T.setLang('en')`으로 1분 전환).
+> v2는 폴리오미노 공간 패킹 퍼즐입니다 — 모든 스테이지의 해답을 정확 덮기 솔버로 검증하고, 힌트는 검증된 해답의 조각 하나를 정답 위치·회전으로 자동 배치합니다.

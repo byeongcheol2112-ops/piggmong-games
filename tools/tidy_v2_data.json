@@ -1,0 +1,1400 @@
+{
+ "shapes": {
+  "I1": [
+   [
+    0,
+    0
+   ]
+  ],
+  "I2": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    1
+   ]
+  ],
+  "I3": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    1
+   ],
+   [
+    0,
+    2
+   ]
+  ],
+  "I4": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    1
+   ],
+   [
+    0,
+    2
+   ],
+   [
+    0,
+    3
+   ]
+  ],
+  "O": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    1
+   ],
+   [
+    1,
+    0
+   ],
+   [
+    1,
+    1
+   ]
+  ],
+  "R23": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    1
+   ],
+   [
+    0,
+    2
+   ],
+   [
+    1,
+    0
+   ],
+   [
+    1,
+    1
+   ],
+   [
+    1,
+    2
+   ]
+  ],
+  "L3": [
+   [
+    0,
+    0
+   ],
+   [
+    1,
+    0
+   ],
+   [
+    1,
+    1
+   ]
+  ],
+  "L4": [
+   [
+    0,
+    0
+   ],
+   [
+    1,
+    0
+   ],
+   [
+    2,
+    0
+   ],
+   [
+    2,
+    1
+   ]
+  ],
+  "T4": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    1
+   ],
+   [
+    0,
+    2
+   ],
+   [
+    1,
+    1
+   ]
+  ],
+  "S4": [
+   [
+    0,
+    1
+   ],
+   [
+    0,
+    2
+   ],
+   [
+    1,
+    0
+   ],
+   [
+    1,
+    1
+   ]
+  ],
+  "P5": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    1
+   ],
+   [
+    1,
+    0
+   ],
+   [
+    1,
+    1
+   ],
+   [
+    2,
+    0
+   ]
+  ],
+  "U5": [
+   [
+    0,
+    0
+   ],
+   [
+    0,
+    2
+   ],
+   [
+    1,
+    0
+   ],
+   [
+    1,
+    1
+   ],
+   [
+    1,
+    2
+   ]
+  ]
+ },
+ "kinds": {
+  "mug": {
+   "shape": "I1",
+   "ko": "머그컵",
+   "en": "Mug"
+  },
+  "perfume": {
+   "shape": "I1",
+   "ko": "향수병",
+   "en": "Perfume"
+  },
+  "candle": {
+   "shape": "I1",
+   "ko": "향초",
+   "en": "Candle"
+  },
+  "succulent": {
+   "shape": "I1",
+   "ko": "다육 화분",
+   "en": "Succulent"
+  },
+  "tape": {
+   "shape": "I1",
+   "ko": "테이프",
+   "en": "Tape"
+  },
+  "oil": {
+   "shape": "I1",
+   "ko": "오일병",
+   "en": "Oil bottle"
+  },
+  "lens": {
+   "shape": "I1",
+   "ko": "카메라 렌즈",
+   "en": "Camera lens"
+  },
+  "diary": {
+   "shape": "I2",
+   "ko": "다이어리",
+   "en": "Diary"
+  },
+  "wallet": {
+   "shape": "I2",
+   "ko": "지갑",
+   "en": "Wallet"
+  },
+  "tumbler": {
+   "shape": "I2",
+   "ko": "텀블러",
+   "en": "Tumbler"
+  },
+  "glasses": {
+   "shape": "I2",
+   "ko": "안경집",
+   "en": "Glasses case"
+  },
+  "brush": {
+   "shape": "I2",
+   "ko": "화장 브러시",
+   "en": "Makeup brush"
+  },
+  "wine": {
+   "shape": "I2",
+   "ko": "와인병",
+   "en": "Wine bottle"
+  },
+  "phone": {
+   "shape": "I2",
+   "ko": "스마트폰",
+   "en": "Phone"
+  },
+  "chocolate": {
+   "shape": "I2",
+   "ko": "초콜릿",
+   "en": "Chocolate"
+  },
+  "book": {
+   "shape": "I3",
+   "ko": "책",
+   "en": "Book"
+  },
+  "keyboard": {
+   "shape": "I3",
+   "ko": "미니 키보드",
+   "en": "Keyboard"
+  },
+  "screwdriver": {
+   "shape": "I3",
+   "ko": "드라이버 세트",
+   "en": "Screwdriver set"
+  },
+  "ruler": {
+   "shape": "I3",
+   "ko": "자",
+   "en": "Ruler"
+  },
+  "umbrella_fold": {
+   "shape": "I3",
+   "ko": "접이식 우산",
+   "en": "Foldable umbrella"
+  },
+  "mat": {
+   "shape": "I4",
+   "ko": "롤 매트",
+   "en": "Rolled mat"
+  },
+  "laptop": {
+   "shape": "O",
+   "ko": "노트북",
+   "en": "Laptop"
+  },
+  "camera": {
+   "shape": "O",
+   "ko": "카메라",
+   "en": "Camera"
+  },
+  "pot": {
+   "shape": "O",
+   "ko": "냄비",
+   "en": "Pot"
+  },
+  "knit": {
+   "shape": "O",
+   "ko": "접은 니트",
+   "en": "Folded knit"
+  },
+  "plant": {
+   "shape": "O",
+   "ko": "화분",
+   "en": "Plant"
+  },
+  "book_open": {
+   "shape": "O",
+   "ko": "펼친 책",
+   "en": "Open book"
+  },
+  "tablet": {
+   "shape": "O",
+   "ko": "태블릿",
+   "en": "Tablet"
+  },
+  "blanket": {
+   "shape": "R23",
+   "ko": "접은 담요",
+   "en": "Folded blanket"
+  },
+  "sketchbook": {
+   "shape": "R23",
+   "ko": "펼친 스케치북",
+   "en": "Sketchbook"
+  },
+  "pillow": {
+   "shape": "R23",
+   "ko": "베개",
+   "en": "Pillow"
+  },
+  "lamp": {
+   "shape": "L3",
+   "ko": "데스크 램프",
+   "en": "Desk lamp"
+  },
+  "dryer": {
+   "shape": "L3",
+   "ko": "헤어 드라이어",
+   "en": "Hair dryer"
+  },
+  "charger": {
+   "shape": "L3",
+   "ko": "충전 거치대",
+   "en": "Charging stand"
+  },
+  "scarf": {
+   "shape": "L4",
+   "ko": "스카프",
+   "en": "Scarf"
+  },
+  "towel": {
+   "shape": "L4",
+   "ko": "수건",
+   "en": "Towel"
+  },
+  "tshirt": {
+   "shape": "T4",
+   "ko": "접은 티셔츠",
+   "en": "Folded T-shirt"
+  },
+  "cable": {
+   "shape": "S4",
+   "ko": "정리한 케이블",
+   "en": "Cable"
+  },
+  "kettle": {
+   "shape": "P5",
+   "ko": "주전자",
+   "en": "Kettle"
+  },
+  "iron": {
+   "shape": "P5",
+   "ko": "다리미",
+   "en": "Iron"
+  },
+  "headphones": {
+   "shape": "U5",
+   "ko": "헤드폰",
+   "en": "Headphones"
+  }
+ },
+ "stages": [
+  {
+   "no": 1,
+   "key": "desk",
+   "ko": "책상 첫 칸",
+   "en": "First Drawer",
+   "H": 4,
+   "W": 4,
+   "blocked": [],
+   "pieces": [
+    "laptop",
+    "camera",
+    "book",
+    "diary",
+    "ruler"
+   ],
+   "sol": [
+    {
+     "k": "laptop",
+     "r": 0,
+     "c": 0,
+     "rot": 0
+    },
+    {
+     "k": "camera",
+     "r": 0,
+     "c": 2,
+     "rot": 0
+    },
+    {
+     "k": "book",
+     "r": 2,
+     "c": 0,
+     "rot": 0
+    },
+    {
+     "k": "diary",
+     "r": 2,
+     "c": 3,
+     "rot": 1
+    },
+    {
+     "k": "ruler",
+     "r": 3,
+     "c": 0,
+     "rot": 0
+    }
+   ]
+  },
+  {
+   "no": 2,
+   "key": "vanity",
+   "ko": "화장대 정리",
+   "en": "Vanity Drawer",
+   "H": 4,
+   "W": 4,
+   "blocked": [
+    [
+     1,
+     2
+    ]
+   ],
+   "pieces": [
+    "brush",
+    "dryer",
+    "glasses",
+    "lamp",
+    "perfume",
+    "tablet"
+   ],
+   "sol": [
+    {
+     "k": "brush",
+     "r": 0,
+     "c": 2,
+     "rot": 0
+    },
+    {
+     "k": "dryer",
+     "r": 1,
+     "c": 2,
+     "rot": 3
+    },
+    {
+     "k": "glasses",
+     "r": 3,
+     "c": 2,
+     "rot": 0
+    },
+    {
+     "k": "lamp",
+     "r": 0,
+     "c": 0,
+     "rot": 0
+    },
+    {
+     "k": "perfume",
+     "r": 0,
+     "c": 1,
+     "rot": 0
+    },
+    {
+     "k": "tablet",
+     "r": 2,
+     "c": 0,
+     "rot": 0
+    }
+   ]
+  },
+  {
+   "no": 3,
+   "key": "kitchen",
+   "ko": "주방 찬장",
+   "en": "Kitchen Cupboard",
+   "H": 4,
+   "W": 5,
+   "blocked": [
+    [
+     0,
+     0
+    ]
+   ],
+   "pieces": [
+    "book_open",
+    "candle",
+    "kettle",
+    "oil",
+    "pot",
+    "tumbler",
+    "wine"
+   ],
+   "sol": [
+    {
+     "k": "book_open",
+     "r": 0,
+     "c": 3,
+     "rot": 0
+    },
+    {
+     "k": "candle",
+     "r": 2,
+     "c": 4,
+     "rot": 0
+    },
+    {
+     "k": "kettle",
+     "r": 2,
+     "c": 2,
+     "rot": 3
+    },
+    {
+     "k": "oil",
+     "r": 0,
+     "c": 1,
+     "rot": 0
+    },
+    {
+     "k": "pot",
+     "r": 1,
+     "c": 0,
+     "rot": 0
+    },
+    {
+     "k": "tumbler",
+     "r": 0,
+     "c": 2,
+     "rot": 1
+    },
+    {
+     "k": "wine",
+     "r": 3,
+     "c": 0,
+     "rot": 0
+    }
+   ]
+  },
+  {
+   "no": 4,
+   "key": "wardrobe",
+   "ko": "옷장 서랍",
+   "en": "Wardrobe Drawer",
+   "H": 4,
+   "W": 5,
+   "blocked": [
+    [
+     1,
+     4
+    ],
+    [
+     2,
+     4
+    ]
+   ],
+   "pieces": [
+    "blanket",
+    "diary",
+    "glasses",
+    "perfume",
+    "scarf",
+    "tape",
+    "wallet"
+   ],
+   "sol": [
+    {
+     "k": "blanket",
+     "r": 1,
+     "c": 1,
+     "rot": 0
+    },
+    {
+     "k": "diary",
+     "r": 0,
+     "c": 3,
+     "rot": 0
+    },
+    {
+     "k": "glasses",
+     "r": 3,
+     "c": 3,
+     "rot": 0
+    },
+    {
+     "k": "perfume",
+     "r": 3,
+     "c": 2,
+     "rot": 0
+    },
+    {
+     "k": "scarf",
+     "r": 0,
+     "c": 0,
+     "rot": 1
+    },
+    {
+     "k": "tape",
+     "r": 2,
+     "c": 0,
+     "rot": 0
+    },
+    {
+     "k": "wallet",
+     "r": 3,
+     "c": 0,
+     "rot": 0
+    }
+   ]
+  },
+  {
+   "no": 5,
+   "key": "carryon",
+   "ko": "여행 캐리어",
+   "en": "Carry-on Case",
+   "H": 5,
+   "W": 5,
+   "blocked": [
+    [
+     2,
+     2
+    ]
+   ],
+   "pieces": [
+    "blanket",
+    "camera",
+    "chocolate",
+    "knit",
+    "perfume",
+    "phone",
+    "umbrella_fold",
+    "wallet"
+   ],
+   "sol": [
+    {
+     "k": "blanket",
+     "r": 0,
+     "c": 0,
+     "rot": 0
+    },
+    {
+     "k": "camera",
+     "r": 0,
+     "c": 3,
+     "rot": 0
+    },
+    {
+     "k": "chocolate",
+     "r": 2,
+     "c": 0,
+     "rot": 0
+    },
+    {
+     "k": "knit",
+     "r": 2,
+     "c": 3,
+     "rot": 0
+    },
+    {
+     "k": "perfume",
+     "r": 4,
+     "c": 4,
+     "rot": 0
+    },
+    {
+     "k": "phone",
+     "r": 4,
+     "c": 2,
+     "rot": 0
+    },
+    {
+     "k": "umbrella_fold",
+     "r": 3,
+     "c": 0,
+     "rot": 0
+    },
+    {
+     "k": "wallet",
+     "r": 4,
+     "c": 0,
+     "rot": 0
+    }
+   ]
+  },
+  {
+   "no": 6,
+   "key": "utility",
+   "ko": "다용도 선반",
+   "en": "Utility Shelf",
+   "H": 5,
+   "W": 5,
+   "blocked": [
+    [
+     0,
+     0
+    ],
+    [
+     4,
+     4
+    ]
+   ],
+   "pieces": [
+    "iron",
+    "lamp",
+    "lens",
+    "mat",
+    "ruler",
+    "screwdriver",
+    "tape",
+    "umbrella_fold"
+   ],
+   "sol": [
+    {
+     "k": "iron",
+     "r": 0,
+     "c": 3,
+     "rot": 0
+    },
+    {
+     "k": "lamp",
+     "r": 2,
+     "c": 3,
+     "rot": 3
+    },
+    {
+     "k": "lens",
+     "r": 0,
+     "c": 1,
+     "rot": 0
+    },
+    {
+     "k": "mat",
+     "r": 0,
+     "c": 2,
+     "rot": 1
+    },
+    {
+     "k": "ruler",
+     "r": 1,
+     "c": 0,
+     "rot": 1
+    },
+    {
+     "k": "screwdriver",
+     "r": 1,
+     "c": 1,
+     "rot": 1
+    },
+    {
+     "k": "tape",
+     "r": 4,
+     "c": 0,
+     "rot": 0
+    },
+    {
+     "k": "umbrella_fold",
+     "r": 4,
+     "c": 1,
+     "rot": 0
+    }
+   ]
+  },
+  {
+   "no": 7,
+   "key": "study",
+   "ko": "서재 책상",
+   "en": "Study Desk",
+   "H": 5,
+   "W": 6,
+   "blocked": [
+    [
+     0,
+     5
+    ]
+   ],
+   "pieces": [
+    "book",
+    "book_open",
+    "camera",
+    "diary",
+    "glasses",
+    "lamp",
+    "laptop",
+    "mug",
+    "phone",
+    "plant"
+   ],
+   "sol": [
+    {
+     "k": "book",
+     "r": 0,
+     "c": 0,
+     "rot": 0
+    },
+    {
+     "k": "book_open",
+     "r": 1,
+     "c": 0,
+     "rot": 0
+    },
+    {
+     "k": "camera",
+     "r": 3,
+     "c": 0,
+     "rot": 0
+    },
+    {
+     "k": "diary",
+     "r": 4,
+     "c": 2,
+     "rot": 0
+    },
+    {
+     "k": "glasses",
+     "r": 3,
+     "c": 2,
+     "rot": 0
+    },
+    {
+     "k": "lamp",
+     "r": 1,
+     "c": 2,
+     "rot": 0
+    },
+    {
+     "k": "laptop",
+     "r": 0,
+     "c": 3,
+     "rot": 0
+    },
+    {
+     "k": "mug",
+     "r": 1,
+     "c": 5,
+     "rot": 0
+    },
+    {
+     "k": "phone",
+     "r": 2,
+     "c": 4,
+     "rot": 0
+    },
+    {
+     "k": "plant",
+     "r": 3,
+     "c": 4,
+     "rot": 0
+    }
+   ]
+  },
+  {
+   "no": 8,
+   "key": "bath",
+   "ko": "욕실 선반",
+   "en": "Bathroom Shelf",
+   "H": 5,
+   "W": 6,
+   "blocked": [
+    [
+     4,
+     0
+    ],
+    [
+     4,
+     5
+    ]
+   ],
+   "pieces": [
+    "cable",
+    "charger",
+    "dryer",
+    "glasses",
+    "perfume",
+    "plant",
+    "scarf",
+    "succulent",
+    "towel",
+    "tumbler"
+   ],
+   "sol": [
+    {
+     "k": "cable",
+     "r": 0,
+     "c": 0,
+     "rot": 1
+    },
+    {
+     "k": "charger",
+     "r": 2,
+     "c": 0,
+     "rot": 0
+    },
+    {
+     "k": "dryer",
+     "r": 0,
+     "c": 1,
+     "rot": 2
+    },
+    {
+     "k": "glasses",
+     "r": 4,
+     "c": 1,
+     "rot": 0
+    },
+    {
+     "k": "perfume",
+     "r": 3,
+     "c": 2,
+     "rot": 0
+    },
+    {
+     "k": "plant",
+     "r": 1,
+     "c": 4,
+     "rot": 0
+    },
+    {
+     "k": "scarf",
+     "r": 2,
+     "c": 2,
+     "rot": 2
+    },
+    {
+     "k": "succulent",
+     "r": 4,
+     "c": 4,
+     "rot": 0
+    },
+    {
+     "k": "towel",
+     "r": 0,
+     "c": 3,
+     "rot": 1
+    },
+    {
+     "k": "tumbler",
+     "r": 3,
+     "c": 4,
+     "rot": 0
+    }
+   ]
+  },
+  {
+   "no": 9,
+   "key": "camp",
+   "ko": "캠핑 박스",
+   "en": "Camping Box",
+   "H": 5,
+   "W": 6,
+   "blocked": [
+    [
+     0,
+     0
+    ],
+    [
+     2,
+     2
+    ],
+    [
+     4,
+     5
+    ]
+   ],
+   "pieces": [
+    "camera",
+    "candle",
+    "chocolate",
+    "lamp",
+    "mug",
+    "pillow",
+    "succulent",
+    "towel",
+    "umbrella_fold",
+    "wine"
+   ],
+   "sol": [
+    {
+     "k": "camera",
+     "r": 0,
+     "c": 1,
+     "rot": 0
+    },
+    {
+     "k": "candle",
+     "r": 1,
+     "c": 0,
+     "rot": 0
+    },
+    {
+     "k": "chocolate",
+     "r": 2,
+     "c": 0,
+     "rot": 0
+    },
+    {
+     "k": "lamp",
+     "r": 3,
+     "c": 0,
+     "rot": 0
+    },
+    {
+     "k": "mug",
+     "r": 3,
+     "c": 1,
+     "rot": 0
+    },
+    {
+     "k": "pillow",
+     "r": 3,
+     "c": 2,
+     "rot": 0
+    },
+    {
+     "k": "succulent",
+     "r": 3,
+     "c": 5,
+     "rot": 0
+    },
+    {
+     "k": "towel",
+     "r": 0,
+     "c": 3,
+     "rot": 1
+    },
+    {
+     "k": "umbrella_fold",
+     "r": 2,
+     "c": 3,
+     "rot": 0
+    },
+    {
+     "k": "wine",
+     "r": 1,
+     "c": 4,
+     "rot": 0
+    }
+   ]
+  },
+  {
+   "no": 10,
+   "key": "artist",
+   "ko": "아티스트 데스크",
+   "en": "Artist Desk",
+   "H": 6,
+   "W": 6,
+   "blocked": [
+    [
+     0,
+     5
+    ],
+    [
+     5,
+     0
+    ]
+   ],
+   "pieces": [
+    "blanket",
+    "brush",
+    "cable",
+    "candle",
+    "keyboard",
+    "knit",
+    "lamp",
+    "phone",
+    "sketchbook",
+    "tape",
+    "wallet"
+   ],
+   "sol": [
+    {
+     "k": "blanket",
+     "r": 0,
+     "c": 0,
+     "rot": 0
+    },
+    {
+     "k": "brush",
+     "r": 0,
+     "c": 3,
+     "rot": 0
+    },
+    {
+     "k": "cable",
+     "r": 1,
+     "c": 3,
+     "rot": 0
+    },
+    {
+     "k": "candle",
+     "r": 1,
+     "c": 3,
+     "rot": 0
+    },
+    {
+     "k": "keyboard",
+     "r": 2,
+     "c": 5,
+     "rot": 1
+    },
+    {
+     "k": "knit",
+     "r": 4,
+     "c": 2,
+     "rot": 0
+    },
+    {
+     "k": "lamp",
+     "r": 4,
+     "c": 4,
+     "rot": 0
+    },
+    {
+     "k": "phone",
+     "r": 3,
+     "c": 3,
+     "rot": 0
+    },
+    {
+     "k": "sketchbook",
+     "r": 2,
+     "c": 0,
+     "rot": 0
+    },
+    {
+     "k": "tape",
+     "r": 5,
+     "c": 1,
+     "rot": 0
+    },
+    {
+     "k": "wallet",
+     "r": 4,
+     "c": 0,
+     "rot": 0
+    }
+   ]
+  },
+  {
+   "no": 11,
+   "key": "office",
+   "ko": "홈 오피스",
+   "en": "Home Office",
+   "H": 6,
+   "W": 6,
+   "blocked": [
+    [
+     0,
+     0
+    ],
+    [
+     3,
+     3
+    ],
+    [
+     5,
+     5
+    ]
+   ],
+   "pieces": [
+    "book_open",
+    "charger",
+    "glasses",
+    "headphones",
+    "phone",
+    "tablet",
+    "tape",
+    "towel",
+    "tshirt",
+    "tumbler",
+    "wallet"
+   ],
+   "sol": [
+    {
+     "k": "book_open",
+     "r": 4,
+     "c": 3,
+     "rot": 0
+    },
+    {
+     "k": "charger",
+     "r": 3,
+     "c": 4,
+     "rot": 2
+    },
+    {
+     "k": "glasses",
+     "r": 0,
+     "c": 4,
+     "rot": 0
+    },
+    {
+     "k": "headphones",
+     "r": 1,
+     "c": 3,
+     "rot": 0
+    },
+    {
+     "k": "phone",
+     "r": 0,
+     "c": 2,
+     "rot": 0
+    },
+    {
+     "k": "tablet",
+     "r": 4,
+     "c": 0,
+     "rot": 0
+    },
+    {
+     "k": "tape",
+     "r": 1,
+     "c": 4,
+     "rot": 0
+    },
+    {
+     "k": "towel",
+     "r": 3,
+     "c": 1,
+     "rot": 2
+    },
+    {
+     "k": "tshirt",
+     "r": 0,
+     "c": 0,
+     "rot": 1
+    },
+    {
+     "k": "tumbler",
+     "r": 1,
+     "c": 2,
+     "rot": 1
+    },
+    {
+     "k": "wallet",
+     "r": 2,
+     "c": 0,
+     "rot": 1
+    }
+   ]
+  },
+  {
+   "no": 12,
+   "key": "move",
+   "ko": "이사 가는 날",
+   "en": "Moving Day",
+   "H": 6,
+   "W": 6,
+   "blocked": [
+    [
+     1,
+     1
+    ],
+    [
+     1,
+     4
+    ],
+    [
+     4,
+     1
+    ],
+    [
+     4,
+     4
+    ]
+   ],
+   "pieces": [
+    "book",
+    "cable",
+    "chocolate",
+    "knit",
+    "lamp",
+    "perfume",
+    "plant",
+    "ruler",
+    "screwdriver",
+    "succulent",
+    "towel"
+   ],
+   "sol": [
+    {
+     "k": "book",
+     "r": 0,
+     "c": 0,
+     "rot": 0
+    },
+    {
+     "k": "cable",
+     "r": 1,
+     "c": 0,
+     "rot": 1
+    },
+    {
+     "k": "chocolate",
+     "r": 3,
+     "c": 0,
+     "rot": 1
+    },
+    {
+     "k": "knit",
+     "r": 1,
+     "c": 2,
+     "rot": 0
+    },
+    {
+     "k": "lamp",
+     "r": 1,
+     "c": 4,
+     "rot": 3
+    },
+    {
+     "k": "perfume",
+     "r": 5,
+     "c": 0,
+     "rot": 0
+    },
+    {
+     "k": "plant",
+     "r": 3,
+     "c": 2,
+     "rot": 0
+    },
+    {
+     "k": "ruler",
+     "r": 5,
+     "c": 1,
+     "rot": 0
+    },
+    {
+     "k": "screwdriver",
+     "r": 0,
+     "c": 3,
+     "rot": 0
+    },
+    {
+     "k": "succulent",
+     "r": 5,
+     "c": 4,
+     "rot": 0
+    },
+    {
+     "k": "towel",
+     "r": 3,
+     "c": 4,
+     "rot": 2
+    }
+   ]
+  }
+ ]
+}

@@ -1,7 +1,7 @@
 {
   "name": "딱 맞게 정리해!",
   "short_name": "딱맞게정리",
-  "description": "끌어다 놓으면 착! 붙는 정리·수납 퍼즐. 책상·냉장고·화장대·도시락·양말 서랍까지 10개 스테이지.",
+  "description": "빈 칸 없이 딱 맞게 채우는 공간 퍼즐. 물건 조각을 돌리고 옮겨 12개의 수납 트레이를 완성하세요.",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "./",
@@ -10,8 +10,8 @@
   "display": "standalone",
   "display_override": ["standalone", "fullscreen"],
   "orientation": "portrait",
-  "theme_color": "#23a085",
-  "background_color": "#fff8ee",
+  "theme_color": "#2f4c3e",
+  "background_color": "#efe6d7",
   "categories": ["games", "puzzle", "entertainment"],
   "icons": [
     { "src": "icon-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
