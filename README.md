@@ -11,7 +11,7 @@
 
 | 경로 | 내용 |
 | --- | --- |
-| `index.html` | 게임 선택 랜딩 화면 |
+| `index.html` | 게임 선택 랜딩 화면 — 판매중 게임 3종 카드에 `[원스토어에서 열기]`(딥링크 `onestore://common/product/{PID}` + 안내 시트) · `[웹에서 바로 하기]` 듀얼 버튼 |
 | `golf/` | 「OB 나면 또 환생함」 — 프로 골퍼 키우기 (PWA) |
 | `golf/manifest.json` | PWA 매니페스트 (이름·아이콘·딥 그린 테마) |
 | `golf/sw.js` | 오프라인 캐시 서비스워커 |
@@ -35,8 +35,12 @@
 | `tools/tidy_v2_src/` · `tools/tidy_v2_build.py` | 정리 퍼즐 v2 단일 HTML 소스 조각(헤드·본문·아트·로직)과 빌드 스크립트 |
 | `tools/qa_tidy_v2.py` | 정리 퍼즐 v2 로컬 QA (390×844 · 솔버 12/12 검증 · 실제 탭 회전+드래그로 스테이지1 클리어 · 스크린샷 `downloads/tidy-v2-qa/`) |
 | `tools/qa_onestore_tidy.py` | 정리 퍼즐 v2 원스토어 페이지 QA (직접 접속·가짜 호스트 iframe·전면/보상형 광고 흐름) |
+| `tools/qa_hub_v2.py` | 허브 듀얼 버튼 QA (390×844·1280×900·안드로이드 UA — 원스토어 딥링크·안내 시트·웹 이동·콘솔 에러 0, 스크린샷 `downloads/piggmong-games-hub-v2*.png`) |
 
 ## 원스토어 Web 상품 실행 주소
+
+랜딩 카드의 원스토어 PID: 골프 `0001015846` · 카페 `0001015847` · 정리 퍼즐 `0001016001`.
+안드로이드에서는 `onestore://common/product/{PID}` 딥링크(크롬·삼성 인터넷은 `intent://`로 감싸 미설치 시 허브로 폴백)를 시도한 뒤 안내 시트를 띄우고, PC·아이폰에서는 안내 시트에서 `웹에서 바로 하기`로 유도합니다.
 
 - 골프: <https://byeongcheol2112-ops.github.io/piggmong-games/golf/onestore/>
 - 카페: <https://byeongcheol2112-ops.github.io/piggmong-games/cafe/onestore/>
