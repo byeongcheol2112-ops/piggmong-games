@@ -213,8 +213,8 @@ def build():
     # 5) PWA 서비스워커 등록 블록 제거
     s, n = re.subn(r"\n<script>\n/\* PWA 서비스워커 등록.*?</script>\n", "\n", s, flags=re.S)
     assert n == 1, f"[life:sw] service worker block count={n}"
-    # 6) SDK 훅
-    s = rep(s, '</body>\n</html>', OS_HOOKS_JS + '</body>\n</html>', label="life:hooks")
+    # 6) SDK 훅 — 반드시 <script> 태그로 감싼다(텍스트로 본문에 노출되지 않도록)
+    s = rep(s, '</body>\n</html>', '<script>' + OS_HOOKS_JS + '</script>\n</body>\n</html>', label="life:hooks")
     out = os.path.join(ROOT, "life/onestore/index.html")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     open(out, "w", encoding="utf-8").write(s)

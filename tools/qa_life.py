@@ -480,6 +480,7 @@ def run_onestore(br):
     cfg = pg.evaluate("window.__onestore.adConfig")
     check("onestore: 광고 설정 로드(빈 ID = 요청 안 함)", cfg and cfg["interstitialId"] == "" and cfg["rewardedId"] == "" and cfg["minIntervalSec"] == 90 and cfg["maxPerSession"] == 6, cfg)
     check("onestore: SDK 미로드 상태에서 광고 호출 조용히 false", pg.evaluate("window.__onestore.showInterstitial('rebirth') === false && window.__onestore.canShowInterstitial() === false && window.__onestore.canShowRewarded() === false"))
+    check("onestore: 훅 스크립트 <script>로 실행(OS.hooks) · 코드가 화면 텍스트로 노출되지 않음", pg.evaluate("!!(window.__onestore && window.__onestore.hooks && typeof window.__onestore.hooks.pause === 'function') && !document.body.innerText.includes('ONE store Web 상품 연동')"), pg.evaluate("document.body.innerText.slice(0,60)"))
     check("onestore: 타이틀 이미지 로드", not imgs_ok(pg), imgs_ok(pg))
     check("onestore: 가로 넘침 0", not overflow(pg), overflow(pg))
     shot(pg, "13-onestore-home.png")
