@@ -12,7 +12,7 @@
 
 | 경로 | 내용 |
 | --- | --- |
-| `index.html` | 게임 선택 랜딩 화면 — 판매중 게임 3종 카드에 메인 CTA `[원스토어에서 열기]`(원스토어 앱 공유 링크 `https://onesto.re/oneplay/{PID}` + 안내 시트)와 그 아래 작은 서브 버튼 `[웹에서 바로 하기]` |
+| `index.html` | 게임 선택 랜딩 화면(v4) — 카드 4종: 판매중 3종(골프·카페·정리 퍼즐) + 4호 「인생 2회차」(원스토어 등록중, `data-pending="true"` → 곧 출시 안내 시트). 메인 CTA `[원스토어에서 열기]`(원스토어 앱 공유 링크 `https://onesto.re/oneplay/{PID}` + 안내 시트)와 그 아래 작은 서브 버튼 `[웹에서 바로 하기]` |
 | `golf/` | 「OB 나면 또 환생함」 — 프로 골퍼 키우기 (PWA) |
 | `golf/manifest.json` | PWA 매니페스트 (이름·아이콘·딥 그린 테마) |
 | `golf/sw.js` | 오프라인 캐시 서비스워커 |
@@ -42,6 +42,7 @@
 | `life/onestore/` | 원스토어 Web 상품(ONEplay) 등록용 실행 주소 — `<base href="../">` + H5 SDK v1.2.0 래퍼·safeArea·이용등급·절제형 전면/보상형 광고 훅 (`tools/make_onestore_life.py`로 재생성) |
 | `tools/make_life_assets.py` | 인생 2회차 아트 에셋 압축 스크립트 (원본 `work/life-art-src/raw_*.png` → 장면 960×540 · 초상 440×440 JPEG, `raw_fall` 테두리 크롭) |
 | `tools/qa_life.py` | 인생 2회차 전 구간 QA (390×844 — 목표 3종 완주 · 성별/시작 시점 3종 · 평행세계 회귀·비교 · 컷신 2종 · PNG 성적표 · 원스토어 페이지, 스크린샷 `downloads/life-qa/`) |
+| `tools/qa_hub_v4.py` | 허브 v4 QA (카드 4종 × 버튼 2개 · life `data-pending` 곧 출시 시트 · Android intent · 스크린샷 `downloads/piggmong-games-hub-v4*.png`) |
 | `tools/qa_hub_v3.py` | 허브 버튼 개편 QA v3 (390×844·1280×900·안드로이드 UA — 원스토어 직행 딥링크 `common/oneplay/webgame/detail/{PID}`·메인 56px/서브 36px 버튼 계층·안내 시트·웹 이동·콘솔 에러 0, 스크린샷 `downloads/piggmong-games-hub-v3*.png`) |
 
 ## 원스토어 Web 상품 실행 주소
@@ -50,7 +51,7 @@
 
 ### 원스토어 게임 상세 직행 링크 (2026-12-26 공기계 SM-F721N 실기기 검증)
 
-- AI 게임(Web 상품)의 원스토어 앱 게임 상세 화면 **공유** 링크는 `https://onesto.re/oneplay/{PID}` 입니다 — 골프 `0001015846` · 카페 `0001015847` · 정리 퍼즐 `0001016001`.
+- AI 게임(Web 상품)의 원스토어 앱 게임 상세 화면 **공유** 링크는 `https://onesto.re/oneplay/{PID}` 입니다 — 골프 `0001015846` · 카페 `0001015847` · 정리 퍼즐 `0001016001` · 인생 2회차 `0001016035`(등록중, data-pending → 곧 출시 시트).
 - 공유 주소는 모바일 브라우저에서 `m.onestore.co.kr/mobilepoc/url/urlMapping.omp?param=oneplay/{PID}` 로 넘어가고, 그 페이지가 쓰는 원스토어 앱 딥링크는 `onestore://common/oneplay/webgame/detail/{PID}` 입니다(앱 내부 전용 — 외부에서 스킴을 직접 호출하면 상세 조회 `응답코드 1` 오류).
 - 그래서 허브는 안드로이드 크롬·삼성 인터넷에서 `intent://onesto.re/oneplay/{PID}#Intent;scheme=https;package=com.skt.skaf.A000Z00040;S.browser_fallback_url=…;end`로 원스토어 앱에 공유 링크를 직접 넘겨 **해당 게임의 원스토어 상세 화면**으로 바로 들어갑니다(3종 모두 실기기 확인). 앱 미설치 시 `?ones=게임` 폴백 주소로 돌아와 안내 시트를 띄우고, 앱이 열려 페이지가 뒤로 간 경우에는 돌아와도 시트를 띄우지 않습니다(`document.hidden` 검사).
 - 크롬 주소창에 `https://onesto.re/oneplay/{PID}` 를 직접 입력하면 앱링크 자동 연결이 되지 않아 ONEplay 소개 페이지로 떨어지므로, 허브 버튼은 intent 경로를 씁니다. PC·아이폰에서는 안내 시트에서 `웹에서 바로 하기`로 유도합니다.
