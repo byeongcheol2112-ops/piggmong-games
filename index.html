@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>피그몽 게임즈 — 링크로 바로 하는 무료 미니 게임</title>
-<meta name="description" content="설치 없이 링크로 바로 즐기는 무료 미니 게임. OB 나면 또 환생함(골프), 망하면 또 오픈함(카페), 딱 맞게 정리해!(정리 퍼즐)를 지금 플레이할 수 있어요.">
+<meta name="description" content="설치 없이 링크로 바로 즐기는 무료 미니 게임. OB 나면 또 환생함(골프), 망하면 또 오픈함(카페), 딱 맞게 정리해!(정리 퍼즐), 인생 2회차 — 이번 생엔 다르게(인생 시뮬레이터)를 지금 플레이할 수 있어요.">
 <meta name="theme-color" content="#0b1f16">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23174d32'/%3E%3Crect x='36' y='12' width='3' height='40' rx='1.5' fill='%23f4f0e3'/%3E%3Cpath d='M39 14 L54 20 L39 26 Z' fill='%23f0c34e'/%3E%3Ccircle cx='22' cy='44' r='8' fill='%23fff'/%3E%3C/svg%3E">
 <style>
@@ -206,6 +206,29 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
         <a class="cta web a-hover" href="tidy/">웹에서 바로 하기 <span class="arrow" aria-hidden="true">→</span></a>
       </div>
     </article>
+
+    <!-- 인생 2회차 — NEW (원스토어 등록중 · data-pending) -->
+    <article class="card live">
+      <div class="card-top">
+        <img class="thumb" src="life/icon-512.png" alt="인생 2회차 — 이번 생엔 다르게 아이콘" width="76" height="76">
+        <span class="badge live">● 지금 플레이 가능</span>
+      </div>
+      <h2>인생 2회차 — 이번 생엔 다르게</h2>
+      <div class="sub">인생 시뮬레이터</div>
+      <p class="desc">수저 뽑기로 시작해 목표 7종에 도전하고, 첫사랑부터 결혼·위기·해로까지 사랑 4단계와 「만약 그때…」 평행세계를 사는 장면 삽화 인생 시뮬레이터. 한 판 3~5분, 120가지 이야기.</p>
+      <div class="chips">
+        <span class="chip">인생 시뮬레이션</span>
+        <span class="chip">목표 7종 · 사랑 4단계</span>
+        <span class="chip">무료 · 원스토어 곧 출시</span>
+      </div>
+      <div class="actions">
+        <a class="cta store" href="https://onesto.re/oneplay/0001016035" data-store="life" data-pid="0001016035" data-pending="true" aria-haspopup="dialog">
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 8.5h13l1 11.5h-15l1-11.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 8.5V6.8a3 3 0 0 1 6 0v1.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          원스토어에서 열기
+        </a>
+        <a class="cta web a-hover" href="life/">웹에서 바로 하기 <span class="arrow" aria-hidden="true">→</span></a>
+      </div>
+    </article>
   </section>
 
   <div class="tip">
@@ -240,7 +263,8 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
   var GAMES = {
     golf: { title: 'OB 나면 또 환생함', web: 'golf/' },
     cafe: { title: '망하면 또 오픈함', web: 'cafe/' },
-    tidy: { title: '딱 맞게 정리해!', web: 'tidy/' }
+    tidy: { title: '딱 맞게 정리해!', web: 'tidy/' },
+    life: { title: '인생 2회차 — 이번 생엔 다르게', web: 'life/' }
   };
   var UA = navigator.userAgent || '';
   var isAndroid = /Android/i.test(UA);
@@ -254,11 +278,14 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
   var lastFocus = null;
   var androidTimer = 0;
 
-  function openSheet(key) {
+  function openSheet(key, pending) {
     var g = GAMES[key];
     if (!g) return;
     webEl.setAttribute('href', g.web);
-    if (isAndroid) {
+    if (pending) {
+      msgEl.textContent = '원스토어에는 곧 출시돼요! 지금은 아래 [웹에서 바로 하기]로 먼저 플레이해 보세요.';
+      subEl.textContent = '원스토어 심사가 끝나면 이 버튼으로 바로 열 수 있어요.';
+    } else if (isAndroid) {
       msgEl.textContent = '원스토어 앱이 열리지 않았다면 아래 [웹에서 바로 하기]로 바로 플레이하세요!';
       subEl.textContent = '원스토어 앱이 없다면 Play 스토어에서 ‘원스토어’를 설치하거나, 앱 검색창에 ‘' + g.title + '’을 검색해 보세요.';
     } else {
@@ -301,6 +328,8 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
   document.querySelectorAll('a[data-store]').forEach(function (link) {
     link.addEventListener('click', function (e) {
       var key = link.getAttribute('data-store');
+      // 아직 원스토어 심사 전인 상품(등록중)은 스토어로 보내지 않고 곧 출시 안내 시트를 띄운다
+      if (link.getAttribute('data-pending') === 'true') { e.preventDefault(); openSheet(key, true); return; }
       if (!isAndroid) { e.preventDefault(); openSheet(key); return; }
       if (useIntent) { e.preventDefault(); tryDeepLink(link, key); return; }
       // 그 외 안드로이드 브라우저는 링크(href)의 원스토어 공유 주소를 그대로 따라간다
@@ -327,7 +356,7 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
 
   // 안드로이드에서 원스토어 앱 미설치로 폴백 주소(?ones=게임)로 돌아오면 안내 시트를 자동으로 띄운다
   try {
-    var m = /[?&]ones=(golf|cafe|tidy)(?:&|$)/.exec(location.search);
+    var m = /[?&]ones=(golf|cafe|tidy|life)(?:&|$)/.exec(location.search);
     if (m) {
       if (history.replaceState) history.replaceState(null, '', location.pathname + location.hash);
       openSheet(m[1]);
