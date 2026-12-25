@@ -18,10 +18,10 @@ window.LIFE_LOVE = [
   ] },
 
 { id: 'lv2b', amin: 19, amax: 26, scene: 'love', stamp: '놓친 첫사랑', title: '놓친 봄', need: function (s) { return (s.love.path === 'miss' || s.love.path === 'study') && !s.love.stage && !s.flags.lv2b; },
-  text: '오래된 친구와 술자리. 지난 소식이 오가다 그 이름이 나온다. "걔 결혼한다던데?" 손에 든 잔이 식는다.',
+  text: '오래된 친구와 저녁 모임. 지난 소식이 오가다 그 이름이 나온다. "걔 결혼한다던데?" 손에 든 컵이 식는다.',
   choices: [
     { t: '그 애의 연락처를 조용히 저장해 둔다', eff: { happy: 2, charm: 1 }, tip: '여운', res: '저장된 번호를 수십 번 열어 봤다. 결국 전화는 걸지 못했다.', set: {}, flag: 'lv2b' },
-    { t: '잊기로 하고 그날의 술을 크게 마신다', eff: { happy: -1, body: -1 }, tip: '잊기', res: '새벽의 거리가 흔들렸다. 다음 날 아침, 조금 더 단단해진 자기 자신을 발견했다.', set: {}, flag: 'lv2b' }
+    { t: '잊기로 하고 그날 밤 길게 걷는다', eff: { happy: -1, body: -1 }, tip: '잊기', res: '새벽의 거리가 조용했다. 다음 날 아침, 조금 더 단단해진 자기 자신을 발견했다.', set: {}, flag: 'lv2b' }
   ] },
 
 { id: 'lv3', amin: 24, amax: 30, scene: 'love', stamp: '청혼', title: '청혼의 밤', need: function (s) { return s.love.path === 'confess' && s.love.stage === 'dating' && !s.flags.lv3; },
