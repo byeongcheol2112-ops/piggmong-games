@@ -1,7 +1,8 @@
 {
-  "_note": "ONEconsole [APPS > 상품현황 > 수익화 > 인앱 광고]에서 전면 광고 ID 발급 요청 후 받은 지면 ID(placementId)를 아래에 넣고 `python3 tools/make_onestore.py`를 다시 실행한 뒤 main·gh-pages에 푸시한다. 발급 전에는 빈 문자열로 둔다(광고 요청 자체를 하지 않으며 가짜 ID를 쓰지 않는다). 전면 광고만 쓰므로 콜백 URL/API Key 등록은 필요 없다. 테스트 광고 ID는 원스토어에서 제공하지 않는다.",
+  "_note": "ONEconsole [APPS > 상품현황 > 수익화 > 인앱 광고]에서 광고 지면 ID 발급 요청 후 받은 지면 ID(placementId)를 아래에 넣고 `python3 tools/make_onestore.py`를 다시 실행한 뒤 main·gh-pages에 푸시한다. 발급 전에는 빈 문자열로 둔다(광고 요청 자체를 하지 않으며 가짜 ID를 쓰지 않는다). 전면 광고만 쓰므로 콜백 URL/API Key 등록은 필요 없다. 테스트 광고 ID는 원스토어에서 제공하지 않는다. tidy의 rewarded는 힌트 '광고 보고 힌트 +1'용 보상형 지면 ID 자리(발급 전에는 게임이 자체 대체 동작으로 즉시 지급).",
   "golf": { "interstitial": "" },
   "cafe": { "interstitial": "" },
+  "tidy": { "interstitial": "", "rewarded": "" },
   "minIntervalSec": 90,
   "maxPerSession": 6,
   "minFirstDelaySec": 15
