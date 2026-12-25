@@ -13,22 +13,61 @@ Web 상품 가이드(onestore-dev.gitbook.io/dev/tools/web-sdk, v1.2.0)가 요�
   2) 백그라운드 전환 시 게임 루프·사운드 일시정지, 복귀 시 재개
   3) 타이틀의 작은 이용등급 안내 영역(문구는 IARC 자체등급분류 결과에 맞춰 확정)
   4) PWA 서비스워커·매니페스트 제거(하위 경로 404·구버전 캐시 방지), 아이콘 경로 상대 조정
+  5) 인앱광고(IAA) 전면 광고: ONEstore Web SDK v1.2.0 `sdk.ads.showInterstitialAsync({placementId})`
+     - 지면 ID(placementId)는 tools/onestore_ads.json 에서 읽는다. 빈 값이면 광고를 요청하지 않는다.
+     - 노출 시점은 게임의 자연스러운 화면 전환(골프: 환생 버튼 / 카페: 재오픈·주간 정산)이고,
+       간격·세션 횟수·첫 노출 지연으로 과노출을 막는다. 실패·미로드·일반 브라우저는 조용히 넘어간다.
 
 원본 golf/index.html · cafe/index.html 은 건드리지 않는다.
 """
+import json
 import os
 import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
+ADS_CONFIG_PATH = os.path.join(HERE, "onestore_ads.json")
+
+
+def load_ads_config(game):
+    """tools/onestore_ads.json → 이 게임에 넣을 전면 광고 설정.
+
+    지면 ID가 비어 있으면(ONEconsole [수익화 > 인앱 광고] 발급 전) 광고 요청을 하지 않는다.
+    가짜 ID를 넣지 않는다.
+    """
+    cfg = {"golf": {"interstitial": ""}, "cafe": {"interstitial": ""},
+           "minIntervalSec": 90, "maxPerSession": 6, "minFirstDelaySec": 15}
+    try:
+        loaded = json.load(open(ADS_CONFIG_PATH, encoding="utf-8"))
+        for k in ("minIntervalSec", "maxPerSession", "minFirstDelaySec"):
+            if isinstance(loaded.get(k), (int, float)):
+                cfg[k] = loaded[k]
+        for g in ("golf", "cafe"):
+            v = (loaded.get(g) or {}).get("interstitial")
+            if isinstance(v, str):
+                cfg[g]["interstitial"] = v.strip()
+    except FileNotFoundError:
+        pass
+    out = {"interstitialId": cfg[game]["interstitial"],
+           "minIntervalSec": cfg["minIntervalSec"],
+           "maxPerSession": cfg["maxPerSession"],
+           "minFirstDelaySec": cfg["minFirstDelaySec"]}
+    return json.dumps(out, ensure_ascii=False)
+
 
 SDK_WRAPPER = r'''<!-- ONE store Web 상품(H5) 대응: 원스토어 앱 안(iframe)에서만 H5 Game SDK v1.2.0을 불러온다.
      일반 브라우저에서 직접 열면 SDK를 요청하지 않고 그대로 동작한다(실패·차단 시에도 조용히 폴백). -->
 <script>
 (function(){
   'use strict';
-  var OS=window.__onestore={sdk:null,info:null,ready:false,paused:false,hooks:null,sdkLoaded:false};
+  var OS=window.__onestore={sdk:null,info:null,ready:false,paused:false,hooks:null,sdkLoaded:false,
+    adsSupported:false,adShowing:false,adLastAt:0,adCount:0,adLog:[]};
   var SDK_URL='https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk.min.js';
+  /* 전면 광고(IAA) 설정 — make_onestore.py가 tools/onestore_ads.json 값으로 채운다.
+     interstitialId가 빈 문자열이면 광고를 요청하지 않는다(ONEconsole 발급 전). */
+  var AD_CFG=__ONESTORE_AD_CONFIG__;
+  OS.adConfig=AD_CFG;
+  var bootAt=Date.now();
   OS.pause=function(reason){ if(OS.paused) return; OS.paused=true; try{ if(OS.hooks&&OS.hooks.pause) OS.hooks.pause(reason); }catch(e){} };
   OS.resume=function(ev){ if(!OS.paused) return; OS.paused=false; try{ if(OS.hooks&&OS.hooks.resume) OS.hooks.resume(ev||{}); }catch(e){} };
   OS.save=function(){ try{ if(OS.hooks&&OS.hooks.save) OS.hooks.save(); }catch(e){} };
@@ -39,6 +78,40 @@ SDK_WRAPPER = r'''<!-- ONE store Web 상품(H5) 대응: 원스토어 앱 안(ifr
     ['top','right','bottom','left'].forEach(function(k){
       var n=Number(sa[k]); if(isFinite(n)&&n>0) st.setProperty('--os-'+k.charAt(0),Math.round(n)+'px');
     });
+  };
+  /* ─── 전면 광고(IAA): sdk.ads.showInterstitialAsync({placementId}) ───
+     - 게임 흐름을 기다리게 하지 않는다: 호출 즉시 반환, 광고 결과는 비동기로 기록만 한다.
+     - SDK 미로드·일반 브라우저·미지원·지면 ID 미발급·no_fill·ad_opt_out·타임아웃 모두 조용히 넘어간다.
+     - 과노출 방지: 첫 노출 지연 · 연속 노출 최소 간격 · 세션당 최대 횟수. */
+  OS.noteAd=function(reason,status,fail){ try{ OS.adLog.push({at:Date.now(),reason:reason||'',status:status,fail:fail||''}); if(OS.adLog.length>10) OS.adLog.shift(); }catch(e){} };
+  OS.canShowInterstitial=function(){
+    try{
+      if(!OS.adsSupported) return false;
+      if(!AD_CFG||!AD_CFG.interstitialId) return false;
+      if(OS.adShowing) return false;
+      if(OS.adCount>=(AD_CFG.maxPerSession||6)) return false;
+      var now=Date.now();
+      if(now-bootAt<(AD_CFG.minFirstDelaySec||15)*1000) return false;
+      if(OS.adLastAt&&(now-OS.adLastAt)<(AD_CFG.minIntervalSec||90)*1000) return false;
+      return true;
+    }catch(e){ return false; }
+  };
+  OS.showInterstitial=function(reason){
+    try{
+      if(!OS.canShowInterstitial()) return false;
+      var ads=OS.sdk&&OS.sdk.ads;
+      if(!ads||typeof ads.showInterstitialAsync!=='function') return false;
+      OS.adShowing=true; OS.adCount++; OS.adLastAt=Date.now();
+      var p;
+      try{ p=ads.showInterstitialAsync({placementId:AD_CFG.interstitialId}); }
+      catch(e){ OS.adShowing=false; OS.noteAd(reason,'failed',(e&&e.reason)||'exception'); return true; }
+      Promise.resolve(p).then(function(r){
+        OS.adShowing=false;
+        OS.noteAd(reason,(r&&r.status)||'unknown',(r&&r.reason)||'');
+        try{ if(r&&r.status==='completed'&&typeof ads.loadInterstitial==='function') ads.loadInterstitial({placementId:AD_CFG.interstitialId}); }catch(e){}
+      },function(e){ OS.adShowing=false; OS.noteAd(reason,'failed',(e&&e.reason)||'exception'); });
+      return true;
+    }catch(e){ try{ OS.adShowing=false; }catch(_){} return false; }
   };
   var embedded=false; try{ embedded=window.self!==window.top; }catch(e){ embedded=true; }
   if(!embedded) return;
@@ -54,8 +127,14 @@ SDK_WRAPPER = r'''<!-- ONE store Web 상품(H5) 대응: 원스토어 앱 안(ifr
       if(!info||info.err) return null;
       OS.info=info;
       OS.applySafeArea(info.safeArea);
+      /* 광고 지원 판정은 initializeAsync() 이후에 확정된다(이전 값은 낙관적). */
+      try{ OS.adsSupported=!!(sdk.ads&&typeof sdk.ads.isSupported==='function'&&sdk.ads.isSupported('interstitial')); }catch(e){ OS.adsSupported=false; }
       try{ sdk.setLoadingProgress(100); }catch(e){}
-      return Promise.resolve().then(function(){ return sdk.startGameAsync(); }).then(function(){ OS.ready=true; },function(){ OS.ready=true; });
+      return Promise.resolve().then(function(){ return sdk.startGameAsync(); }).then(function(){
+        OS.ready=true;
+        /* 사전 로딩(선택): 첫 노출 대기 시간을 줄인다. 실패·미지원은 무시. */
+        try{ if(OS.adsSupported&&AD_CFG&&AD_CFG.interstitialId&&sdk.ads&&typeof sdk.ads.loadInterstitial==='function') sdk.ads.loadInterstitial({placementId:AD_CFG.interstitialId}); }catch(e){}
+      },function(){ OS.ready=true; });
     }).catch(function(){ /* 호스트 응답 없음(timeout 등): 일반 브라우저처럼 동작 */ });
   }).catch(function(){ /* CDN 차단·로드 실패: SDK 없이 일반 브라우저처럼 동작 */ });
 })();
@@ -102,6 +181,12 @@ GOLF_HOOKS_JS = r'''
       return false;
     }
   };
+  /* 전면 광고(IAA): 결과 화면에서 '환생하고 강화하기'를 누를 때(환생 시점) 1회 — 화면 전환은 즉시 진행하고 광고는 비동기로 띄운다.
+     실패·미로드·일반 브라우저면 아무 일도 없이 그대로 강화 화면이 뜬다. */
+  try{
+    var rb=$('btn-rebirth'), rbOld=rb&&rb.onclick;
+    if(rb) rb.onclick=function(ev){ if(rbOld) rbOld.call(this,ev); try{ OS.showInterstitial('rebirth'); }catch(_){} };
+  }catch(_){}
   document.addEventListener('visibilitychange', function(){ if(document.hidden) OS.pause('hidden'); else OS.resume({}); });
   window.addEventListener('pagehide', function(){ OS.save(); });
 })();
@@ -148,6 +233,14 @@ CAFE_HOOKS_JS = r'''
       return false;
     }
   };
+  /* 전면 광고(IAA): 폐업·완주 결과 화면의 '다시 오픈하기'(재오픈 시점)와 7일차 주간 정산 넘어가기(영업 마감 시점)에서 요청.
+     화면 전환은 즉시 진행하고 광고는 비동기로 띄운다 — 실패·미로드·일반 브라우저·과노출(쿨타임)은 조용히 넘어간다. */
+  try{
+    var againBtn=document.getElementById('btnResultAgain');
+    if(againBtn) againBtn.addEventListener('click', function(){ try{ OS.showInterstitial('reopen'); }catch(_){} });
+    var settleBtn=document.getElementById('btnSettleNext');
+    if(settleBtn) settleBtn.addEventListener('click', function(){ try{ OS.showInterstitial('settle'); }catch(_){} });
+  }catch(_){}
   document.addEventListener('visibilitychange', function(){ if(document.hidden) OS.pause('hidden'); else OS.resume({}); });
   window.addEventListener('pagehide', function(){ OS.save(); });
 })();
@@ -171,6 +264,7 @@ def common_head(s, base, label):
             f'content="https://byeongcheol2112-ops.github.io/piggmong-games/{base}/onestore/"', label=label + ":ogurl")
     # head 맨 끝: SDK 래퍼 + (스타일은 호출부에서 </style> 앞에 넣는다)
     s = rep(s, '</head>', '</head>\n' + SDK_WRAPPER, label=label + ":head")
+    s = rep(s, '__ONESTORE_AD_CONFIG__', load_ads_config(base), label=label + ":adconfig")
     # PWA 서비스워커 등록 스크립트 제거(하위 경로 sw.js 404 · 구버전 캐시 방지)
     s, n = SW_BLOCK_RE.subn("\n", s)
     assert n == 1, f"[{label}] service worker block count={n}"

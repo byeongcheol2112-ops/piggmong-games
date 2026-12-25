@@ -268,8 +268,14 @@ h1.gt .accent{color:var(--gold)}
 <script>
 (function(){
   'use strict';
-  var OS=window.__onestore={sdk:null,info:null,ready:false,paused:false,hooks:null,sdkLoaded:false};
+  var OS=window.__onestore={sdk:null,info:null,ready:false,paused:false,hooks:null,sdkLoaded:false,
+    adsSupported:false,adShowing:false,adLastAt:0,adCount:0,adLog:[]};
   var SDK_URL='https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk.min.js';
+  /* 전면 광고(IAA) 설정 — make_onestore.py가 tools/onestore_ads.json 값으로 채운다.
+     interstitialId가 빈 문자열이면 광고를 요청하지 않는다(ONEconsole 발급 전). */
+  var AD_CFG={"interstitialId": "", "minIntervalSec": 90, "maxPerSession": 6, "minFirstDelaySec": 15};
+  OS.adConfig=AD_CFG;
+  var bootAt=Date.now();
   OS.pause=function(reason){ if(OS.paused) return; OS.paused=true; try{ if(OS.hooks&&OS.hooks.pause) OS.hooks.pause(reason); }catch(e){} };
   OS.resume=function(ev){ if(!OS.paused) return; OS.paused=false; try{ if(OS.hooks&&OS.hooks.resume) OS.hooks.resume(ev||{}); }catch(e){} };
   OS.save=function(){ try{ if(OS.hooks&&OS.hooks.save) OS.hooks.save(); }catch(e){} };
@@ -280,6 +286,40 @@ h1.gt .accent{color:var(--gold)}
     ['top','right','bottom','left'].forEach(function(k){
       var n=Number(sa[k]); if(isFinite(n)&&n>0) st.setProperty('--os-'+k.charAt(0),Math.round(n)+'px');
     });
+  };
+  /* ─── 전면 광고(IAA): sdk.ads.showInterstitialAsync({placementId}) ───
+     - 게임 흐름을 기다리게 하지 않는다: 호출 즉시 반환, 광고 결과는 비동기로 기록만 한다.
+     - SDK 미로드·일반 브라우저·미지원·지면 ID 미발급·no_fill·ad_opt_out·타임아웃 모두 조용히 넘어간다.
+     - 과노출 방지: 첫 노출 지연 · 연속 노출 최소 간격 · 세션당 최대 횟수. */
+  OS.noteAd=function(reason,status,fail){ try{ OS.adLog.push({at:Date.now(),reason:reason||'',status:status,fail:fail||''}); if(OS.adLog.length>10) OS.adLog.shift(); }catch(e){} };
+  OS.canShowInterstitial=function(){
+    try{
+      if(!OS.adsSupported) return false;
+      if(!AD_CFG||!AD_CFG.interstitialId) return false;
+      if(OS.adShowing) return false;
+      if(OS.adCount>=(AD_CFG.maxPerSession||6)) return false;
+      var now=Date.now();
+      if(now-bootAt<(AD_CFG.minFirstDelaySec||15)*1000) return false;
+      if(OS.adLastAt&&(now-OS.adLastAt)<(AD_CFG.minIntervalSec||90)*1000) return false;
+      return true;
+    }catch(e){ return false; }
+  };
+  OS.showInterstitial=function(reason){
+    try{
+      if(!OS.canShowInterstitial()) return false;
+      var ads=OS.sdk&&OS.sdk.ads;
+      if(!ads||typeof ads.showInterstitialAsync!=='function') return false;
+      OS.adShowing=true; OS.adCount++; OS.adLastAt=Date.now();
+      var p;
+      try{ p=ads.showInterstitialAsync({placementId:AD_CFG.interstitialId}); }
+      catch(e){ OS.adShowing=false; OS.noteAd(reason,'failed',(e&&e.reason)||'exception'); return true; }
+      Promise.resolve(p).then(function(r){
+        OS.adShowing=false;
+        OS.noteAd(reason,(r&&r.status)||'unknown',(r&&r.reason)||'');
+        try{ if(r&&r.status==='completed'&&typeof ads.loadInterstitial==='function') ads.loadInterstitial({placementId:AD_CFG.interstitialId}); }catch(e){}
+      },function(e){ OS.adShowing=false; OS.noteAd(reason,'failed',(e&&e.reason)||'exception'); });
+      return true;
+    }catch(e){ try{ OS.adShowing=false; }catch(_){} return false; }
   };
   var embedded=false; try{ embedded=window.self!==window.top; }catch(e){ embedded=true; }
   if(!embedded) return;
@@ -295,8 +335,14 @@ h1.gt .accent{color:var(--gold)}
       if(!info||info.err) return null;
       OS.info=info;
       OS.applySafeArea(info.safeArea);
+      /* 광고 지원 판정은 initializeAsync() 이후에 확정된다(이전 값은 낙관적). */
+      try{ OS.adsSupported=!!(sdk.ads&&typeof sdk.ads.isSupported==='function'&&sdk.ads.isSupported('interstitial')); }catch(e){ OS.adsSupported=false; }
       try{ sdk.setLoadingProgress(100); }catch(e){}
-      return Promise.resolve().then(function(){ return sdk.startGameAsync(); }).then(function(){ OS.ready=true; },function(){ OS.ready=true; });
+      return Promise.resolve().then(function(){ return sdk.startGameAsync(); }).then(function(){
+        OS.ready=true;
+        /* 사전 로딩(선택): 첫 노출 대기 시간을 줄인다. 실패·미지원은 무시. */
+        try{ if(OS.adsSupported&&AD_CFG&&AD_CFG.interstitialId&&sdk.ads&&typeof sdk.ads.loadInterstitial==='function') sdk.ads.loadInterstitial({placementId:AD_CFG.interstitialId}); }catch(e){}
+      },function(){ OS.ready=true; });
     }).catch(function(){ /* 호스트 응답 없음(timeout 등): 일반 브라우저처럼 동작 */ });
   }).catch(function(){ /* CDN 차단·로드 실패: SDK 없이 일반 브라우저처럼 동작 */ });
 })();
@@ -1912,6 +1958,12 @@ window.__G={get phase(){return phase;},get R(){return R;},get H(){return H;},get
       return false;
     }
   };
+  /* 전면 광고(IAA): 결과 화면에서 '환생하고 강화하기'를 누를 때(환생 시점) 1회 — 화면 전환은 즉시 진행하고 광고는 비동기로 띄운다.
+     실패·미로드·일반 브라우저면 아무 일도 없이 그대로 강화 화면이 뜬다. */
+  try{
+    var rb=$('btn-rebirth'), rbOld=rb&&rb.onclick;
+    if(rb) rb.onclick=function(ev){ if(rbOld) rbOld.call(this,ev); try{ OS.showInterstitial('rebirth'); }catch(_){} };
+  }catch(_){}
   document.addEventListener('visibilitychange', function(){ if(document.hidden) OS.pause('hidden'); else OS.resume({}); });
   window.addEventListener('pagehide', function(){ OS.save(); });
 })();

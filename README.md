@@ -24,7 +24,8 @@
 | `golf/onestore/` | 원스토어 Web 상품(ONEplay) 등록용 실행 주소 — H5 SDK v1.2.0 래퍼·safeArea·이용등급 자리 추가본 |
 | `cafe/onestore/` | 원스토어 Web 상품(ONEplay) 등록용 실행 주소 — 위와 동일 |
 | `tools/make_onestore.py` | 위 `onestore/` 페이지를 원본 `index.html`에서 다시 만드는 스크립트 |
-| `tools/qa_onestore_local.py` | 원스토어 페이지 로컬 QA (직접 접속·가짜 원스토어 호스트 iframe) |
+| `tools/onestore_ads.json` | 원스토어 인앱광고(IAA) 전면 광고 지면 ID(placementId) 설정 — 발급 전에는 빈 문자열 |
+| `tools/qa_onestore_local.py` | 원스토어 페이지 로컬 QA (직접 접속·가짜 원스토어 호스트 iframe·전면 광고 흐름) |
 
 ## 원스토어 Web 상품 실행 주소
 
@@ -33,6 +34,16 @@
 
 원본 게임을 고친 뒤에는 `python3 tools/make_onestore.py`로 두 주소를 다시 만들고 함께 푸시합니다.
 원스토어 앱 안(iframe)에서는 ONE store H5 Game SDK v1.2.0을 불러오고, 일반 브라우저에서 직접 열면 SDK 요청 없이 그대로 동작합니다.
+
+### 인앱광고(IAA) 전면 광고 — 2026-12-25 연동
+
+- API: `sdk.ads.showInterstitialAsync({ placementId })` → `{ status: "completed" | "failed", reason? }` (실패해도 reject 안 됨). 전면 광고는 콜백 서버(SSV) 불필요, 테스트 광고 ID 없음.
+- 노출 지점(자연스러운 화면 전환에서 1회, 화면 전환은 즉시 진행하고 광고는 비동기):
+  - 골프 `/golf/onestore/`: 결과 화면의 **환생하고 강화하기** 버튼(환생 시점)
+  - 카페 `/cafe/onestore/`: 결과 화면의 **다시 오픈하기**(재오픈 시점) · 7일차 주간 정산의 **다음으로**(영업 마감 시점)
+- 과노출 방지: 첫 노출까지 15초 대기 · 연속 노출 최소 간격 90초 · 세션당 최대 6회 (`tools/onestore_ads.json`에서 조정).
+- 안전한 폴백: SDK 미로드·일반 브라우저·미지원·지면 ID 미발급(빈 값)·`no_fill`·`ad_opt_out`·타임아웃·예외 모두 게임 진행을 막지 않는다.
+- **활성화 순서**: ONEconsole [계정설정 > 정산정보] 등록·승인 → [상품현황 > Web 상품관리 > 기본정보 > 광고 적용 여부] `예` 저장 → [수익화 > 인앱 광고]에서 전면 광고 `ID 발급 요청`(영업일 평균 1일) → 받은 지면 ID를 `tools/onestore_ads.json`의 `golf.interstitial` / `cafe.interstitial`에 넣고 `python3 tools/make_onestore.py` → `git push origin main main:gh-pages`.
 
 ## 게임 추가·업데이트
 

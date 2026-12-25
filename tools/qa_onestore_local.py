@@ -173,6 +173,92 @@ def test_embed(p, game, path, flow):
     return st
 
 
+def test_ads_direct(p, game, path, trigger_js, expect_screen_js):
+    """일반 브라우저에서 전면 광고 트리거를 눌러도 아무 요청·오류 없이 화면 전환이 그대로 되는지."""
+    errors = []
+    b = p.chromium.launch(executable_path=CHROME, args=ARGS, timeout=30000)
+    ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+    pg = ctx.new_page()
+    pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.goto(f"http://127.0.0.1:{PORT}{path}", wait_until="load")
+    pg.wait_for_timeout(600)
+    pg.evaluate(trigger_js)
+    pg.wait_for_timeout(400)
+    out = pg.evaluate("""() => { const OS=window.__onestore; return {adsSupported:OS.adsSupported, sdkLoaded:OS.sdkLoaded,
+        adLog:OS.adLog.length, adShowing:OS.adShowing, canShow:OS.canShowInterstitial(), returned:OS.showInterstitial('qa').toString()}; }""")
+    out["game"] = game
+    out["screen_ok"] = bool(pg.evaluate(expect_screen_js))
+    out["errors"] = errors
+    print(json.dumps({"ads_direct": game, **out}, ensure_ascii=False))
+    ctx.close(); b.close()
+    return out
+
+
+def test_ads_embed(p, game, path, trigger_js, expect_screen_js):
+    """원스토어 호스트 목(iframe)에서 SDK ads 스텁으로 전면 광고 흐름·쿨타임·실패 폴백을 검증한다.
+    (실제 지면 ID는 QA용 스텁 값 — 배포 페이지에는 절대 들어가지 않는다.)"""
+    errors = []
+    host_path = os.path.join(WS, "tmp", f"onestore-host-{game}.html")
+    os.makedirs(os.path.dirname(host_path), exist_ok=True)
+    open(host_path, "w", encoding="utf-8").write(HOST_HTML.replace("SRC", path))
+    b = p.chromium.launch(executable_path=CHROME, args=ARGS, timeout=30000)
+    ctx = b.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+    pg = ctx.new_page()
+    pg.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.goto(f"http://127.0.0.1:{PORT}/tmp/onestore-host-{game}.html", wait_until="load")
+    frame = None
+    for _ in range(40):
+        frame = next((f for f in pg.frames if f.url.endswith(path)), None)
+        if frame: break
+        pg.wait_for_timeout(200)
+    for _ in range(50):
+        if frame.evaluate("() => !!(window.__onestore && window.__onestore.ready)"): break
+        pg.wait_for_timeout(200)
+    out = {"game": game}
+    out["adsSupported_real_mock"] = frame.evaluate("() => window.__onestore.adsSupported")
+    out["no_id_blocked"] = frame.evaluate("() => window.__onestore.showInterstitial('qa')")
+    # SDK ads 스텁 설치(로컬 QA 전용)
+    frame.evaluate("""() => { const OS=window.__onestore; window.__adCalls=[]; window.__adLoads=0;
+      OS.sdk.ads = OS.sdk.ads || {};
+      OS.sdk.ads.isSupported = () => true;
+      OS.sdk.ads.showInterstitialAsync = (o) => { window.__adCalls.push(o); return Promise.resolve({status:'completed'}); };
+      OS.sdk.ads.loadInterstitial = () => { window.__adLoads++; };
+      OS.adsSupported = true; OS.adConfig.interstitialId = 'QA_STUB_PLACEMENT';
+      OS.adConfig.minFirstDelaySec = 0.0001; OS.adConfig.minIntervalSec = 90; OS.adCount = 0; OS.adLastAt = 0; OS.adLog.length = 0; }""")
+    out["first_call"] = frame.evaluate("() => window.__onestore.showInterstitial('qa')")
+    pg.wait_for_timeout(250)
+    out["after_first"] = frame.evaluate("() => ({calls:window.__adCalls.slice(), loads:window.__adLoads, adShowing:window.__onestore.adShowing, adCount:window.__onestore.adCount, log:window.__onestore.adLog.slice()})")
+    out["second_blocked_by_cooldown"] = frame.evaluate("() => window.__onestore.showInterstitial('qa')") is False and frame.evaluate("() => window.__adCalls.length") == 1
+    # no_fill 실패 → 흐름 유지
+    frame.evaluate("""() => { const OS=window.__onestore; OS.adLastAt=0; OS.sdk.ads.showInterstitialAsync=(o)=>{ window.__adCalls.push(o); return Promise.resolve({status:'failed', reason:'no_fill'}); }; }""")
+    out["fail_call"] = frame.evaluate("() => window.__onestore.showInterstitial('qa')")
+    pg.wait_for_timeout(200)
+    out["fail_log"] = frame.evaluate("() => window.__onestore.adLog[window.__onestore.adLog.length-1]")
+    # throw 예외 → 조용히 무시
+    frame.evaluate("""() => { const OS=window.__onestore; OS.adLastAt=0; OS.sdk.ads.showInterstitialAsync=(o)=>{ throw new Error('boom'); }; }""")
+    out["throw_call"] = frame.evaluate("() => window.__onestore.showInterstitial('qa')")
+    pg.wait_for_timeout(150)
+    out["throw_state"] = frame.evaluate("() => ({adShowing:window.__onestore.adShowing, last:window.__onestore.adLog[window.__onestore.adLog.length-1]})")
+    # 게임 트리거 실제 클릭: SDK 정상 응답으로 되돌리고 쿨타임 초기화
+    frame.evaluate("""() => { const OS=window.__onestore; OS.adLastAt=0; window.__adCalls=[];
+      OS.sdk.ads.showInterstitialAsync=(o)=>{ window.__adCalls.push(o); return Promise.resolve({status:'completed'}); }; }""")
+    frame.evaluate(trigger_js)
+    pg.wait_for_timeout(300)
+    out["game_trigger_calls"] = frame.evaluate("() => window.__adCalls.slice()")
+    out["game_screen_ok"] = bool(frame.evaluate(expect_screen_js))
+    if game == "cafe":
+        # 7일차 주간 정산 넘어가기(영업 마감 시점) 트리거도 확인
+        frame.evaluate("""() => { const OS=window.__onestore; OS.adLastAt=0; window.__adCalls=[]; document.getElementById('btnSettleNext').click(); }""")
+        pg.wait_for_timeout(200)
+        out["settle_trigger_calls"] = frame.evaluate("() => window.__adCalls.slice()")
+    out["errors"] = errors
+    print(json.dumps({"ads_embed": game, **out}, ensure_ascii=False))
+    ctx.close(); b.close()
+    return out
+
+
 if __name__ == "__main__":
     srv = serve()
     try:
@@ -181,5 +267,13 @@ if __name__ == "__main__":
             test_top(p, "cafe", "/work/piggmong-games/cafe/onestore/index.html", cafe_flow)
             test_embed(p, "golf", "/work/piggmong-games/golf/onestore/index.html", golf_flow)
             test_embed(p, "cafe", "/work/piggmong-games/cafe/onestore/index.html", cafe_flow)
+            GOLF_TRIG = "() => document.getElementById('btn-rebirth').click()"
+            GOLF_OK = "() => !document.getElementById('ov-upgrade').classList.contains('hidden')"
+            CAFE_TRIG = "() => document.getElementById('btnResultAgain').click()"
+            CAFE_OK = "() => window.__cafe.state.screen === 'intro'"
+            test_ads_direct(p, "golf", "/work/piggmong-games/golf/onestore/index.html", GOLF_TRIG, GOLF_OK)
+            test_ads_direct(p, "cafe", "/work/piggmong-games/cafe/onestore/index.html", CAFE_TRIG, CAFE_OK)
+            test_ads_embed(p, "golf", "/work/piggmong-games/golf/onestore/index.html", GOLF_TRIG, GOLF_OK)
+            test_ads_embed(p, "cafe", "/work/piggmong-games/cafe/onestore/index.html", CAFE_TRIG, CAFE_OK)
     finally:
         srv.shutdown()
