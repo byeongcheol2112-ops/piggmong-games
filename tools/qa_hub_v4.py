@@ -3,7 +3,7 @@
 
 - 390×844 모바일 · 1280×900 PC: 카드 4종 × 버튼 2개 — 원스토어 메인 CTA(56px·금색) / 웹 서브 버튼(36px·작은 테두리)
 - 1~3호(golf·cafe·tidy): 기존 그대로 — 클릭 시 안내 시트(PC) · intent:// 딥링크(Android)
-- 4호(life): 원스토어 등록중 → data-pending="true" · 클릭 시 스토어로 보내지 않고 '곧 출시' 안내 시트 · [웹에서 바로 하기]는 life/ 직행
+- 4호(life): 원스토어 판매중 → data-pending 없음 · 클릭 시 PC 안내 시트 / Android intent:// 딥링크(onesto.re/oneplay/0001016035) · [웹에서 바로 하기]는 life/ 직행
 - 콘솔 에러 0 · 외부 요청 0 · 가로 넘침 0
 - 스크린샷: downloads/piggmong-games-hub-v4.png (390×844 전체) · -pc.png · -sheet-*.png
 """
@@ -29,14 +29,12 @@ EXPECT = {
     "golf": {"title": "OB 나면 또 환생함", "pid": "0001015846", "web": "golf/"},
     "cafe": {"title": "망하면 또 오픈함", "pid": "0001015847", "web": "cafe/"},
     "tidy": {"title": "딱 맞게 정리해!", "pid": "0001016001", "web": "tidy/"},
-    "life": {"title": "인생 2회차 — 이번 생엔 다르게", "pid": "0001016035", "web": "life/", "pending": True},
+    "life": {"title": "인생 2회차 — 이번 생엔 다르게", "pid": "0001016035", "web": "life/", "pending": False},
 }
 MSG_ANDROID = "원스토어 앱이 열리지 않았다면 아래 [웹에서 바로 하기]로 바로 플레이하세요!"
 SUB_ANDROID = "원스토어 앱이 없다면 Play 스토어에서 ‘원스토어’를 설치하거나, 앱 검색창에 ‘{title}’을 검색해 보세요."
 MSG_PC = "PC·아이폰에서는 원스토어 앱을 열 수 없어요. 아래 [웹에서 바로 하기]로 바로 플레이하세요!"
 SUB_PC = "안드로이드 휴대폰에서는 [원스토어에서 열기]를 누르면 ‘{title}’ 원스토어 페이지로 바로 이동해요!"
-MSG_PENDING = "원스토어에는 곧 출시돼요! 지금은 아래 [웹에서 바로 하기]로 먼저 플레이해 보세요."
-SUB_PENDING = "원스토어 심사가 끝나면 이 버튼으로 바로 열 수 있어요."
 DEEP = "https://onesto.re/oneplay/{pid}"
 ANDROID_UA = ("Mozilla/5.0 (Linux; Android 14; SM-S911N) AppleWebKit/537.36 "
               "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
@@ -137,7 +135,7 @@ def run_viewport(p, name, vw, vh, dsf, mobile, shot):
     rep["overflowX"] = pg.evaluate("() => document.documentElement.scrollWidth - innerWidth")
     pg.screenshot(path=os.path.join(OUT, shot), full_page=True)
 
-    # ── [원스토어에서 열기] → 안내 시트 표시 (1~3호: 일반 시트 · 4호 life: '곧 출시' 대기 시트) ──
+    # ── [원스토어에서 열기] → 안내 시트 표시 (4종 모두 판매중: 일반 시트) ──
     flows = {}
     for key, exp in EXPECT.items():
         pg.locator(f'.card a[data-store="{key}"]').click()
@@ -147,7 +145,7 @@ def run_viewport(p, name, vw, vh, dsf, mobile, shot):
         if key == "golf":
             pg.screenshot(path=os.path.join(OUT, f"piggmong-games-hub-v4-sheet-{name}.png"))
         if key == "life":
-            pg.screenshot(path=os.path.join(OUT, f"piggmong-games-hub-v4-sheet-pending-{name}.png"))
+            pg.screenshot(path=os.path.join(OUT, f"piggmong-games-hub-v4-sheet-life-{name}.png"))
         # 닫기: backdrop 클릭
         pg.locator(".store-veil").click(position={"x": 10, "y": 10})
         pg.wait_for_timeout(120)
@@ -155,9 +153,9 @@ def run_viewport(p, name, vw, vh, dsf, mobile, shot):
     rep["sheetFlows"] = flows
     rep["sheetChecks"] = {
         "golf-immediate": flows["golf"]["hidden"] is False,
-        "pc-msg": all(v["msg"] == MSG_PC for k, v in flows.items() if k != "life"),
-        "pc-sub": all(v["sub"] == SUB_PC.format(title=EXPECT[k]["title"]) for k, v in flows.items() if k != "life"),
-        "life-pending-msg": flows["life"]["msg"] == MSG_PENDING and flows["life"]["sub"] == SUB_PENDING,
+        "pc-msg": all(v["msg"] == MSG_PC for k, v in flows.items()),
+        "pc-sub": all(v["sub"] == SUB_PC.format(title=EXPECT[k]["title"]) for k, v in flows.items()),
+        "life-pc-msg": flows["life"]["msg"] == MSG_PC and flows["life"]["sub"] == SUB_PC.format(title=EXPECT["life"]["title"]),
         "golf-webHref": flows["golf"]["webHref"] == "golf/",
         "cafe-webHref": flows["cafe"]["webHref"] == "cafe/",
         "tidy-webHref": flows["tidy"]["webHref"] == "tidy/",
@@ -211,16 +209,6 @@ def run_android(p):
     out = {"view": "android-390", "ua": ANDROID_UA}
     seen = []
     pg.on("request", lambda r: seen.append(r.url))
-    # 0) 4호 life: data-pending → intent 시도 없이 '곧 출시' 안내 시트만 즉시
-    pg.goto(HUB, wait_until="load")
-    pg.wait_for_timeout(300)
-    pg.locator('.card a[data-store="life"]').click()
-    pg.wait_for_timeout(500)
-    st3 = sheet_state(pg)
-    out["lifePending"] = {"sheet": st3, "msgOk": st3["msg"] == MSG_PENDING and st3["sub"] == SUB_PENDING,
-                           "webHref": st3["webHref"], "url": pg.url,
-                           "intentRequests": [u for u in seen if not u.startswith(f"http://127.0.0.1:{PORT}/")]}
-    pg.screenshot(path=os.path.join(OUT, "piggmong-games-hub-v4-sheet-pending-android.png"))
     seen_before_fallback = len(seen)
     # 1) 폴백 복귀 주소(?ones=cafe) → 안드로이드 안내 시트 자동 표시 + 주소 정리
     pg.goto(HUB + "?ones=cafe", wait_until="load")
@@ -243,6 +231,24 @@ def run_android(p):
     out["errors"] = errors
     out["externalRequests"] = reqs
     ctx.close()
+
+    # 3) 4호 life: 판매중 → 별도 컨텍스트에서 intent:// 딥링크(onesto.re/oneplay/0001016035) 시도 후 1.1초 뒤 안내 시트
+    #    (intent:// 시도 뒤에는 같은 페이지에 신뢰 클릭이 더 안 들어가므로 골프 테스트와 컨텍스트를 분리한다)
+    ctx2, pg2, errors2, reqs2 = new_page(b, viewport={"width": 390, "height": 844}, device_scale_factor=2,
+                                          is_mobile=True, has_touch=True, user_agent=ANDROID_UA)
+    seen2 = []
+    pg2.on("request", lambda r: seen2.append(r.url))
+    pg2.goto(HUB, wait_until="load")
+    pg2.wait_for_timeout(300)
+    pg2.locator('.card a[data-store="life"]').click()
+    pg2.wait_for_timeout(1600)
+    st3 = sheet_state(pg2)
+    out["lifeClick"] = {"sheet": st3, "msgOk": st3["msg"] == MSG_ANDROID and st3["sub"] == SUB_ANDROID.format(title=EXPECT["life"]["title"]),
+                         "webHref": st3["webHref"], "url": pg2.url,
+                         "intentRequests": [u for u in seen2 if not u.startswith(f"http://127.0.0.1:{PORT}/")]}
+    pg2.screenshot(path=os.path.join(OUT, "piggmong-games-hub-v4-sheet-life-android.png"))
+    out["lifeErrors"] = errors2
+    ctx2.close()
     b.close()
     return out
 
@@ -288,15 +294,16 @@ def main():
     if a["click"]["webHref"] != "golf/": abad.append("click.webHref")
     ir = a["click"]["intentRequests"]
     if not any(u.startswith("intent://onesto.re/oneplay/0001015846") for u in ir): abad.append(f"click.intent={ir}")
-    lp = a["lifePending"]
-    if not lp["msgOk"]: abad.append("lifePending.msg")
-    if lp["webHref"] != "life/": abad.append("lifePending.webHref")
-    if lp["intentRequests"]: abad.append(f"lifePending.intent={lp['intentRequests']}")
+    lp = a["lifeClick"]
+    if not lp["msgOk"]: abad.append("lifeClick.msg")
+    if lp["webHref"] != "life/": abad.append("lifeClick.webHref")
+    if not any(u.startswith("intent://onesto.re/oneplay/0001016035") for u in lp["intentRequests"]): abad.append(f"lifeClick.intent={lp['intentRequests']}")
     print(f"[android] {'PASS' if not abad else 'FAIL ' + str(abad)}")
     print("  fallback:", a["fallback"])
     print("  click:", a["click"])
-    print("  lifePending:", lp)
+    print("  lifeClick:", lp)
     print("  android console errors:", a["errors"])
+    print("  android life console errors:", a.get("lifeErrors"))
     print("  JSON:", path)
     return 0 if (ok and not abad) else 1
 
