@@ -432,7 +432,7 @@ def build_tidy():
     # 2) 홈 타이틀 아래 이용등급 안내
     s = rep(s,
             '      <div class="home-tag" data-t="tagline">빈틈없이, 딱 맞게.</div>\n',
-            '      <div class="home-tag" data-t="tagline">끌어다 놓으면 착! 정리 완성</div>\n'
+            '      <div class="home-tag" data-t="tagline">빈틈없이, 딱 맞게.</div>\n'
             + TIDY_RATING_HTML, label="tidy:rating")
     # 3) SDK 훅 (window.__T 직후 · pause/resume/save/back + 전면광고 트리거)
     s = rep(s, '/*__TIDY_OS_HOOKS__*/', TIDY_HOOKS_JS, label="tidy:hooks")
