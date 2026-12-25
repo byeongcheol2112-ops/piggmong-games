@@ -11,7 +11,7 @@
 
 | 경로 | 내용 |
 | --- | --- |
-| `index.html` | 게임 선택 랜딩 화면 — 판매중 게임 3종 카드에 메인 CTA `[원스토어에서 열기]`(게임 상세 직행 딥링크 `onestore://common/oneplay/webgame/detail/{PID}` + 안내 시트)와 그 아래 작은 서브 버튼 `[웹에서 바로 하기]` |
+| `index.html` | 게임 선택 랜딩 화면 — 판매중 게임 3종 카드에 메인 CTA `[원스토어에서 열기]`(원스토어 앱 공유 링크 `https://onesto.re/oneplay/{PID}` + 안내 시트)와 그 아래 작은 서브 버튼 `[웹에서 바로 하기]` |
 | `golf/` | 「OB 나면 또 환생함」 — 프로 골퍼 키우기 (PWA) |
 | `golf/manifest.json` | PWA 매니페스트 (이름·아이콘·딥 그린 테마) |
 | `golf/sw.js` | 오프라인 캐시 서비스워커 |
@@ -42,12 +42,13 @@
 
 랜딩 카드의 원스토어 PID: 골프 `0001015846` · 카페 `0001015847` · 정리 퍼즐 `0001016001`.
 
-### 원스토어 게임 상세 직행 딥링크 (2026-12-26 실기기 검증)
+### 원스토어 게임 상세 직행 링크 (2026-12-26 공기계 SM-F721N 실기기 검증)
 
-- AI 게임(Web 상품)은 원스토어 앱 게임 상세 화면의 **공유** 링크가 `https://onesto.re/oneplay/{PID}` 이고, 그 주소가 최종적으로 여는 원스토어 앱 딥링크가 **`onestore://common/oneplay/webgame/detail/{PID}`** 입니다. 공기계(SM-F721N)에서 세 게임 모두 원스토어 앱의 해당 게임 상세 화면으로 직행하는 것을 확인했습니다.
-  - 골프 `onestore://common/oneplay/webgame/detail/0001015846` · 카페 `…/0001015847` · 정리 퍼즐 `…/0001016001`
-- 기존 `onestore://common/product/{PID}`(일반 APK 상품용 규격)는 AI 게임에서 원스토어 **메인 화면**으로만 떨어져 폐기했습니다.
-- 안드로이드 크롬·삼성 인터넷에서는 `intent://common/oneplay/webgame/detail/{PID}#Intent;scheme=onestore;S.browser_fallback_url=…;end`로 감싸 실행하고, 앱 미설치 시 `?ones=게임` 폴백 주소로 돌아와 안내 시트를 띄웁니다. PC·아이폰에서는 안내 시트에서 `웹에서 바로 하기`로 유도합니다.
+- AI 게임(Web 상품)의 원스토어 앱 게임 상세 화면 **공유** 링크는 `https://onesto.re/oneplay/{PID}` 입니다 — 골프 `0001015846` · 카페 `0001015847` · 정리 퍼즐 `0001016001`.
+- 공유 주소는 모바일 브라우저에서 `m.onestore.co.kr/mobilepoc/url/urlMapping.omp?param=oneplay/{PID}` 로 넘어가고, 그 페이지가 쓰는 원스토어 앱 딥링크는 `onestore://common/oneplay/webgame/detail/{PID}` 입니다(앱 내부 전용 — 외부에서 스킴을 직접 호출하면 상세 조회 `응답코드 1` 오류).
+- 그래서 허브는 안드로이드 크롬·삼성 인터넷에서 `intent://onesto.re/oneplay/{PID}#Intent;scheme=https;package=com.skt.skaf.A000Z00040;S.browser_fallback_url=…;end`로 원스토어 앱에 공유 링크를 직접 넘겨 **해당 게임의 원스토어 상세 화면**으로 바로 들어갑니다(3종 모두 실기기 확인). 앱 미설치 시 `?ones=게임` 폴백 주소로 돌아와 안내 시트를 띄우고, 앱이 열려 페이지가 뒤로 간 경우에는 돌아와도 시트를 띄우지 않습니다(`document.hidden` 검사).
+- 크롬 주소창에 `https://onesto.re/oneplay/{PID}` 를 직접 입력하면 앱링크 자동 연결이 되지 않아 ONEplay 소개 페이지로 떨어지므로, 허브 버튼은 intent 경로를 씁니다. PC·아이폰에서는 안내 시트에서 `웹에서 바로 하기`로 유도합니다.
+- 폐기한 규격: `onestore://common/product/{PID}`(일반 APK 상품용) → AI 게임에서는 원스토어 **메인 화면**으로 떨어졌음.
 - 카드 버튼은 `원스토어에서 열기`가 메인 CTA(높이 56px·금색 그라데이션)이고, `웹에서 바로 하기`는 그 아래 작은 서브 버튼(높이 36px·연한 테두리)입니다.
 
 - 골프: <https://byeongcheol2112-ops.github.io/piggmong-games/golf/onestore/>

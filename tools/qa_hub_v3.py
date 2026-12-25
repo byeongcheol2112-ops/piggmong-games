@@ -35,7 +35,7 @@ MSG_ANDROID = "원스토어 앱이 열리지 않았다면 아래 [웹에서 바�
 SUB_ANDROID = "원스토어 앱이 없다면 Play 스토어에서 ‘원스토어’를 설치하거나, 앱 검색창에 ‘{title}’을 검색해 보세요."
 MSG_PC = "PC·아이폰에서는 원스토어 앱을 열 수 없어요. 아래 [웹에서 바로 하기]로 바로 플레이하세요!"
 SUB_PC = "안드로이드 휴대폰에서는 [원스토어에서 열기]를 누르면 ‘{title}’ 원스토어 페이지로 바로 이동해요!"
-DEEP = "onestore://common/oneplay/webgame/detail/{pid}"
+DEEP = "https://onesto.re/oneplay/{pid}"
 ANDROID_UA = ("Mozilla/5.0 (Linux; Android 14; SM-S911N) AppleWebKit/537.36 "
               "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36")
 
@@ -68,7 +68,7 @@ def card_report(pg):
         const r = a.getBoundingClientRect(), cs = getComputedStyle(a);
         return {
           cls: a.className, text: a.innerText.replace(/\\s+/g, ' ').trim(),
-          href: a.getAttribute('href'), dataStore: a.getAttribute('data-store'),
+          href: a.getAttribute('href'), dataStore: a.getAttribute('data-store'), dataPid: a.getAttribute('data-pid'),
           bg: cs.backgroundImage !== 'none' ? 'gradient' : cs.backgroundColor,
           fontSize: Math.round(parseFloat(cs.fontSize) * 10) / 10,
           rect: [Math.round(r.x), Math.round(r.y), Math.round(r.width), Math.round(r.height)],
@@ -119,6 +119,7 @@ def run_viewport(p, name, vw, vh, dsf, mobile, shot):
             ("dual-buttons", len(card["buttons"]) == 2),
             (f"{key}-store-text", store["text"] == "원스토어에서 열기"),
             (f"{key}-store-href", store["href"] == DEEP.format(pid=exp["pid"])),
+            (f"{key}-store-pid", store["dataPid"] == exp["pid"]),
             (f"{key}-store-gradient", store["bg"] == "gradient"),
             (f"{key}-store-56", store["rect"][3] == 56),
             (f"{key}-store-font17", store["fontSize"] == 17),

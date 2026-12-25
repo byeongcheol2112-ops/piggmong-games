@@ -153,7 +153,7 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
         <span class="chip">무료 · 광고 없음</span>
       </div>
       <div class="actions">
-        <a class="cta store" href="onestore://common/oneplay/webgame/detail/0001015846" data-store="golf" aria-haspopup="dialog">
+        <a class="cta store" href="https://onesto.re/oneplay/0001015846" data-store="golf" data-pid="0001015846" aria-haspopup="dialog">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 8.5h13l1 11.5h-15l1-11.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 8.5V6.8a3 3 0 0 1 6 0v1.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           원스토어에서 열기
         </a>
@@ -176,7 +176,7 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
         <span class="chip">무료 · 광고 없음</span>
       </div>
       <div class="actions">
-        <a class="cta store" href="onestore://common/oneplay/webgame/detail/0001015847" data-store="cafe" aria-haspopup="dialog">
+        <a class="cta store" href="https://onesto.re/oneplay/0001015847" data-store="cafe" data-pid="0001015847" aria-haspopup="dialog">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 8.5h13l1 11.5h-15l1-11.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 8.5V6.8a3 3 0 0 1 6 0v1.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           원스토어에서 열기
         </a>
@@ -199,7 +199,7 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
         <span class="chip">무료 · 광고 없음</span>
       </div>
       <div class="actions">
-        <a class="cta store" href="onestore://common/oneplay/webgame/detail/0001016001" data-store="tidy" aria-haspopup="dialog">
+        <a class="cta store" href="https://onesto.re/oneplay/0001016001" data-store="tidy" data-pid="0001016001" aria-haspopup="dialog">
           <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 8.5h13l1 11.5h-15l1-11.5Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 8.5V6.8a3 3 0 0 1 6 0v1.7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
           원스토어에서 열기
         </a>
@@ -279,21 +279,17 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
   }
 
   function tryDeepLink(link, key) {
-    var deep = link.getAttribute('href') || '';
+    var deep = link.getAttribute('href') || '';          // https://onesto.re/oneplay/{PID} (원스토어 앱 공유 링크)
+    var pid = link.getAttribute('data-pid') || deep.split('/').pop();
     clearTimeout(androidTimer);
     try {
-      if (useIntent) {
-        // Chrome·삼성 인터넷은 intent:// 로 감싸야 앱 미설치 시 에러 페이지 대신 허브로 돌아온다.
-        // 원스토어 앱의 게임 상세 직행은 앱 공유 링크(https://onesto.re/oneplay/{PID})를 패키지 지정 intent로 넘긴다.
-        var base = location.href.split('#')[0].split('?')[0];
-        var fb = base + '?ones=' + key;
-        var pid = deep.split('/').pop();
-        var intent = 'intent://onesto.re/oneplay/' + pid +
-          '#Intent;scheme=https;package=com.skt.skaf.A000Z00040;S.browser_fallback_url=' + encodeURIComponent(fb) + ';end';
-        location.href = intent;
-      } else {
-        location.href = deep;
-      }
+      // Chrome·삼성 인터넷: 원스토어 앱 공유 링크(onesto.re/oneplay/{PID})를 원스토어 패키지로 직접 넘긴다.
+      // (https 주소는 크롬에서 앱링크로 자동 연결되지 않아 ONEplay 소개 페이지로 떨어진다)
+      var base = location.href.split('#')[0].split('?')[0];
+      var fb = base + '?ones=' + key;
+      var intent = 'intent://onesto.re/oneplay/' + pid +
+        '#Intent;scheme=https;package=com.skt.skaf.A000Z00040;S.browser_fallback_url=' + encodeURIComponent(fb) + ';end';
+      location.href = intent;
     } catch (err) { /* 딥링크를 못 열어도 아래 안내 시트는 띄운다 */ }
     // 앱이 실제로 열려 페이지가 뒤로 갔다면(숨김) 돌아왔을 때 안내 시트를 띄우지 않는다
     androidTimer = setTimeout(function () {
@@ -304,10 +300,10 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
 
   document.querySelectorAll('a[data-store]').forEach(function (link) {
     link.addEventListener('click', function (e) {
-      e.preventDefault();
       var key = link.getAttribute('data-store');
-      if (isAndroid) tryDeepLink(link, key);
-      else openSheet(key);
+      if (!isAndroid) { e.preventDefault(); openSheet(key); return; }
+      if (useIntent) { e.preventDefault(); tryDeepLink(link, key); return; }
+      // 그 외 안드로이드 브라우저는 링크(href)의 원스토어 공유 주소를 그대로 따라간다
     });
   });
 
