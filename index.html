@@ -284,11 +284,12 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
     try {
       if (useIntent) {
         // Chrome·삼성 인터넷은 intent:// 로 감싸야 앱 미설치 시 에러 페이지 대신 허브로 돌아온다.
-        // AI 게임 상세는 원스토어 ONEplay 랜딩(onesto.re/oneplay/{PID})이 쓰는 규격 그대로 refType=2&callerType=8을 붙인다.
+        // 원스토어 앱의 게임 상세 직행은 앱 공유 링크(https://onesto.re/oneplay/{PID})를 패키지 지정 intent로 넘긴다.
         var base = location.href.split('#')[0].split('?')[0];
         var fb = base + '?ones=' + key;
-        var intent = 'intent://' + deep.replace(/^onestore:\/\//i, '') +
-          '?refType=2&callerType=8#Intent;scheme=onestore;S.browser_fallback_url=' + encodeURIComponent(fb) + ';end';
+        var pid = deep.split('/').pop();
+        var intent = 'intent://onesto.re/oneplay/' + pid +
+          '#Intent;scheme=https;package=com.skt.skaf.A000Z00040;S.browser_fallback_url=' + encodeURIComponent(fb) + ';end';
         location.href = intent;
       } else {
         location.href = deep;

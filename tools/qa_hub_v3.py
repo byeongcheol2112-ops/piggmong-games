@@ -261,7 +261,7 @@ def main():
     if not a["click"]["msgOk"]: abad.append("click.msg")
     if a["click"]["webHref"] != "golf/": abad.append("click.webHref")
     ir = a["click"]["intentRequests"]
-    if not any(u.startswith("intent://common/oneplay/webgame/detail/0001015846?refType=2&callerType=8") for u in ir): abad.append(f"click.intent={ir}")
+    if not any(u.startswith("intent://onesto.re/oneplay/0001015846") for u in ir): abad.append(f"click.intent={ir}")
     print(f"[android] {'PASS' if not abad else 'FAIL ' + str(abad)}")
     print("  fallback:", a["fallback"])
     print("  click:", a["click"])
