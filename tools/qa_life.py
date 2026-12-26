@@ -6,11 +6,12 @@
      · 목표 3종 완주: ① 대통령(남·0세·흑수저) ② 의사(여·14세·랜덤) ③ 톱배우(여·30세·평등)
      · 모든 <img> naturalWidth > 0 · 62개 에셋 파일 전수 로드 · 콘솔 에러 0 · 외부 요청 0 · 가로 넘침 0
      · 희망 컷신 · 회상 필름 컷신 · PNG 성적표(Canvas) 생성 확인
+     · 플레이 화면 세로 배치 v5: 삽화 → 이야기+선택지 카드(중앙) → 목표·스탯·수저·자산 → 하단 3버튼 · 제목 잘림 0 · 카드 넘침 0
   B. 원스토어 /life/onestore/ — SDK 래퍼·광고 설정(빈 ID → 요청 안 함)·이용등급·safeArea 변수·플레이 가능·콘솔 에러 0·외부 요청 0
   C. 감정별 터치음(Web Audio) — SFX 모듈 표면(또로롱·띠링·하강음·틱·종이·컷신·엔딩)
      · 데이터 전체 감정 매핑 자동 검증(EV 120·LOVE 15·SPECIAL·관문·전환) · 알려진 선택지 기대값 대조
      · 음소거 토글(SFX.isMuted·meta.sound) → 소리 미생성 · 실제 플레이에서 선택 탭 → 재생 로그가 기대 감정과 일치
-     · 관문 합격 → 또로롱 / 불합격 → 하강음 · 서비스워커 캐시 life-2nd-v4
+     · 관문 합격 → 또로롱 / 불합격 → 하강음 · 서비스워커 캐시 life-2nd-v5
 결과: downloads/life-qa/ 스크린샷 + report.json
 """
 import functools
@@ -256,6 +257,39 @@ def run_main(br):
     # ── ① 대통령 완주 (남 · 0세 · 흑수저) ──
     pg.click("#btnStartLife"); pg.wait_for_timeout(400)
     check("게임 시작 → 플레이 화면", pg.evaluate("window.__LIFE.screen") == "play")
+    # ── 플레이 화면 세로 배치 v5: ① 삽화·초상 → ② 이야기+선택지 카드(중앙) → ③ 목표·스탯·수저·자산 → ④ 하단 3버튼 ──
+    lay = pg.evaluate("""() => {
+      const q = s => document.querySelector('#scPlay ' + s);
+      const R = s => { const e = q(s); return e ? e.getBoundingClientRect() : null; };
+      const card = q('#eventCard'), cr = card.getBoundingClientRect();
+      const vp = R('#viewport'), goal = R('.goal-row'), stat = R('.stat-row'), money = R('.money-row'), foot = R('.play-foot');
+      const title = q('.card-title'), head = q('.card-head'), choices = [...card.querySelectorAll('.choice')];
+      const last = choices[choices.length - 1];
+      return {
+        vpBottom: vp.bottom, cardTop: cr.top, cardBottom: cr.bottom, cardMid: (cr.top + cr.bottom) / 2,
+        goalTop: goal.top, statTop: stat.top, statBottom: stat.bottom, moneyTop: money.top, moneyBottom: money.bottom, footTop: foot.top, footBottom: foot.bottom,
+        cardH: card.clientHeight, scrollH: card.scrollHeight, scrollTop: card.scrollTop,
+        titleTop: title ? title.getBoundingClientRect().top - cr.top : null, headTop: head ? head.getBoundingClientRect().top - cr.top : null,
+        lastChoiceInCard: last ? last.getBoundingClientRect().bottom <= cr.bottom - 1 : null, nChoices: choices.length,
+        vh: innerHeight, vw: innerWidth, footVisible: foot.bottom <= innerHeight + 1,
+        scrollInCardOnly: document.documentElement.scrollHeight <= innerHeight + 1
+      };
+    }""")
+    check("배치 v5: 삽화 아래 → 선택지 카드 → 목표·스탯 → 수저·자산 → 하단 3버튼 순서",
+          lay["cardTop"] >= lay["vpBottom"] - 0.5 and lay["goalTop"] >= lay["cardBottom"] - 0.5 and lay["statTop"] >= lay["goalTop"]
+          and lay["moneyTop"] >= lay["statBottom"] - 0.5 and lay["footTop"] >= lay["moneyBottom"] - 0.5,
+          {k: round(v, 1) for k, v in lay.items() if isinstance(v, (int, float))})
+    check("배치 v5: 선택지 카드가 화면 중앙대에 위치(카드 중심 40~70% 높이)",
+          0.40 * lay["vh"] <= lay["cardMid"] <= 0.70 * lay["vh"], f"cardMid={lay['cardMid']:.0f} / vh={lay['vh']}")
+    check("배치 v5: 카드 제목이 카드 위에서 잘리지 않음(상단 여백 ≥ 8px)",
+          lay["titleTop"] is not None and lay["titleTop"] >= 8, f"titleTop={lay['titleTop']}")
+    check("배치 v5: 첫 이벤트 카드 — 제목·본문·선택지 전부 스크롤 없이 보임(넘침 0 · 선택지 다 보임)",
+          lay["scrollH"] <= lay["cardH"] + 1 and lay["lastChoiceInCard"] is True and lay["nChoices"] > 0,
+          f"scrollH={lay['scrollH']} / cardH={lay['cardH']} / choices={lay['nChoices']} / lastInCard={lay['lastChoiceInCard']}")
+    check("배치 v5: 하단 3버튼이 화면 안에 보임 · 문서 전체 세로 스크롤 없음",
+          lay["footVisible"] and lay["scrollInCardOnly"], f"footBottom={lay['footBottom']:.0f} / vh={lay['vh']}")
+    pg.wait_for_timeout(200)
+    shot(pg, "03-play-layout-v5.png")
     set_god(pg)
     pg.evaluate("window.__LIFE.debug.noRev(true)")
     state = {"youth": False, "love": False, "film": False, "gate_fail_done": False, "bands": set(), "crisis": False, "loveTender": False}
@@ -550,8 +584,8 @@ def run_audio(br):
       return names.filter(n => typeof S[n] !== 'function'); }""")
     check("SFX 모듈 노출(또로롱·띠링·하강음·틱·종이·컷신·엔딩 11종 함수)", missing == [], missing)
     # ── 2) 서비스워커 캐시 버전 ──
-    sw = pg.evaluate("""async () => { const r = await fetch('sw.js'); const t = await r.text(); return {status: r.status, v4: t.indexOf('life-2nd-v4') >= 0, v3: t.indexOf('life-2nd-v3') >= 0}; }""")
-    check("서비스워커 캐시 버전 life-2nd-v4(v3 없음)", sw["status"] == 200 and sw["v4"] and not sw["v3"], sw)
+    sw = pg.evaluate("""async () => { const r = await fetch('sw.js'); const t = await r.text(); return {status: r.status, v5: t.indexOf('life-2nd-v5') >= 0, v4: t.indexOf('life-2nd-v4') >= 0}; }""")
+    check("서비스워커 캐시 버전 life-2nd-v5(v4 없음)", sw["status"] == 200 and sw["v5"] and not sw["v4"], sw)
     # ── 3) 데이터 전체 감정 매핑(자동 검증) ──
     mapres = pg.evaluate("""() => {
       const L = window.__LIFE;

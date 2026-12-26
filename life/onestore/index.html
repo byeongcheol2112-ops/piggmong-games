@@ -169,24 +169,28 @@ img{display:block;max-width:100%}
 @keyframes rise{0%{transform:translate3d(0,10px,0) scale(.8);opacity:0}15%{opacity:.9}100%{transform:translate3d(var(--dx,10px),-120px,0) scale(1.15);opacity:0}}
 .pt.fall{animation:fall var(--dur,6s) linear var(--delay,0s) infinite}
 .pt.up{animation:rise var(--dur,5s) ease-in-out var(--delay,0s) infinite}
-.goal-row{display:flex;align-items:center;gap:8px;margin-top:8px;flex:0 0 auto;min-height:24px}
+/* 플레이 세로 순서(v5): ① 삽화·초상 → ② 이야기+선택지 카드(중앙) → ③ 목표·스탯·수저·자산 → ④ 하단 3버튼 */
+.stats-block{flex:0 0 auto;margin-top:5px}
+.goal-row{display:flex;align-items:center;gap:8px;margin-top:0;flex:0 0 auto;min-height:22px}
 .goal-row .gname{font-family:var(--serif);font-size:13.5px;font-weight:800;white-space:nowrap}
 .dots{display:flex;gap:3px}
 .dots i{width:8px;height:8px;border-radius:50%;background:rgba(22,35,56,.14);display:block}
 .dots i.on{background:var(--gold);box-shadow:0 0 0 1.5px rgba(197,150,50,.25)}
 .goal-row .mname{font-size:11.5px;color:var(--muted);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .goal-row .love-chip{margin-left:auto;font-size:11px;font-weight:800;color:var(--verm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:46%}
-.stat-row{display:flex;align-items:center;gap:5px;margin-top:6px;flex:0 0 auto}
-.st{flex:1;background:rgba(255,252,246,.8);border:1px solid var(--line2);border-radius:9px;padding:3px 0 4px;text-align:center}
+.stat-row{display:flex;align-items:center;gap:5px;margin-top:5px;flex:0 0 auto}
+.st{flex:1;background:rgba(255,252,246,.8);border:1px solid var(--line2);border-radius:9px;padding:2px 0 3px;text-align:center}
 .st span{display:block;font-size:9px;color:var(--muted);font-weight:800;letter-spacing:.04em}
 .st b{font-size:13.5px;font-variant-numeric:tabular-nums}
 .st.up b{color:var(--green)} .st.dn b{color:var(--verm)}
-.money-row{display:flex;justify-content:space-between;align-items:center;margin-top:5px;font-size:11.5px;color:var(--muted);font-weight:700;flex:0 0 auto}
+.money-row{display:flex;justify-content:space-between;align-items:center;margin-top:4px;font-size:11.5px;color:var(--muted);font-weight:700;flex:0 0 auto}
 .money-row b{font-family:var(--serif);color:var(--ink);font-size:13px}
 .money-row .neg{color:var(--verm)}
-.event-wrap{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:7px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
-.card{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;background:var(--card);border:1px solid var(--line2);border-radius:16px;padding:12px 13px 12px;box-shadow:var(--shadow);-webkit-overflow-scrolling:touch}
-.card-head{display:flex;align-items:center;gap:8px;margin-bottom:7px;flex-wrap:wrap}
+.event-wrap{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:5px}
+/* 카드가 중앙 존을 채워 짧은 사건·결과 카드 사이에서도 패널 높이가 움직이지 않는다(넘치면 카드 안에서만 스크롤) */
+.card{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;background:var(--card);border:1px solid var(--line2);border-radius:16px;padding:0 13px 10px;box-shadow:var(--shadow);-webkit-overflow-scrolling:touch}
+/* 제목 줄은 카드 안에서 상단 고정 — 내용이 길어 스크롤해도 제목이 위에서 잘리지 않는다 */
+.card-head{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--card);padding:11px 0 7px;margin:0}
 .tag{font-size:10.5px;font-weight:800;letter-spacing:.05em;padding:3px 8px;border-radius:6px;background:rgba(22,35,56,.07);color:var(--ink2)}
 .tag.gold{background:rgba(197,150,50,.16);color:var(--goldD)}
 .tag.verm{background:rgba(184,69,53,.13);color:var(--verm)}
@@ -195,8 +199,8 @@ img{display:block;max-width:100%}
 .prose{font-family:var(--serif);font-size:14px;line-height:1.72;color:var(--ink);letter-spacing:-.003em;word-break:keep-all}
 .prose.lose{color:#5a3030}
 .adv-inline{margin-top:8px;font-size:11.5px;line-height:1.5;color:var(--goldD);background:rgba(197,150,50,.1);border:1px solid rgba(197,150,50,.3);border-radius:9px;padding:7px 9px}
-.choices{display:grid;gap:7px;margin-top:11px}
-.choice{display:flex;align-items:center;gap:9px;width:100%;min-height:50px;text-align:left;padding:8px 11px;border-radius:12px;border:1.5px solid var(--line);background:linear-gradient(180deg,#fffdf8,#f9f3e7);box-shadow:0 1px 0 #fff inset,0 4px 10px -8px rgba(22,35,56,.5);transition:transform .08s}
+.choices{display:grid;gap:6px;margin-top:9px}
+.choice{display:flex;align-items:center;gap:9px;width:100%;min-height:48px;text-align:left;padding:7px 11px;border-radius:12px;border:1.5px solid var(--line);background:linear-gradient(180deg,#fffdf8,#f9f3e7);box-shadow:0 1px 0 #fff inset,0 4px 10px -8px rgba(22,35,56,.5);transition:transform .08s}
 .choice:active{transform:scale(.985);background:#fdf6e6}
 .choice .no{flex:0 0 22px;height:22px;border-radius:50%;background:var(--ink);color:#f6ecd6;font-size:11.5px;font-weight:800;display:grid;place-items:center}
 .choice .ct{flex:1;font-size:13.5px;font-weight:700;line-height:1.4;color:var(--ink);word-break:keep-all}
@@ -217,7 +221,7 @@ img{display:block;max-width:100%}
 .result-acts{display:flex;gap:7px;margin-top:11px;flex-wrap:wrap}
 .result-acts .btn-primary{flex:1;min-height:48px;font-size:16px}
 .result-acts .btn-ghost{min-height:48px;font-size:12.5px;padding:0 11px}
-.play-foot{display:flex;gap:7px;margin-top:6px;flex:0 0 auto}
+.play-foot{display:flex;gap:7px;margin-top:5px;flex:0 0 auto;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
 .foot-btn{flex:1;min-height:40px;border-radius:11px;border:1px solid var(--line);background:rgba(255,252,246,.85);font-size:12px;font-weight:800;color:var(--ink2);display:flex;align-items:center;justify-content:center;gap:5px}
 .foot-btn.bulb{color:var(--goldD);border-color:rgba(197,150,50,.45);background:rgba(197,150,50,.09)}
 
@@ -397,9 +401,10 @@ img{display:block;max-width:100%}
   .stamp.in{animation:none}
 }
 /* 작은 화면 보정 */
-@media (max-height:760px){
+@media (max-height:800px){
   .viewport{aspect-ratio:16/8.4}
-  .card{padding:10px 11px}
+  .card{padding:0 11px 9px}
+  .card-head{padding:10px 0 6px}
   .prose{font-size:13.2px;line-height:1.62}
   .choice{min-height:46px}
   .title-h{font-size:40px}
@@ -615,26 +620,28 @@ img{display:block;max-width:100%}
       <div class="vp-cap" id="vpCap"></div>
       <div class="portrait" id="portraitBox"><img id="portraitImg" alt=""><span class="face-tag" id="faceTag"></span></div>
     </div>
-    <div class="goal-row">
-      <span class="gname" id="goalName">🏛️ 대통령</span>
-      <span class="dots" id="goalDots"></span>
-      <span class="mname" id="goalMs"></span>
-      <span class="love-chip" id="loveChip"></span>
-    </div>
-    <div class="stat-row">
-      <div class="st" data-k="iq"><span>지능</span><b>0</b></div>
-      <div class="st" data-k="charm"><span>매력</span><b>0</b></div>
-      <div class="st" data-k="body"><span>체력</span><b>0</b></div>
-      <div class="st" data-k="happy"><span>행복</span><b>0</b></div>
-    </div>
-    <div class="money-row"><span id="tierMini">🥣 흙수저</span><span>자산 <b id="moneyTxt">0원</b></span></div>
     <div class="event-wrap">
       <div class="card" id="eventCard"></div>
-      <div class="play-foot">
-        <button class="foot-btn" id="btnChronicle">📜 연대기</button>
-        <button class="foot-btn" id="btnRelation">❤️ 관계</button>
-        <button class="foot-btn bulb" id="btnAdvice">💡 전생의 조언</button>
+    </div>
+    <div class="stats-block" id="statsBlock">
+      <div class="goal-row">
+        <span class="gname" id="goalName">🏛️ 대통령</span>
+        <span class="dots" id="goalDots"></span>
+        <span class="mname" id="goalMs"></span>
+        <span class="love-chip" id="loveChip"></span>
       </div>
+      <div class="stat-row">
+        <div class="st" data-k="iq"><span>지능</span><b>0</b></div>
+        <div class="st" data-k="charm"><span>매력</span><b>0</b></div>
+        <div class="st" data-k="body"><span>체력</span><b>0</b></div>
+        <div class="st" data-k="happy"><span>행복</span><b>0</b></div>
+      </div>
+      <div class="money-row"><span id="tierMini">🥣 흙수저</span><span>자산 <b id="moneyTxt">0원</b></span></div>
+    </div>
+    <div class="play-foot">
+      <button class="foot-btn" id="btnChronicle">📜 연대기</button>
+      <button class="foot-btn" id="btnRelation">❤️ 관계</button>
+      <button class="foot-btn bulb" id="btnAdvice">💡 전생의 조언</button>
     </div>
   </section>
 
