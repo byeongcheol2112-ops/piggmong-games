@@ -12,7 +12,7 @@
 
 | 경로 | 내용 |
 | --- | --- |
-| `index.html` | 게임 선택 랜딩 화면(v6) — 카드 4종 모두 원스토어 판매중(골프·카페·정리 퍼즐·4호 「인생 2회차」 — 2026-12-26 검증완료·판매중). 메인 CTA `[원스토어에서 열기]`(원스토어 앱 공유 링크 `https://onesto.re/oneplay/{PID}` + 안내 시트)와 그 아래 작은 서브 버튼 `[웹에서 바로 하기]`. v5: 메인 CTA·안내 시트 왼쪽에 원스토어 '1' 배지 인라인 SVG(남색 `#070325` 라운드 스퀘어 + 흰 '1', 24px — 버튼 / 30px — 시트), 히어로 아래 채널 바 `[유튜브 피그몽 게임즈 ↗]`(`https://www.youtube.com/@piggmong_games`) + `[틱톡]`(`https://www.tiktok.com/@pigmongames`) 1줄. v6: 카카오톡 인앱 브라우저(UA `KAKAOTALK`)에서만 맨 위에 컴팩트 `[카톡 안에서 보고 있어요 · 외부 브라우저로 열기 ↗]` 바(`kakaotalk://web/openExternal?url=…`), `[원스토어에서 열기]`는 intent://(fallback `?ones=게임`) 시도 후 시트에 인앱 안내 한 줄(`카톡·인스타 안에선 우하단 ⋮ → 다른 브라우저로 열기를 누르면 원스토어 앱이 바로 열려요!`)과 카톡용 `[외부 브라우저로 열기 ↗]` 버튼, 인스타·네이버·페이스북·틱톡 등 다른 인앱·구형 웹뷰는 onesto.re https 로 보내지 않고 안내 시트(+⋮ 안내)로 유도. 일반 크롬·삼성 인터넷·PC 화면은 v5 와 픽셀 동일 |
+| `index.html` | 게임 선택 랜딩 화면(v7) — 카드 4종 모두 원스토어 판매중(골프·카페·정리 퍼즐·4호 「인생 2회차」 — 2026-12-26 검증완료·판매중). 메인 CTA `[원스토어에서 열기]`(원스토어 앱 공유 링크 `https://onesto.re/oneplay/{PID}` + 안내 시트)와 그 아래 작은 서브 버튼 `[웹에서 바로 하기]`. v5: 메인 CTA·안내 시트 왼쪽에 원스토어 '1' 배지 인라인 SVG(남색 `#070325` 라운드 스퀘어 + 흰 '1', 24px — 버튼 / 30px — 시트), 히어로 아래 채널 바 `[유튜브 피그몽 게임즈 ↗]`(`https://www.youtube.com/@piggmong_games`) + `[틱톡]`(`https://www.tiktok.com/@pigmongames`) 1줄. v6: 카카오톡 인앱 브라우저(UA `KAKAOTALK`)에서만 맨 위에 컴팩트 `[카톡 안에서 보고 있어요 · 외부 브라우저로 열기 ↗]` 바(`kakaotalk://web/openExternal?url=…`), `[원스토어에서 열기]`는 intent://(fallback `?ones=게임`) 시도 후 시트에 인앱 안내 한 줄(`카톡·인스타 안에선 우하단 ⋮ → 다른 브라우저로 열기를 누르면 원스토어 앱이 바로 열려요!`)과 카톡용 `[외부 브라우저로 열기 ↗]` 버튼, 인스타·네이버·페이스북·틱톡 등 다른 인앱·구형 웹뷰는 onesto.re https 로 보내지 않고 안내 시트(+⋮ 안내)로 유도. 일반 크롬·삼성 인터넷·PC 화면은 v5 와 픽셀 동일. v7: 카드 4종 순서를 최신순으로 재배치 — 「인생 2회차 — 이번 생엔 다르게」 → 「딱 맞게 정리해!」 → 「망하면 또 오픈함」 → 「OB 나면 또 환생함」 (모바일 1열·PC 2열 모두 좌상→우하 최신순, 내용·링크·배지·시트·JS 동작 무변경) |
 | `golf/` | 「OB 나면 또 환생함」 — 프로 골퍼 키우기 (PWA) |
 | `golf/manifest.json` | PWA 매니페스트 (이름·아이콘·딥 그린 테마) |
 | `golf/sw.js` | 오프라인 캐시 서비스워커 |
@@ -45,6 +45,7 @@
 | `tools/qa_hub_v4.py` | 허브 v4 QA (카드 4종 × 버튼 2개 · Android intent — 골프·life 모두 `intent://onesto.re/oneplay/{PID}` · 스크린샷 `downloads/piggmong-games-hub-v4*.png`) |
 | `tools/qa_hub_v5.py` | 허브 v5 QA (390×844·360×780·1280×900 — 카드 4종 원스토어 배지 SVG 24px·`onesto.re/oneplay/{PID}` 유지·서브 버튼 유지, 채널 바 유튜브/틱톡 한 줄·넘침 0, 시트 아이콘, Android intent · 스크린샷 `downloads/piggmong-games-hub-logos-390.png`·`-360.png`·`-pc.png`·`-sheet-pc.png`) |
 | `tools/qa_hub_v6.py` | 허브 v6 QA (390×844·360×780·1280×900 — v5 스크린샷과 픽셀 동일·카톡 바 숨김, 카톡 안드로이드 UA 바·href `kakaotalk://web/openExternal?url=`·카드 4종 전체 intent URL+`?ones=` 폴백·시트 인앱 안내/외부 브라우저 버튼·`?ones=` 폴백 진입·탈출 버튼 시트 닫힘, 인스타·네이버·페이스북·틱톡 인앱 시트, 안드로이드 크롬 기존 동작, 아이폰 카톡, 스크린샷 `downloads/piggmong-games-hub-kakao-390.png`·`-kakao-360.png`·`-kakao-sheet-390.png`·`-normal-390.png`·`-normal-360.png`·`-normal-pc.png`·`-normal-sheet-pc.png`·`-inapp-390.png`) |
+| `tools/qa_hub_v7.py` | 허브 v7 QA (390×844·360×780·1280×900 — 카드 DOM·좌표 순서 최신순 인생 2회차→정리 퍼즐→카페→골프 · 카드 내용·링크·원스토어 '1' 배지 SVG·채널 바 무결성 · overflowX 0 · 콘솔 에러 0 · PC 안내 시트 life/·golf/ · 카톡 UA 탈출 바·intent·`?ones=` 폴백, 스크린샷 `downloads/piggmong-games-hub-v7-390.png`·`-360.png`·`-pc.png`·`-kakao-390.png`) |
 | `tools/qa_hub_v3.py` | 허브 버튼 개편 QA v3 (390×844·1280×900·안드로이드 UA — 원스토어 직행 딥링크 `common/oneplay/webgame/detail/{PID}`·메인 56px/서브 36px 버튼 계층·안내 시트·웹 이동·콘솔 에러 0, 스크린샷 `downloads/piggmong-games-hub-v3*.png`) |
 
 ## 원스토어 Web 상품 실행 주소
