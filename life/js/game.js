@@ -822,13 +822,14 @@ function undoReopen(cur) {
   if (ex.kind === 'love') return openLove(ex.ev);
   if (ex.kind === 'bm') return openSpecial(ex.ev, 'bm');
   if (ex.kind === 'trans') return openTrans(ex.ev);
-  if (ex.kind === 'friend') return openFriend(ex.rule, ex.via);
+  if (ex.kind === 'friend') return openFriend(ex.rule, ex.via, true);
   return openGeneral(ex.ev);
 }
 function doUndo() {
   if (!st || !undoStack.length || S.screen !== 'play') return;
   if (!$('csHope').classList.contains('hidden') || !$('csFilm').classList.contains('hidden')) return;
   var e = undoStack.pop();
+  closeFriendPopup();
   st = clone(e.snap);
   S.result = null; S.phase = 'event';
   SFX.page();
@@ -850,7 +851,8 @@ function goto(name) {
   //  · 기록부·출생증명서·전생 기억: calm 잔잔한 배경음(연속 루프)
   //  · 플레이: 진입 즉시 배경음 0.5초 페이드아웃 후 완전 정지(플레이 중 깔리는 음악 없음 · 선택 순간만 짧은 프레이즈)
   //  · 성적표: renderReport의 nostalgia 짧은 프레이즈
-  if (name !== 'play') hideClip('goto:' + name);   // 다른 화면으로 나가면 재생 중인 클립도 닫는다
+  if (name !== 'play') { hideClip('goto:' + name); closeFriendPopup(); }   // 다른 화면으로 나가면 재생 중인 클립·연락 팝업도 닫는다
+  if (name === 'title') TITLE_VID.play(); else TITLE_VID.pause();   // v14: 타이틀 배경 영상 루프는 타이틀에 있을 때만 재생
   if (name === 'title' || name === 'birth' || name === 'memory') BGM.setMood('calm', { reason: 'screen:' + name });
   else if (name === 'play') BGM.stop(0.5, 'screen:play');
 }
@@ -874,6 +876,44 @@ function renderTitle() {
   paintSoundBtns();
   if (meta.streak.fresh) { meta.streak.fresh = false; setTimeout(function () { $('titleStamp').classList.remove('in'); void $('titleStamp').offsetWidth; $('titleStamp').classList.add('in'); SFX.stamp(); }, 250); }
 }
+
+/* ───────── 타이틀 배경 영상 루프(v14) — 무음 클립 1종(first_love) · 자동재생 실패·모션 최소화 시 정적 커버 폴백 ───────── */
+var TITLE_VID = (function () {
+  var v = document.getElementById('titleBgVideo'), bg = document.getElementById('titleBg');
+  if (!v || !bg) return { play: function () { }, pause: function () { }, state: function () { return { ok: false }; } };
+  var broken = false;
+  function off() { broken = true; bg.classList.remove('video-on'); bg.classList.add('no-video'); try { v.pause(); } catch (e) { } }
+  function play() {
+    if (broken || clipReduced() || S.screen !== 'title') return;
+    if (!v.paused) return;
+    try {
+      var p = v.play();
+      if (p && typeof p.catch === 'function') p.catch(function () { /* 자동재생 차단 → 정적 커버 유지(첫 터치에 다시 시도) */ });
+    } catch (e) { }
+  }
+  function pause() { try { if (!v.paused) v.pause(); } catch (e) { } }
+  if (clipReduced()) off();
+  else {
+    v.addEventListener('playing', function () { if (!broken) bg.classList.add('video-on'); });
+    v.addEventListener('error', off);
+    var src = v.querySelector('source');
+    if (src) src.addEventListener('error', off);
+    play();
+  }
+  return {
+    play: play, pause: pause,
+    state: function () {
+      var s = v.querySelector('source');
+      return { broken: broken, reduced: clipReduced(), on: bg.classList.contains('video-on'), noVideo: bg.classList.contains('no-video'),
+        paused: v.paused, time: v.currentTime, ready: v.readyState, vw: v.videoWidth, loop: v.loop, muted: v.muted,
+        src: s ? s.getAttribute('src') : '', poster: v.getAttribute('poster'), preload: v.getAttribute('preload') };
+    }
+  };
+})();
+
+/* ───────── 게임 방법 (v14) ───────── */
+function openHowto() { $('howtoModal').classList.remove('hidden'); }
+function closeHowto() { $('howtoModal').classList.add('hidden'); }
 
 /* ───────── 설정(출생증명서) ───────── */
 var certNo = (Math.floor(Math.random() * 9000000) + 1000000).toLocaleString();
@@ -989,6 +1029,7 @@ function newLifeState() {
     stats: ss.stats, money: ss.money,
     goalStage: 0, gateCursor: 0, reqMul: null, retryBonus: 0, switched: false,
     used: {}, flags: {}, triedTr: {}, log: [], marks: [], adviceSeen: {},
+    seenFriendAdvice: [], lastFriendAge: null, friendPopupCount: 0, friendCd: 0,   // v14: 같은 친구 조언은 한 생에 한 번 · 자동 팝업 간격·횟수
     love: { path: su.startAge >= 30 ? 'miss' : null, stage: null, crisis: null, crisisDone: 0, engaged: 0, ending: null },
     rel: { firstLove: null, partner: null, spouse: null, children: [] },
     bookmarks: {}, bookmarkOrder: [], alive: true, deathAge: 80 + Math.floor(Math.random() * 9),
@@ -1068,6 +1109,9 @@ function pickGeneral(s) {
 
 /* ───────── 다음 단계 ───────── */
 function nextStep() {
+  var prevRes = S.result;                       // v14: 직전 결과(친구 조언 직후)를 자동 팝업 간격 판단에 넘긴다
+  var afterGateFail = !!S.gateFailJustNow; S.gateFailJustNow = false;   // v14: 관문 불합격 직후 첫 다음 단계
+  closeFriendPopup();
   S.phase = 'event'; S.result = null;
   if (!st || !st.alive) return;
   if (st.age >= st.deathAge || st.stats.body <= 0) return die();
@@ -1085,8 +1129,8 @@ function nextStep() {
   if (!st.flags.bmExam && st.startAge !== 30 && st.age >= 18 && st.age <= 19) return openSpecial(SPECIAL.exam18, 'bm');
   // 4) 북마크 ④ 대형 사업·선거
   if (!st.flags.bmBig && st.startAge !== 30 && st.age >= 44 && st.age <= 48) return openSpecial(bigFor(st), 'bm');
-  // 5) 자동 친구·선배 조언 (34·41·48·55세 첫 진입 · 성인만)
-  var fr = autoFriendRule(st);
+  // 5) 자동 친구·선배 조언 — 「🍻 뜻밖의 연락」 팝업 (34·41·48·55세 창 · 7년 간격 · 최대 3번 · 관문 불합격 직후엔 쉼)
+  var fr = autoFriendRule(st, prevRes, afterGateFail);
   if (fr) return openFriend(fr, 'auto');
   // 6) 중도 전환
   var tr = pickTransition(st);
@@ -1451,13 +1495,18 @@ function openTrans(tr) {
   showCur(tr.scene, tr.stamp, 'verm', tr.title, tr.text, chs, { kind: 'trans', ev: tr });
 }
 
-/* ───────── 🍻 친구·선배 조언 (v11) ─────────
+/* ───────── 🍻 친구·선배 조언 (v11 · v14 개편) ─────────
    지금의 나이·스탯·자산·진로를 실제로 읽어(LIFE_FRIEND.rules[].when) 맞는 제안 하나를 고른다.
-   수락 → switchGoal(성인 트랙·나이 건너뛰기) · 보류 → 메모(4년 뒤 재제안 가능) · 거절 → 같은 제안 안 함. */
+   수락 → switchGoal(성인 트랙·나이 건너뛰기) · 보류 → 메모 · 거절 → 같은 제안 안 함.
+   v14: 한 생에 같은 조언은 딱 한 번(st.seenFriendAdvice) — 자동·수동 모두 아직 안 본 조언만 고른다.
+        자동 조언은 「🍻 뜻밖의 연락」 팝업 카드로 뜨고, 간격 7년 · 한 생 최대 3번 · 관문 불합격 직후 금지. */
+var FRIEND_AUTO_MAX = 3;     // v14: 한 생에 자동 팝업은 최대 3번
+var FRIEND_AUTO_GAP = 7;     // v14: 자동 팝업 사이 최소 7년 간격
+function friendSeen(s, id) { return !!(s && s.seenFriendAdvice && s.seenFriendAdvice.indexOf(id) >= 0); }
 function friendRuleBlocked(s, r) {
+  if (friendSeen(s, r.id)) return true;                         // v14: 이미 본 조언은 다시 안 나온다(보류해도)
   var v = s.flags['frd_' + r.id];
   if (v === 'accepted' || v === 'declined') return true;
-  if (v === 'held' && s.age < (s.flags['frdAge_' + r.id] || 0) + (LIFE_FRIEND.holdYears || 4)) return true;
   if (r.to && r.to === s.goal) return true;
   return false;
 }
@@ -1472,23 +1521,45 @@ function pickFriendRule(s) {
   return null;
 }
 function friendRuleById(id) { var rs = LIFE_FRIEND.rules || []; for (var i = 0; i < rs.length; i++) if (rs[i].id === id) return rs[i]; return null; }
-function autoFriendRule(s) {
+function autoFriendRule(s, prevRes, afterGateFail) {
   var ages = LIFE_FRIEND.autoAges || [];
+  if ((s.friendPopupCount || 0) >= FRIEND_AUTO_MAX) return null;                    // 한 생 최대 3번
+  if (s.age < LIFE_FRIEND.minAge) return null;
+  if (s.lastFriendAge != null && s.age - s.lastFriendAge < FRIEND_AUTO_GAP) return null;   // 최소 7년 간격
+  if (s.friendCd && s.age < s.friendCd) return null;
+  if (afterGateFail) return null;                                                   // 관문 불합격 직후엔 띄우지 않는다
+  if (prevRes && prevRes.kind === 'gate' && !prevRes.good) return null;             // (구버전 호환)
+  if (prevRes && prevRes.kind === 'friend') return null;                            // 조언 바로 다음에 또 띄우지 않는다
   for (var i = 0; i < ages.length; i++) {
     var a = ages[i];
     if (s.age < a) continue;
     var key = 'frdM_' + a;
     if (s.flags[key]) continue;
-    s.flags[key] = 1;
-    if (s.age > a + 7) continue;                 // 한참 지난 자리는 건너뜀
-    if (s.age < LIFE_FRIEND.minAge) continue;
-    if (s.friendCd && s.age < s.friendCd) continue;
+    if (s.age > a + 7) { s.flags[key] = 1; continue; }      // 한참 지난 자리는 건너뜀
     var r = pickFriendRule(s);
-    return (r && r.to) ? r : null;                // 진로 제안이 없으면 자동으로 띄우지 않는다
+    if (!r || !r.to) return null;                            // 진로 제안(안 본 것)이 없으면 자동으로 띄우지 않는다
+    s.flags[key] = 1;
+    return r;
   }
   return null;
 }
-function openFriend(rule, via) {
+/* ── 🍻 뜻밖의 연락 팝업 (v14) — 자동 친구 조언은 화면 위로 떠오르는 팝업 카드로 ── */
+function friendPopupOpen() { return !$('friendPopup').classList.contains('hidden'); }
+function openFriendPopup(rule) {
+  if (!rule || !S.cur || !(S.cur.extra && S.cur.extra.kind === 'friend') || S.cur.extra.rule !== rule || S.phase !== 'event') return;
+  $('fpMeta').textContent = st.age + '세 · ' + (rule.who || '친구');
+  $('fpTitle').textContent = rule.title;
+  $('fpText').textContent = S.cur.text;
+  $('fpChoices').innerHTML = S.cur.choices.map(function (c, i) {
+    return '<button class="fp-choice' + (i === 0 ? ' offer' : '') + '" type="button" data-i="' + i + '"><span class="fpc-n">' + (i + 1) + '</span><span class="fpc-t">' + c.t + '</span>' + (c.tip ? '<span class="fpc-tip">' + c.tip + '</span>' : '') + '</button>';
+  }).join('');
+  var card = $('friendPopup').querySelector('.fp-card');
+  if (card) { card.style.animation = 'none'; void card.offsetWidth; card.style.animation = ''; }   // 스프링 등장을 매번 새로
+  $('friendPopup').classList.remove('hidden');
+  SFX.ding();
+}
+function closeFriendPopup() { var p = $('friendPopup'); if (p && !p.classList.contains('hidden')) p.classList.add('hidden'); }
+function openFriend(rule, via, reopen) {
   if (!rule) return;
   var isOffer = !!rule.to;
   var chs = isOffer ? [
@@ -1501,9 +1572,15 @@ function openFriend(rule, via) {
   ];
   var txt = typeof rule.text === 'function' ? rule.text(st) : rule.text;
   st.friendCd = st.age + (LIFE_FRIEND.cooldownYears || 3);
-  st.friendOffers = st.friendOffers || [];
-  st.friendOffers.push({ age: st.age, id: rule.id, via: via || 'manual' });
+  st.seenFriendAdvice = st.seenFriendAdvice || [];
+  if (st.seenFriendAdvice.indexOf(rule.id) < 0) st.seenFriendAdvice.push(rule.id);   // v14: 보여 준 순간 '봤음' 기록
+  if (!reopen) {
+    st.friendOffers = st.friendOffers || [];
+    st.friendOffers.push({ age: st.age, id: rule.id, via: via || 'manual' });
+    if (via === 'auto') { st.lastFriendAge = st.age; st.friendPopupCount = (st.friendPopupCount || 0) + 1; }
+  }
   showCur(rule.scene || 'youth', '🍻 친구 조언', 'gold', rule.title, txt, chs, { kind: 'friend', rule: rule, via: via || 'manual' });
+  if (via === 'auto') openFriendPopup(rule);   // 자동 조언은 뜻밖의 연락 팝업으로
 }
 function friendBtnClick() {
   if (!st || S.screen !== 'play' || S.phase !== 'event' || !S.cur) return;
@@ -1513,7 +1590,7 @@ function friendBtnClick() {
   if (st.age < LIFE_FRIEND.minAge) { toast('🍻', '어른이 되면 친구들이 이런 얘기도 해 줘.'); return; }
   if (st.friendCd && st.age < st.friendCd) { toast('🍻', '얼마 전에 얘기 나눴잖아. ' + (st.friendCd - st.age) + '년 뒤에 또 보자.'); return; }
   var r = pickFriendRule(st);
-  if (!r) return;
+  if (!r) { toast('🍻', '지금은 친구들도 각자 바쁘네요. 하던 길에 집중해 볼까요?'); return; }   // v14: 본 조언을 다 쓴 뒤엔 반복 대신 따뜻한 한마디
   undoPush();
   openFriend(r, 'manual');
 }
@@ -1698,6 +1775,7 @@ function switchGoal(newKey) {
 
 /* ───────── 🍻 친구·선배 조언 선택 처리 ───────── */
 function chooseFriend(i, ch) {
+  closeFriendPopup();
   var rule = S.cur.extra.rule, kind = ch.raw.friend;
   var deltas = applyEff(st, ch.eff || {});
   st.friendLog = st.friendLog || [];
@@ -1733,6 +1811,7 @@ function chooseGate(i, ch) {
   st.lastProb = p;
   var win = S.debugGate === 'win' ? true : S.debugGate === 'fail' ? false : (Math.random() < p);
   S.debugGate = null;
+  S.gateFailJustNow = !win;   // v14: 관문 불합격 직후 다음 단계에선 「뜻밖의 연락」 팝업을 띄우지 않는다
   st.retryBonus = 0; st.reqMul = null;
   log(st, g.title, ch.t + (win ? ' → ' + msOf(st)[gi].n : ' (실패)'));
   mark(st, g.scene, g.title);
@@ -2398,13 +2477,13 @@ function bind() {
     var el = e.target;
     while (el && el !== document && !(el.tagName === 'BUTTON')) el = el.parentNode;
     if (!el || el.tagName !== 'BUTTON') return;
-    if (el.classList && (el.classList.contains('choice') || el.classList.contains('mb'))) return;   // 선택지는 감정별 소리(onChoose) · 전생 기억 해금은 ding
+    if (el.classList && (el.classList.contains('choice') || el.classList.contains('fp-choice') || el.classList.contains('mb'))) return;   // 선택지는 감정별 소리(onChoose) · 전생 기억 해금은 ding
     if (el.id === 'btnTitleSound' || el.id === 'btnBirthSound' || el.id === 'btnPlaySound') return; // 토글: 켤 때만 ding
     if (el.id === 'btnUndo') return; // 되돌리기: doUndo에서 종이 넘김(page) 직접 재생
     if (PAGE_BTNS[el.id]) SFX.page(); else SFX.tap();
   }, true);
   // 첫 터치(모바일)에서 오디오 잠금 해제 — BGM은 calm으로 조용히 시작된다
-  var gestureUnlock = function () { BGM.unlock(); };
+  var gestureUnlock = function () { BGM.unlock(); if (S.screen === 'title') TITLE_VID.play(); };
   document.addEventListener('pointerdown', gestureUnlock, { passive: true });
   document.addEventListener('touchstart', gestureUnlock, { passive: true });
   document.addEventListener('pointerup', gestureUnlock, { passive: true });
@@ -2413,6 +2492,10 @@ function bind() {
   $('btnNewLife').addEventListener('click', function () { SFX.unlock && SFX.unlock(); BGM.unlock(); S.setup.gender = meta.gender || 'm'; S.setup.startAge = 0; S.setup.tier = 'random'; S.setup.goal = null; S.setup.tab = GOAL_TABS[0].id; renderSetup(); goto('birth'); });
   $('btnMemory').addEventListener('click', function () { renderMemory(); goto('memory'); });
   $('btnTitleSound').addEventListener('click', toggleSound);
+  $('btnTitleHelp').addEventListener('click', openHowto);
+  $('howtoClose').addEventListener('click', closeHowto);
+  $('howtoOk').addEventListener('click', closeHowto);
+  $('howtoModal').addEventListener('click', function (e) { if (e.target === $('howtoModal')) closeHowto(); });
   $('btnBirthSound').addEventListener('click', toggleSound);
   $('btnPlaySound').addEventListener('click', toggleSound);
   $('btnBirthBack').addEventListener('click', function () { renderTitle(); goto('title'); });
@@ -2428,6 +2511,12 @@ function bind() {
   $('btnRelation').addEventListener('click', openRelation);
   $('btnAdvice').addEventListener('click', openAdvice);
   if ($('btnFriend')) $('btnFriend').addEventListener('click', friendBtnClick);
+  $('fpChoices').addEventListener('click', function (e) {
+    var b = e.target; while (b && b !== this && !(b.tagName === 'BUTTON')) b = b.parentNode;
+    if (!b || b.tagName !== 'BUTTON') return;
+    if (!S.cur || S.phase !== 'event' || !(S.cur.extra && S.cur.extra.kind === 'friend')) return;
+    onChoose(parseInt(b.getAttribute('data-i'), 10) || 0);
+  });
   $('sheetClose').addEventListener('click', function () { $('sheet').classList.add('hidden'); });
   $('sheet').addEventListener('click', function (e) { if (e.target === $('sheet')) $('sheet').classList.add('hidden'); });
   $('btnMemBack').addEventListener('click', function () { renderTitle(); goto('title'); });
@@ -2437,8 +2526,8 @@ function bind() {
   // v10 시네마틱 클립 — 레이어(또는 「건너뛰기」 버튼) 아무 곳이나 탭하면 즉시 닫힘
   if ($('clipLayer')) $('clipLayer').addEventListener('click', function () { hideClip('skip'); });
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) BGM.pause();
-    else BGM.resume();
+    if (document.hidden) { BGM.pause(); TITLE_VID.pause(); }
+    else { BGM.resume(); if (S.screen === 'title') TITLE_VID.play(); }
   });
 }
 function confirmLeave() {
@@ -2486,7 +2575,10 @@ function init() {
       RULES: LIFE_FRIEND.rules || [],
       pick: function () { var r = st ? pickFriendRule(st) : null; return r ? r.id : null; },
       pickRule: function () { return st ? pickFriendRule(st) : null; },
-      open: friendBtnClick
+      open: friendBtnClick,
+      popupOpen: friendPopupOpen,
+      get seen() { return st ? (st.seenFriendAdvice || []).slice() : []; },
+      AUTO_MAX: FRIEND_AUTO_MAX, AUTO_GAP: FRIEND_AUTO_GAP
     },
     newLife: function (o) { Object.assign(S.setup, o || {}); if (S.setup.goal === 'press') S.setup.goal = 'pres'; startLife(); },
     skipCut: function () { if (S.hopeSkip) S.hopeSkip(); },
@@ -2497,11 +2589,14 @@ function init() {
       forGate: clipForGate, forReport: clipForReport,
       get state() { return S.clip; }, get last() { return S.lastClip; }, get fail() { return S.clipFail; }, get reduced() { return clipReduced(); }
     },
-    pause: function () { try { BGM.pause(); } catch (e) { } },
-    resume: function () { try { BGM.resume(); } catch (e) { } },
+    pause: function () { try { BGM.pause(); } catch (e) { } TITLE_VID.pause(); },
+    resume: function () { try { BGM.resume(); } catch (e) { } if (S.screen === 'title') TITLE_VID.play(); },
+    titleVideo: { play: function () { TITLE_VID.play(); }, pause: function () { TITLE_VID.pause(); }, state: function () { return TITLE_VID.state(); } },
+    howto: { open: openHowto, close: closeHowto, get open() { return !$('howtoModal').classList.contains('hidden'); } },
     save: function () { try { saveMeta(); } catch (e) { } },
     back: function () {
       try {
+        if (!$('howtoModal').classList.contains('hidden')) { closeHowto(); return true; }
         if (!$('sheet').classList.contains('hidden')) { $('sheet').classList.add('hidden'); return true; }
         if (!$('cmpModal').classList.contains('hidden')) { $('cmpModal').classList.add('hidden'); return true; }
         if (!$('confirmModal').classList.contains('hidden')) { $('confirmModal').classList.add('hidden'); return true; }

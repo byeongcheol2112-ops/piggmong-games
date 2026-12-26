@@ -71,20 +71,95 @@ img{display:block;max-width:100%}
 @keyframes stampIn{0%{transform:rotate(-8deg) scale(1.4);opacity:0}60%{opacity:1}100%{transform:rotate(-8deg) scale(1);opacity:.92}}
 .st-navy{color:var(--ink)} .st-gold{color:var(--gold)} .st-verm{color:var(--verm)} .st-ink{color:#2a2622} .st-green{color:var(--green)}
 
-/* ─────────── ① 타이틀 ─────────── */
+/* ─────────── ① 타이틀 (v14: 후킹 카피 + 수채화 배경 영상 루프 + ? 게임 방법) ─────────── */
 #scTitle{overflow:hidden}
-.title-bg{position:absolute;inset:0;z-index:0}
-.title-bg img{width:100%;height:100%;object-fit:cover;object-position:52% 50%;animation:kb 20s ease-in-out infinite alternate}
-.title-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(246,241,231,.72) 0%,rgba(246,241,231,.25) 26%,rgba(22,35,56,.32) 58%,rgba(16,26,43,.9) 100%)}
+.title-bg{position:absolute;inset:0;z-index:0;background:#101a2b}
+.title-bg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:52% 50%;animation:kb 20s ease-in-out infinite alternate;transition:opacity 1s ease}
+.title-bg.video-on img{opacity:0}
+.title-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 44%;opacity:0;transition:opacity 1.1s ease;pointer-events:none;filter:saturate(.9) contrast(1.02) brightness(.92)}
+.title-bg.video-on .title-video{opacity:1}
+.title-bg.no-video .title-video{display:none}
+.title-bg::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+  background:
+    radial-gradient(120% 66% at 50% 44%,rgba(10,17,30,.06) 0%,rgba(10,17,30,.28) 62%,rgba(9,15,27,.82) 100%),
+    linear-gradient(180deg,rgba(10,17,30,.62) 0%,rgba(10,17,30,.24) 22%,rgba(10,17,30,.30) 58%,rgba(9,15,27,.94) 100%)}
 @keyframes kb{from{transform:scale(1.02) translate3d(0,0,0)}to{transform:scale(1.1) translate3d(-1.5%,-1%,0)}}
-.title-top{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;padding:calc(14px + env(safe-area-inset-top,0px)) 16px 0}
-.brand{font-family:var(--serif);font-size:12px;letter-spacing:.22em;color:var(--ink2);font-weight:700}
-.title-body{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 24px;text-align:center}
-.title-body .stamp{font-size:13px;margin-bottom:14px;color:#a33526;background:rgba(255,252,246,.5)}
-.title-h{font-family:var(--serif);font-size:46px;font-weight:900;letter-spacing:.04em;color:var(--ink);text-shadow:0 2px 0 rgba(255,255,255,.55);line-height:1.05}
-.title-sub{font-family:var(--serif);font-size:20px;letter-spacing:.3em;color:var(--ink2);margin-top:12px;padding-left:.3em}
-.title-line{margin-top:14px;font-size:12.5px;color:var(--ink2);letter-spacing:.04em;background:rgba(255,252,246,.6);padding:5px 12px;border-radius:999px}
+.title-top{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(14px + env(safe-area-inset-top,0px)) 14px 0}
+.brand{font-family:var(--serif);font-size:11px;letter-spacing:.16em;color:rgba(246,236,214,.82);font-weight:700;white-space:nowrap;text-shadow:0 1px 6px rgba(0,0,0,.4)}
+.title-tools{display:flex;align-items:center;gap:7px;flex:0 0 auto}
+.help-pill{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 13px 0 5px;border-radius:999px;
+  border:1px solid rgba(240,214,150,.55);background:rgba(12,21,36,.6);color:#f7e6bb;
+  font-family:var(--serif);font-size:13px;font-weight:800;letter-spacing:.02em;flex:0 0 auto;white-space:nowrap;
+  box-shadow:0 1px 0 rgba(255,255,255,.14) inset,0 6px 14px -8px rgba(0,0,0,.7);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.help-pill .help-q{width:29px;height:29px;border-radius:50%;display:grid;place-items:center;flex:0 0 29px;
+  background:linear-gradient(180deg,#f3d58a,#c59632);color:#241a06;font-family:var(--serif);font-size:17px;font-weight:900;line-height:1;padding-bottom:2px}
+.help-pill:active{transform:translateY(1px);background:rgba(12,21,36,.8)}
+.title-body{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 16px;text-align:center;min-height:0}
+.title-card{position:relative;width:100%;max-width:360px;padding:17px 16px 15px;border-radius:22px;
+  background:linear-gradient(180deg,rgba(13,22,38,.56),rgba(13,22,38,.4));
+  border:1px solid rgba(240,214,150,.34);
+  box-shadow:0 26px 54px -26px rgba(0,0,0,.8),inset 0 1px 0 rgba(255,255,255,.14);
+  -webkit-backdrop-filter:blur(4px) saturate(1.05);backdrop-filter:blur(4px) saturate(1.05);
+  display:flex;flex-direction:column;align-items:center}
+.title-card .stamp{position:absolute;top:-11px;right:-3px;font-size:11.5px;padding:2px 8px 3px;color:#ff9780;background:rgba(13,22,38,.85);border-width:2px}
+.hero-badge{display:inline-flex;align-items:center;font-family:var(--serif);font-size:12.5px;font-weight:800;letter-spacing:.08em;
+  color:#f6d68c;background:rgba(197,150,50,.17);border:1px solid rgba(240,214,150,.48);border-radius:999px;padding:5px 13px 6px;white-space:nowrap}
+.title-h{font-family:var(--serif);font-size:46px;font-weight:900;letter-spacing:.04em;color:#fff8e9;text-shadow:0 2px 14px rgba(0,0,0,.55);line-height:1.05;margin-top:10px}
+.title-sub{font-family:var(--serif);font-size:18px;font-weight:700;letter-spacing:.3em;color:#ecd9b2;margin-top:7px;padding-left:.3em}
+.hook{margin-top:13px;padding-top:13px;border-top:1px solid rgba(240,214,150,.28);width:100%;display:flex;flex-direction:column;align-items:center;gap:7px}
+.hook-q{font-family:var(--serif);font-weight:800;letter-spacing:-.01em;line-height:1.5;word-break:keep-all;text-shadow:0 1px 10px rgba(0,0,0,.55)}
+.hook-q1{font-size:19.5px;color:#fff7e6}
+.hook-q2{font-size:19px;color:#f3d693}
+.title-line{margin-top:9px;font-size:11.5px;color:rgba(236,224,200,.7);letter-spacing:.04em}
 .title-foot{position:relative;z-index:2;padding:0 18px calc(18px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:9px}
+
+/* ─────────── 게임 방법 모달 (v14) ─────────── */
+#howtoModal{z-index:80}
+.howto-panel{position:relative;padding:17px 15px 15px;border-radius:20px;overflow:hidden}
+.howto-panel::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,#8f6c1f,#e7c877 32%,#c59632 58%,#8f6c1f)}
+.howto-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px}
+.howto-kicker{font-family:var(--serif);font-size:11px;letter-spacing:.1em;font-weight:800;color:var(--goldD)}
+.howto-panel .howto-head h3{font-family:var(--serif);font-size:21px;font-weight:900;letter-spacing:.02em;text-align:left;margin:2px 0 0}
+.howto-x{flex:0 0 36px;width:36px;height:36px;font-size:14px;margin:-3px -3px 0 0}
+.howto-steps{list-style:none;display:flex;flex-direction:column;gap:8px}
+.howto-step{display:flex;align-items:flex-start;gap:8px;padding:11px 12px 11px 10px;border-radius:14px;border:1px solid var(--line);
+  background:linear-gradient(180deg,#fffdf8,#faf4e6);box-shadow:0 1px 0 rgba(255,255,255,.8) inset,0 6px 14px -12px rgba(22,35,56,.4)}
+.hs-n{flex:0 0 28px;width:28px;text-align:center;font-family:var(--serif);font-size:25px;font-weight:900;color:var(--goldD);line-height:1.2}
+.hs-tx{flex:1;min-width:0}
+.hs-tx b{display:block;font-family:var(--serif);font-size:14.5px;font-weight:900;color:var(--ink);letter-spacing:-.01em;line-height:1.3}
+.hs-tx p{margin-top:3px;font-size:12px;line-height:1.5;color:var(--ink2);word-break:keep-all}
+.hs-tx p em{font-style:normal;font-weight:800;color:#9c3b22}
+.hs-tx p .kbd{display:inline-block;font-weight:800;color:var(--ink);background:rgba(22,35,56,.07);border:1px solid var(--line);border-radius:6px;padding:0 5px;font-size:11.5px;white-space:nowrap}
+.howto-ok{margin-top:13px;min-height:48px;font-size:16px}
+
+/* ─────────── 🍻 뜻밖의 연락 — 자동 친구 조언 팝업 (v14) ─────────── */
+#friendPopup{position:absolute;inset:0;z-index:66;display:flex;align-items:center;justify-content:center;padding:16px;
+  background:rgba(10,17,30,.56);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);animation:fpDim .28s ease-out both}
+@keyframes fpDim{from{opacity:0}to{opacity:1}}
+.fp-card{position:relative;width:100%;max-width:362px;max-height:100%;overflow-y:auto;background:linear-gradient(180deg,#fffdf8 0%,#fbf5e7 100%);
+  border-radius:22px;padding:16px 15px 14px;border:1.5px solid rgba(197,150,50,.62);
+  box-shadow:0 30px 64px -22px rgba(0,0,0,.7),0 0 0 5px rgba(240,214,150,.13),inset 0 1px 0 rgba(255,255,255,.9);
+  animation:fpIn .5s cubic-bezier(.18,.89,.3,1.2) both}
+.fp-card::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;border-radius:22px 22px 0 0;background:linear-gradient(90deg,#8f6c1f,#e7c877 32%,#c59632 58%,#8f6c1f)}
+@keyframes fpIn{0%{opacity:0;transform:translateY(28px) scale(.88)}60%{opacity:1;transform:translateY(-5px) scale(1.015)}100%{opacity:1;transform:none}}
+.fp-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:2px}
+.fp-notif{display:inline-flex;align-items:center;gap:6px;font-family:var(--serif);font-size:12px;font-weight:900;letter-spacing:.08em;
+  color:#7a5a14;background:rgba(197,150,50,.17);border:1px solid rgba(197,150,50,.5);border-radius:999px;padding:4px 11px 4px 5px;white-space:nowrap}
+.fp-ico{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:linear-gradient(180deg,#f7dc95,#d9a843);font-size:13px;line-height:1;transform-origin:50% 85%;animation:fpRing 1s ease-in-out .55s 2 both}
+@keyframes fpRing{0%,100%{transform:rotate(0)}18%{transform:rotate(-16deg)}38%{transform:rotate(13deg)}58%{transform:rotate(-9deg)}78%{transform:rotate(5deg)}}
+.fp-meta{font-family:var(--serif);font-size:11.5px;font-weight:800;color:var(--goldD);letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fp-title{font-family:var(--serif);font-size:19px;font-weight:900;letter-spacing:-.01em;line-height:1.32;color:var(--ink);margin-top:10px;word-break:keep-all}
+.fp-text{margin-top:8px;font-size:13.5px;line-height:1.62;color:var(--ink2);word-break:keep-all}
+.fp-choices{display:flex;flex-direction:column;gap:7px;margin-top:12px}
+.fp-choice{display:flex;align-items:center;gap:9px;width:100%;min-height:48px;text-align:left;padding:8px 11px;border-radius:12px;border:1.5px solid var(--line);
+  background:linear-gradient(180deg,#fffdf8,#f9f3e7);box-shadow:0 1px 0 #fff inset,0 4px 10px -8px rgba(22,35,56,.5);transition:transform .08s}
+.fp-choice:active{transform:scale(.985);background:#fdf6e6}
+.fp-choice .fpc-n{flex:0 0 22px;height:22px;border-radius:50%;background:var(--ink);color:#f6ecd6;font-size:11.5px;font-weight:800;display:grid;place-items:center}
+.fp-choice .fpc-t{flex:1;font-size:13.5px;font-weight:700;line-height:1.4;color:var(--ink);word-break:keep-all}
+.fp-choice .fpc-tip{flex:0 0 auto;font-size:10px;font-weight:800;padding:3px 7px;border-radius:999px;background:rgba(46,106,80,.13);color:var(--green);white-space:nowrap}
+.fp-choice.offer{border-color:rgba(46,106,80,.55);background:linear-gradient(180deg,#f8fcf7,#eef6ee)}
+.fp-choice.offer .fpc-tip{background:var(--green);color:#f3fbf5}
 .streak{display:flex;align-items:center;justify-content:center;gap:8px;font-size:12.5px;color:#f6ecd6;letter-spacing:.03em;min-height:20px}
 .streak b{color:#f0c96b}
 .streak .sd{display:inline-grid;place-items:center;width:22px;height:22px;border:1.5px solid rgba(240,201,107,.9);border-radius:6px;color:#f0c96b;font-size:10px;font-weight:800;transform:rotate(-6deg)}
@@ -456,6 +531,9 @@ img{display:block;max-width:100%}
 
 /* 접근성: 모션 최소화 */
 @media (prefers-reduced-motion:reduce){
+  .title-video{display:none}
+  .title-bg img{transition:none}
+  #friendPopup,.fp-card,.fp-ico{animation:none}
   .title-bg img,.viewport .scene{animation:none}
   .pt{display:none}
   .clip-layer{animation:none}
@@ -480,6 +558,14 @@ img{display:block;max-width:100%}
   .prose{font-size:13.2px;line-height:1.62}
   .choice{min-height:46px}
   .title-h{font-size:40px}
+  .title-card{padding:14px 14px 12px}
+  .title-sub{font-size:16.5px;margin-top:5px}
+  .hero-badge{font-size:11.5px;padding:4px 11px 5px}
+  .hook{margin-top:10px;padding-top:10px;gap:5px}
+  .hook-q1{font-size:18px}
+  .hook-q2{font-size:17.5px}
+  .title-line{margin-top:7px;font-size:11px}
+  .title-foot{gap:7px}
 }
 
 /* ─── ONE store Web 상품 대응: SDK safeArea(여백) + 이용등급 안내 ─── */
@@ -604,16 +690,31 @@ img{display:block;max-width:100%}
 
   <!-- ═══════════ ① 타이틀 ═══════════ -->
   <section id="scTitle" class="screen active">
-    <div class="title-bg"><img src="assets/scene_cover.jpg" id="titleCover" alt=""></div>
+    <div class="title-bg" id="titleBg">
+      <img src="assets/scene_cover.jpg" id="titleCover" alt="">
+      <video class="title-video" id="titleBgVideo" autoplay muted loop playsinline preload="metadata" poster="assets/scene_cover.jpg" aria-hidden="true" tabindex="-1" disablepictureinpicture>
+        <source src="assets/clips/first_love.mp4" type="video/mp4">
+      </video>
+    </div>
     <div class="title-top">
       <span class="brand">LIFE RECORD · 2회차</span>
-      <button class="icon-btn" id="btnTitleSound" aria-label="소리">♪</button>
+      <div class="title-tools">
+        <button class="help-pill" id="btnTitleHelp" type="button" aria-label="게임 방법" aria-haspopup="dialog"><span class="help-q">?</span><span>게임 방법</span></button>
+        <button class="icon-btn" id="btnTitleSound" aria-label="소리">♪</button>
+      </div>
     </div>
     <div class="title-body">
-      <span class="stamp st-verm in" id="titleStamp">출생</span>
-      <h1 class="title-h">인생 2회차</h1>
-      <div class="title-sub">이번 생엔 다르게</div>
-      <div class="title-line">한국인의 인생을, 영화 한 편처럼.</div>
+      <div class="title-card" id="titleCard">
+        <span class="stamp st-verm in" id="titleStamp">출생</span>
+        <div class="hero-badge">인생 2회차 · 환생 시뮬레이터</div>
+        <h1 class="title-h">인생 2회차</h1>
+        <div class="title-sub">이번 생엔 다르게</div>
+        <div class="hook" id="titleHook">
+          <p class="hook-q hook-q1">지금의 나는 어릴 적 <br>꿈꾸던 모습인가요?</p>
+          <p class="hook-q hook-q2">다시 살아본다면 어떤 걸 <br>하고 싶으신가요?</p>
+        </div>
+        <div class="title-line">한국인의 인생을, 영화 한 편처럼.</div>
+      </div>
     </div>
     <div class="title-foot">
       <div class="os-rating" id="os-rating" role="note" aria-label="이용등급">
@@ -785,20 +886,68 @@ img{display:block;max-width:100%}
   <div id="cmpModal" class="modal hidden">
     <div class="modal-panel" id="cmpPanel"></div>
   </div>
+  <!-- ═══════════ 게임 방법 (v14) ═══════════ -->
+  <div id="howtoModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="howtoTitle">
+    <div class="modal-panel howto-panel">
+      <div class="howto-head">
+        <div>
+          <div class="howto-kicker">인생 2회차 · 환생 시뮬레이터</div>
+          <h3 id="howtoTitle">게임 방법</h3>
+        </div>
+        <button class="icon-btn howto-x" id="howtoClose" type="button" aria-label="닫기">✕</button>
+      </div>
+      <ol class="howto-steps">
+        <li class="howto-step">
+          <span class="hs-n" aria-hidden="true">①</span>
+          <div class="hs-tx">
+            <b>성별 · 나이 · 목표 고르기</b>
+            <p>0세·14세·30세 중 원하는 시점에서<br><em>17가지 진로</em>로 다시 시작!</p>
+          </div>
+        </li>
+        <li class="howto-step">
+          <span class="hs-n" aria-hidden="true">②</span>
+          <div class="hs-tx">
+            <b>선택마다 인생이 달라져요</b>
+            <p>공부·사랑·일·친구의 조언으로<br>스탯과 자산, 결말이 바뀝니다.</p>
+          </div>
+        </li>
+        <li class="howto-step">
+          <span class="hs-n" aria-hidden="true">③</span>
+          <div class="hs-tx">
+            <b>실패해도 인생은 계속돼요</b>
+            <p>시험에 떨어져도 재도전·진로 전환 OK,<br><span class="kbd">↩ 되돌리기</span>로 언제든 다시 고민!</p>
+          </div>
+        </li>
+      </ol>
+      <button class="btn-primary howto-ok" id="howtoOk" type="button">닫기</button>
+    </div>
+  </div>
+  <!-- ═══════════ 🍻 뜻밖의 연락 — 자동 친구 조언 팝업 (v14) ═══════════ -->
+  <div id="friendPopup" class="hidden" role="dialog" aria-modal="true" aria-labelledby="fpTitle">
+    <div class="fp-card">
+      <div class="fp-top">
+        <span class="fp-notif"><span class="fp-ico" aria-hidden="true">🍻</span>뜻밖의 연락</span>
+        <span class="fp-meta" id="fpMeta"></span>
+      </div>
+      <h3 class="fp-title" id="fpTitle"></h3>
+      <p class="fp-text" id="fpText"></p>
+      <div class="fp-choices" id="fpChoices"></div>
+    </div>
+  </div>
 </div>
 
-<script src="js/data_core.js?v=13"></script>
-<script src="js/data_events1.js?v=13"></script>
-<script src="js/data_events2.js?v=13"></script>
-<script src="js/data_events3.js?v=13"></script>
-<script src="js/data_events4.js?v=13"></script>
-<script src="js/data_events5.js?v=13"></script>
-<script src="js/data_special.js?v=13"></script>
-<script src="js/data_gates.js?v=13"></script>
-<script src="js/data_love.js?v=13"></script>
-<script src="js/data_advice.js?v=13"></script>
-<script src="js/data_friend.js?v=13"></script>
-<script src="js/game.js?v=13"></script>
+<script src="js/data_core.js?v=14"></script>
+<script src="js/data_events1.js?v=14"></script>
+<script src="js/data_events2.js?v=14"></script>
+<script src="js/data_events3.js?v=14"></script>
+<script src="js/data_events4.js?v=14"></script>
+<script src="js/data_events5.js?v=14"></script>
+<script src="js/data_special.js?v=14"></script>
+<script src="js/data_gates.js?v=14"></script>
+<script src="js/data_love.js?v=14"></script>
+<script src="js/data_advice.js?v=14"></script>
+<script src="js/data_friend.js?v=14"></script>
+<script src="js/game.js?v=14"></script>
 <script>
 /* ═══════════ ONE store Web 상품 연동 (H5 SDK 훅 · 백그라운드 일시정지 · 뒤로가기 · 절제형 광고) ═══════════ */
 (function(){
