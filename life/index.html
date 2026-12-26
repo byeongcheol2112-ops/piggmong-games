@@ -8,7 +8,7 @@
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png">
-<meta name="description" content="한국인의 인생을 영화 한 편처럼 살아 보는 장면 삽화 중심의 인생 시뮬레이터. 출생 3계층, 목표 7종, 사랑 4단계, 「만약 그때…」 평행세계까지.">
+<meta name="description" content="한국인의 인생을 영화 한 편처럼 살아 보는 장면 삽화 중심의 인생 시뮬레이터. 출생 3계층, 목표 11종, 사랑 4단계, 「만약 그때…」 평행세계까지.">
 <meta name="theme-color" content="#F6F1E7">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,7 +18,7 @@
 <meta property="og:site_name" content="피그몽 게임즈">
 <meta property="og:locale" content="ko_KR">
 <meta property="og:title" content="인생 2회차 — 이번 생엔 다르게">
-<meta property="og:description" content="수저 뽑기, 목표 7종, 사랑 4단계, 그리고 「만약 그때…」 평행세계. 3~5분 한 판 인생.">
+<meta property="og:description" content="수저 뽑기, 목표 11종, 사랑 4단계, 친구 조언, 그리고 「만약 그때…」 평행세계. 3~5분 한 판 인생.">
 <meta property="og:url" content="https://byeongcheol2112-ops.github.io/piggmong-games/life/">
 <meta property="og:image" content="https://byeongcheol2112-ops.github.io/piggmong-games/life/icon-512.png">
 <meta name="twitter:card" content="summary">
@@ -246,7 +246,7 @@ img{display:block;max-width:100%}
 .result-acts .btn-primary{flex:1;min-height:48px;font-size:16px}
 .result-acts .btn-ghost{min-height:48px;font-size:12.5px;padding:0 11px}
 .play-foot{display:flex;gap:7px;margin-top:5px;flex:0 0 auto;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
-.foot-btn{flex:1;min-height:40px;border-radius:11px;border:1px solid var(--line);background:rgba(255,252,246,.85);font-size:12px;font-weight:800;color:var(--ink2);display:flex;align-items:center;justify-content:center;gap:5px}
+.foot-btn{flex:1;min-height:40px;border-radius:11px;border:1px solid var(--line);background:rgba(255,252,246,.85);font-size:11px;font-weight:800;color:var(--ink2);display:flex;align-items:center;justify-content:center;gap:4px;padding:0 3px;white-space:nowrap}
 .foot-btn.bulb{color:var(--goldD);border-color:rgba(197,150,50,.45);background:rgba(197,150,50,.09)}
 
 /* ─────────── 시네마틱 오버레이 ─────────── */
@@ -556,6 +556,7 @@ img{display:block;max-width:100%}
       <button class="foot-btn" id="btnChronicle">📜 연대기</button>
       <button class="foot-btn" id="btnRelation">❤️ 관계</button>
       <button class="foot-btn bulb" id="btnAdvice">💡 전생의 조언</button>
+      <button class="foot-btn" id="btnFriend" aria-label="친구 조언">🍻 친구 조언</button>
     </div>
   </section>
 
@@ -618,21 +619,22 @@ img{display:block;max-width:100%}
   </div>
 </div>
 
-<script src="js/data_core.js?v=10"></script>
-<script src="js/data_events1.js?v=10"></script>
-<script src="js/data_events2.js?v=10"></script>
-<script src="js/data_events3.js?v=10"></script>
-<script src="js/data_events4.js?v=10"></script>
-<script src="js/data_events5.js?v=10"></script>
-<script src="js/data_special.js?v=10"></script>
-<script src="js/data_gates.js?v=10"></script>
-<script src="js/data_love.js?v=10"></script>
-<script src="js/data_advice.js?v=10"></script>
-<script src="js/game.js?v=10"></script>
+<script src="js/data_core.js?v=11"></script>
+<script src="js/data_events1.js?v=11"></script>
+<script src="js/data_events2.js?v=11"></script>
+<script src="js/data_events3.js?v=11"></script>
+<script src="js/data_events4.js?v=11"></script>
+<script src="js/data_events5.js?v=11"></script>
+<script src="js/data_special.js?v=11"></script>
+<script src="js/data_gates.js?v=11"></script>
+<script src="js/data_love.js?v=11"></script>
+<script src="js/data_advice.js?v=11"></script>
+<script src="js/data_friend.js?v=11"></script>
+<script src="js/game.js?v=11"></script>
 <script>
-/* PWA 서비스워커 등록 (GitHub Pages /life/ 전용) — ?v=10으로 구버전 SW·캐시를 즉시 교체 */
+/* PWA 서비스워커 등록 (GitHub Pages /life/ 전용) — ?v=11으로 구버전 SW·캐시를 즉시 교체 */
 if ('serviceWorker' in navigator && location.pathname.indexOf('/onestore/') < 0) {
-  window.addEventListener('load', function(){ navigator.serviceWorker.register('./sw.js?v=10').catch(function(){}); });
+  window.addEventListener('load', function(){ navigator.serviceWorker.register('./sw.js?v=11').catch(function(){}); });
 }
 </script>
 </body>

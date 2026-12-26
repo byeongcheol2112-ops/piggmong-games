@@ -29,6 +29,8 @@ function store(k, v) { try { if (v === undefined) { return JSON.parse(localStora
 /* ───────── 데이터 정규화 ───────── */
 var GOALS = window.GOALS, TIERS = window.TIERS, TITLES = window.TITLES, MEMORY_ITEMS = window.MEMORY_ITEMS, STARTS = window.STARTS;
 var LIFE_GATES = window.LIFE_GATES, GATE_REQ = window.LIFE_GATE_REQ, LIFE_LOVE = window.LIFE_LOVE, LIFE_ADVICE = window.LIFE_ADVICE, SPECIAL = window.LIFE_SPECIAL;
+var GOAL_KEYS = window.GOAL_KEYS || Object.keys(GOALS);
+var LIFE_GATES_ADULT = window.LIFE_GATES_ADULT || {}, LIFE_FRIEND = window.LIFE_FRIEND || { minAge: 25, cooldownYears: 3, holdYears: 4, autoAges: [], rules: [] };
 var EV = (window.LIFE_EVENTS || []).map(function (a) {
   return { id: a[0], amin: a[1], amax: a[2], scene: a[3], stamp: a[4], title: a[5], text: a[6],
     choices: a[7].map(function (c) { var o = { t: c[0], eff: c[1] || {}, res: c[2] || '' }; if (c[3]) for (var k in c[3]) o[k] = c[3][k]; return o; }),
@@ -36,6 +38,24 @@ var EV = (window.LIFE_EVENTS || []).map(function (a) {
 });
 var ADV = {}; LIFE_ADVICE.forEach(function (a) { ADV[a.id] = a; });
 var TOTAL_GATES = 0; Object.keys(LIFE_GATES).forEach(function (k) { TOTAL_GATES += LIFE_GATES[k].length; });
+var TOTAL_GATES_ADULT = 0; Object.keys(LIFE_GATES_ADULT).forEach(function (k) { TOTAL_GATES_ADULT += LIFE_GATES_ADULT[k].length; });
+
+/* ───────── 나이 × 진로 × 관문 트랙 (v11) ─────────
+   30세 시작(startAge === 30)은 10대 관문(수시·정시·내신·입학)을 절대 타지 않고 성인 트랙(LIFE_GATES_ADULT)만 탄다.
+   중도 진로 전환·친구 조언 수락도 gatesOf()/msOf()/tagsOf()를 거쳐 같은 트랙을 쓴다. */
+function gatesOf(s, goal) {
+  var gk = goal || (s && s.goal);
+  if (s && s.startAge === 30 && LIFE_GATES_ADULT[gk]) return LIFE_GATES_ADULT[gk];
+  return LIFE_GATES[gk];
+}
+function msOf(s, goal) {
+  var g = GOALS[goal || (s && s.goal)];
+  return (s && s.startAge === 30 && g.msA) ? g.msA : g.ms;
+}
+function tagsOf(s) {
+  var g = GOALS[s.goal];
+  return (s.startAge === 30 && g.msTagA) ? g.msTagA : g.msTag;
+}
 
 /* ───────── 사운드 (Web Audio API · 외부 파일 0 · 감정별 터치음) ─────────
    ① 또로롱(joy)   — 기쁜·긍정 선택: C5→E5→G5→C6 상승 아르페지오(따뜻한 벨)
@@ -729,6 +749,7 @@ function moodOfChoice(cur, ch) {
 function bgmMoodFor(cur, age) {
   var ex = (cur && cur.extra) || {}, kind = ex.kind || 'event', ev = ex.ev || {};
   if (kind === 'love') return loveIsCrisis(ev) ? 'tense' : 'bright';
+  if (kind === 'friend') return 'bright';
   if (kind === 'event') {
     if (cur.scene === 'senior' || (age != null && age >= 60)) return 'nostalgia';
     if (cur.scene === 'fall') return 'tense';
@@ -800,6 +821,7 @@ function undoReopen(cur) {
   if (ex.kind === 'love') return openLove(ex.ev);
   if (ex.kind === 'bm') return openSpecial(ex.ev, 'bm');
   if (ex.kind === 'trans') return openTrans(ex.ev);
+  if (ex.kind === 'friend') return openFriend(ex.rule, ex.via);
   return openGeneral(ex.ev);
 }
 function doUndo() {
@@ -889,9 +911,9 @@ function renderSetup() {
   // 목표
   var gg = $('goalGrid');
   if (!gg.children.length) {
-    ['pres', 'doc', 'law', 'pol', 'star', 'ceo', 'free'].forEach(function (k) {
+    GOAL_KEYS.forEach(function (k) {
       var g = GOALS[k], b = document.createElement('button'); b.className = 'goal'; b.dataset.v = k;
-      b.innerHTML = '<span class="ge">' + g.emoji + '</span><span class="gn">' + g.name + '</span>';
+      b.innerHTML = '<span class="ge">' + g.emoji + '</span><span class="gn">' + (g.short || g.name) + '</span>';
       b.addEventListener('click', function () { su.goal = k; renderSetup(); });
       gg.appendChild(b);
     });
@@ -902,8 +924,8 @@ function renderSetup() {
   }
   [].forEach.call(gg.children, function (b) { b.classList.toggle('on', b.dataset.v === su.goal); });
   var gp = $('goalPreview');
-  if (su.goal === 'random') gp.innerHTML = '🎲 <b>뜻밖의 인생</b> — 일곱 목표 중 하나가 무작위로 정해집니다.';
-  else if (su.goal) { var g = GOALS[su.goal]; gp.innerHTML = g.emoji + ' <b>' + g.name + '</b> — ' + g.ms.map(function (m) { return m.n; }).join(' → ') + ' <span style="color:var(--muted)">(' + g.statName + ')</span>'; }
+  if (su.goal === 'random') gp.innerHTML = '🎲 <b>뜻밖의 인생</b> — ' + GOAL_KEYS.length + '개 목표 중 하나가 무작위로 정해집니다.';
+  else if (su.goal) { var g = GOALS[su.goal]; var pvMs = (su.startAge === 30 && g.msA) ? g.msA : g.ms; gp.innerHTML = g.emoji + ' <b>' + g.name + '</b> — ' + pvMs.map(function (m) { return m.n; }).join(' → ') + ' <span style="color:var(--muted)">(' + g.statName + ')</span>'; }
   else gp.innerHTML = '이번 생의 목표를 하나 고르세요. 고른 목표에 따라 5개의 관문과 엔딩이 달라집니다.';
   // 증명서
   var card = $('certCard');
@@ -989,7 +1011,7 @@ function goalStat(s) {
   return v;
 }
 function nextGate() {
-  var gs = LIFE_GATES[st.goal];
+  var gs = gatesOf(st);
   if (st.gateCursor >= gs.length) return null;
   return gs[st.gateCursor];
 }
@@ -1039,10 +1061,13 @@ function nextStep() {
   if (!st.flags.bmExam && st.startAge !== 30 && st.age >= 18 && st.age <= 19) return openSpecial(SPECIAL.exam18, 'bm');
   // 4) 북마크 ④ 대형 사업·선거
   if (!st.flags.bmBig && st.startAge !== 30 && st.age >= 44 && st.age <= 48) return openSpecial(bigFor(st), 'bm');
-  // 5) 중도 전환
+  // 5) 자동 친구·선배 조언 (34·41·48·55세 첫 진입 · 성인만)
+  var fr = autoFriendRule(st);
+  if (fr) return openFriend(fr, 'auto');
+  // 6) 중도 전환
   var tr = pickTransition(st);
   if (tr) return openTrans(tr);
-  // 6) 일반 이벤트
+  // 7) 일반 이벤트
   var ev = pickGeneral(st);
   if (ev) return openGeneral(ev);
   // 남은 이벤트 없음 → 나이 살짝 진행
@@ -1070,7 +1095,7 @@ function advanceAge(jump) {
 }
 
 /* ───────── 초상 선택 ───────── */
-var PRO = { doc: '08-doctor', pol: '09-police', law: '10-lawyer', star: '11-star', ceo: '12-ceo', pres: '14-president', free: null };
+var PRO = { doc: '08-doctor', pol: '09-police', law: '10-lawyer', star: '11-star', ceo: '12-ceo', cafe: '12-ceo', bakery: '12-ceo', hotel: '12-ceo', interior: '12-ceo', pres: '14-president', free: null };
 function portraitFor(s) {
   var age = s.age;
   if (s.flags.bottom || s.money <= -800 || s.stats.body < 18 && age > 25) return '13-fall';
@@ -1246,7 +1271,7 @@ function clipGatePassed(gi, g) {
   var key = clipForGate(st && st.goal, gi);
   if (!key) return;
   if (gi === 4) { showClip(key, { label: '정점 · ' + GOALS[st.goal].name, line: GOALS[st.goal].line }); return; }
-  var ms = GOALS[st.goal].ms[gi];
+  var ms = msOf(st)[gi];
   showClip(key, { label: '그날의 장면', line: ms ? ms.n + ' — ' + g.title : g.title });
 }
 function clipLoveChoice(lv, idx) {
@@ -1287,12 +1312,12 @@ function renderPlayShell() { }
 function updatePlayMeta() {
   if (!st) return;
   var g = GOALS[st.goal];
-  var ms = g.ms, next = nextGate();
+  var ms = msOf(st), next = nextGate();
   var label = st.age + '세 · ' + ageBandLabel(st.age);
   $('playAgePill').textContent = label;
   $('ageFill').style.width = Math.min(100, st.age / 84 * 100) + '%';
   $('ageTxt').textContent = st.age + ' / 84세';
-  $('goalName').textContent = g.emoji + ' ' + g.name;
+  $('goalName').textContent = g.emoji + ' ' + (g.short || g.name);
   $('goalDots').innerHTML = ms.map(function (m, i) { return '<i class="' + (i < st.goalStage ? 'on' : '') + '"></i>'; }).join('');
   $('goalMs').textContent = st.goalStage >= ms.length ? '5/5 완주' : (st.goalStage + 1) + '/' + ms.length + ' ' + ms[st.goalStage].n;
   $('loveChip').textContent = loveChipText();
@@ -1339,7 +1364,7 @@ function tok(t) {
 }
 function showCur(scene, stamp, stampCls, title, text, choices, extra) {
   S.cur = { scene: scene, stamp: stamp, stampCls: stampCls, title: title, text: tok(text), choices: choices, extra: extra || {} };
-  S.faceTag = extra && extra.kind === 'love' ? loveFaceTag(extra.ev) : extra && extra.kind === 'bm' ? '갈림길' : (extra && extra.kind === 'gate' ? '관문' : '');
+  S.faceTag = extra && extra.kind === 'love' ? loveFaceTag(extra.ev) : extra && extra.kind === 'bm' ? '갈림길' : (extra && extra.kind === 'gate' ? '관문' : (extra && extra.kind === 'friend' ? '조언' : ''));
   S.phase = 'event'; S.result = null;
   if (S.clip && !S.clip.done) hideClip('nav');   // 새 장면을 열면 앞 장면의 클립은 닫는다
   setScene(scene);
@@ -1361,7 +1386,7 @@ function optTip(c) { return c.tip || ''; }
 function openGate(g) {
   var gi = st.goalCursor; gi = st.gateCursor;
   var chs = g.choices.map(function (c) { return { t: c.t, tip: c.tip || '', eff: c.eff, raw: c }; });
-  showCur(g.scene, g.stamp, 'gold', g.title, g.text, chs, { kind: 'gate', ev: g, gi: gi, cap: GOALS[st.goal].name + ' · ' + GOALS[st.goal].ms[gi].n });
+  showCur(g.scene, g.stamp, 'gold', g.title, g.text, chs, { kind: 'gate', ev: g, gi: gi, cap: GOALS[st.goal].name + ' · ' + msOf(st)[gi].n });
   $('vpCap').innerHTML = '<b>' + st.age + '세 · 관문</b>' + g.title;
 }
 function openLove(lv) {
@@ -1378,6 +1403,73 @@ function openSpecial(ev, as) {
 function openTrans(tr) {
   var chs = [{ t: tr.t, tip: '전환', eff: { happy: 3, iq: 2 }, res: tr.r, raw: { trans: true } }, { t: '지금 길을 계속 간다', tip: '유지', eff: { iq: 3 }, res: '흔들리는 마음을 접어 두었다. 원래 가던 길이 여전히 내 길이다.', raw: {} }];
   showCur(tr.scene, tr.stamp, 'verm', tr.title, tr.text, chs, { kind: 'trans', ev: tr });
+}
+
+/* ───────── 🍻 친구·선배 조언 (v11) ─────────
+   지금의 나이·스탯·자산·진로를 실제로 읽어(LIFE_FRIEND.rules[].when) 맞는 제안 하나를 고른다.
+   수락 → switchGoal(성인 트랙·나이 건너뛰기) · 보류 → 메모(4년 뒤 재제안 가능) · 거절 → 같은 제안 안 함. */
+function friendRuleBlocked(s, r) {
+  var v = s.flags['frd_' + r.id];
+  if (v === 'accepted' || v === 'declined') return true;
+  if (v === 'held' && s.age < (s.flags['frdAge_' + r.id] || 0) + (LIFE_FRIEND.holdYears || 4)) return true;
+  if (r.to && r.to === s.goal) return true;
+  return false;
+}
+function pickFriendRule(s) {
+  var rules = LIFE_FRIEND.rules || [];
+  for (var i = 0; i < rules.length; i++) {
+    var r = rules[i];
+    if (friendRuleBlocked(s, r)) continue;
+    var ok = false; try { ok = !!r.when(s); } catch (e) { ok = false; }
+    if (ok) return r;
+  }
+  return null;
+}
+function friendRuleById(id) { var rs = LIFE_FRIEND.rules || []; for (var i = 0; i < rs.length; i++) if (rs[i].id === id) return rs[i]; return null; }
+function autoFriendRule(s) {
+  var ages = LIFE_FRIEND.autoAges || [];
+  for (var i = 0; i < ages.length; i++) {
+    var a = ages[i];
+    if (s.age < a) continue;
+    var key = 'frdM_' + a;
+    if (s.flags[key]) continue;
+    s.flags[key] = 1;
+    if (s.age > a + 7) continue;                 // 한참 지난 자리는 건너뜀
+    if (s.age < LIFE_FRIEND.minAge) continue;
+    if (s.friendCd && s.age < s.friendCd) continue;
+    var r = pickFriendRule(s);
+    return (r && r.to) ? r : null;                // 진로 제안이 없으면 자동으로 띄우지 않는다
+  }
+  return null;
+}
+function openFriend(rule, via) {
+  if (!rule) return;
+  var isOffer = !!rule.to;
+  var chs = isOffer ? [
+    { t: rule.offer, tip: '진로 전환', eff: { happy: 4, iq: 2 }, res: rule.acceptRes, raw: { friend: 'accept' } },
+    { t: '일단 메모해 두고 생각해 볼게', tip: '보류', eff: { happy: 1 }, res: rule.holdRes, raw: { friend: 'hold' } },
+    { t: '고마워, 난 내 길 갈게', tip: '유지', eff: { iq: 1, happy: 1 }, res: rule.declineRes, raw: { friend: 'decline' } }
+  ] : [
+    { t: '고마워, 그 말이 힘이 된다', tip: '감사', eff: { happy: 2, charm: 1 }, res: rule.acceptRes, raw: { friend: 'cheer' } },
+    { t: '일단 메모해 두고 생각해 볼게', tip: '보류', eff: { iq: 1, happy: 1 }, res: rule.holdRes, raw: { friend: 'hold' } }
+  ];
+  var txt = typeof rule.text === 'function' ? rule.text(st) : rule.text;
+  st.friendCd = st.age + (LIFE_FRIEND.cooldownYears || 3);
+  st.friendOffers = st.friendOffers || [];
+  st.friendOffers.push({ age: st.age, id: rule.id, via: via || 'manual' });
+  showCur(rule.scene || 'youth', '🍻 친구 조언', 'gold', rule.title, txt, chs, { kind: 'friend', rule: rule, via: via || 'manual' });
+}
+function friendBtnClick() {
+  if (!st || S.screen !== 'play' || S.phase !== 'event' || !S.cur) return;
+  var ex = S.cur.extra || {};
+  if (ex.kind === 'gate') { toast('🍻', '관문을 마치고 나서 친구 얘기 들어볼게.'); return; }
+  if (ex.kind === 'friend') return;
+  if (st.age < LIFE_FRIEND.minAge) { toast('🍻', '어른이 되면 친구들이 이런 얘기도 해 줘.'); return; }
+  if (st.friendCd && st.age < st.friendCd) { toast('🍻', '얼마 전에 얘기 나눴잖아. ' + (st.friendCd - st.age) + '년 뒤에 또 보자.'); return; }
+  var r = pickFriendRule(st);
+  if (!r) return;
+  undoPush();
+  openFriend(r, 'manual');
 }
 function saveBookmark(bm, title, evId, kind) {
   if (st.bookmarks[bm]) return;
@@ -1464,6 +1556,7 @@ function onChoose(i) {
   if (cur.extra.kind === 'trans') return chooseTrans(i, ch);
   if (cur.extra.kind === 'love') return chooseLove(i, ch);
   if (cur.extra.kind === 'bm') return chooseSpecial(i, ch);
+  if (cur.extra.kind === 'friend') return chooseFriend(i, ch);
   return chooseGeneral(i, ch);
 }
 function applyEff(s, eff) {
@@ -1548,9 +1641,39 @@ function chooseTrans(i, ch) {
 }
 function switchGoal(newKey) {
   st.goal = newKey;
-  var gs = LIFE_GATES[newKey], n = 0;
+  var gs = gatesOf(st, newKey), n = 0;
+  // 이미 나이가 지난 관문은 건너뛰고, 다음 관문부터 시작한다(30세 시작은 성인 트랙 · age ≥ 30)
   while (n < gs.length - 1 && gs[n].age <= st.age - 1) n++;
   st.goalStage = n; st.gateCursor = n; st.reqMul = 0.7;
+}
+
+/* ───────── 🍻 친구·선배 조언 선택 처리 ───────── */
+function chooseFriend(i, ch) {
+  var rule = S.cur.extra.rule, kind = ch.raw.friend;
+  var deltas = applyEff(st, ch.eff || {});
+  st.friendLog = st.friendLog || [];
+  if (kind === 'accept' && rule.to) {
+    switchGoal(rule.to);
+    st.switched = true;
+    st.flags['frd_' + rule.id] = 'accepted';
+    st.friendLog.push({ age: st.age, id: rule.id, state: '수락', to: rule.to });
+    log(st, rule.title, ch.t);
+    mark(st, rule.scene, rule.title);
+    S.result = { kind: 'friend', good: true, title: '진로 전환 → ' + GOALS[rule.to].name, text: ch.res, deltas: deltas };
+  } else if (kind === 'hold') {
+    st.flags['frd_' + rule.id] = 'held';
+    st.flags['frdAge_' + rule.id] = st.age;
+    st.friendLog.push({ age: st.age, id: rule.id, state: '보류' });
+    log(st, rule.title, ch.t);
+    S.result = { kind: 'friend', good: true, title: rule.title, text: ch.res, deltas: deltas };
+  } else {
+    st.flags['frd_' + rule.id] = rule.to ? 'declined' : 'cheer';
+    st.friendLog.push({ age: st.age, id: rule.id, state: rule.to ? '거절' : '감사' });
+    log(st, rule.title, ch.t);
+    S.result = { kind: 'friend', good: true, title: rule.title, text: ch.res, deltas: deltas };
+  }
+  S.phase = 'result'; updatePlayMeta(); renderCard();
+  if (kind === 'accept' && rule.to) clipTrans();   // v10: 기존 직업 클립이 있으면 새 목표의 클립을 띄운다
 }
 
 /* ───────── 게이트 판정 ───────── */
@@ -1568,7 +1691,7 @@ function chooseGate(i, ch) {
   var win = S.debugGate === 'win' ? true : S.debugGate === 'fail' ? false : (Math.random() < p);
   S.debugGate = null;
   st.retryBonus = 0; st.reqMul = null;
-  log(st, g.title, ch.t + (win ? ' → ' + GOALS[st.goal].ms[gi].n : ' (실패)'));
+  log(st, g.title, ch.t + (win ? ' → ' + msOf(st)[gi].n : ' (실패)'));
   mark(st, g.scene, g.title);
   if (win) {
     st.goalStage++; st.gateCursor++;
@@ -1577,7 +1700,7 @@ function chooseGate(i, ch) {
     SFX.joy();
     BGM.setMood('bright', { reason: 'gate-pass', restart: true });
     setTimeout(function () { SFX.hope(); }, 520);
-    playHope(g.scene, 'HOPE ' + (gi + 1), g.win, GOALS[st.goal].msTag[gi], function () { updatePlayMeta(); renderCard(); clipGatePassed(gi, g); });
+    playHope(g.scene, 'HOPE ' + (gi + 1), g.win, tagsOf(st)[gi], function () { updatePlayMeta(); renderCard(); clipGatePassed(gi, g); });
   } else {
     S.result = { kind: 'gate', good: false, title: g.title, text: g.lose, deltas: deltas, gi: gi };
     S.phase = 'result'; updatePlayMeta();
@@ -1737,6 +1860,10 @@ function titleFor(s, ge) {
     if (g === 'star') return '스포트라이트 끝까지 걸어간 배우';
     if (g === 'ceo') return s.tier === 'poor' ? '골목의 전설, 노숙자→재벌' : '재계 1위 그룹 회장';
     if (g === 'free') return '아무것도 소유하지 않고 다 가진 사람';
+    if (g === 'cafe') return '골목 카페를 브랜드로 키운 사장';
+    if (g === 'bakery') return '빵 굽는 냄새로 동네를 모은 사장';
+    if (g === 'hotel') return '손님의 하룻밤을 지켜 낸 숙소 대표';
+    if (g === 'interior') return '손재주 하나로 집을 바꾼 사장';
   }
   if (le === 'haero') return '첫사랑과 50년을 손잡고 걸은 사람';
   if (le === 'reunion') return '오십 년 만에 다시 잡은 손';
@@ -1755,7 +1882,7 @@ function titleFor(s, ge) {
 }
 /* 5/5 완주 엔딩의 경력 자산 정산 (단위: 만 원) — '대통령 당선 + 자산 2,990만 원' 같은 비현실적 조합을 막는다.
    기본액 + 스탯 가산이라 같은 칭호라도 갈래마다 금액이 조금씩 달라진다. */
-var CAREER_WEALTH = { pres: 170000, doc: 42000, law: 36000, pol: 14000, star: 26000, ceo: 3200000, free: 16000 };
+var CAREER_WEALTH = { pres: 170000, doc: 42000, law: 36000, pol: 14000, star: 26000, ceo: 3200000, free: 16000, cafe: 22000, bakery: 35000, hotel: 45000, interior: 26000 };
 function settleCareerWealth(s) {
   if (s.goalStage < 5) return 0;
   var base = CAREER_WEALTH[s.goal];
@@ -1775,7 +1902,7 @@ function computeResult() {
   var title = titleFor(st, { loveEnding: le });
   var g = GOALS[st.goal];
   var sum1;
-  if (st.goalStage >= 5) sum1 = TIERS[st.tier].name + ' 출신, ' + g.name + '의 꿈을 끝까지 이뤄냈다 — “' + g.ms[4].n + '”.';
+  if (st.goalStage >= 5) sum1 = TIERS[st.tier].name + ' 출신, ' + g.name + '의 꿈을 끝까지 이뤄냈다 — “' + msOf(st)[4].n + '”.';
   else if (st.goalStage >= 3) sum1 = TIERS[st.tier].name + ' 출신, ' + g.name + '의 꿈을 ' + st.goalStage + '단계까지 밀어붙였다. 마지막 문은 다음 생의 몫이다.';
   else if (st.goalStage >= 1) sum1 = TIERS[st.tier].name + ' 출신이지만 ' + g.name + '의 길에 ' + st.goalStage + '번의 발자국을 남겼다.';
   else sum1 = TIERS[st.tier].name + ' 출신으로 태어나 ' + g.name + '을 꿈꿨지만, 문 앞에서 돌아섰다.';
@@ -1793,7 +1920,7 @@ function computeResult() {
     firstlove: '첫사랑의 기억 하나를 평생의 책갈피로 남겼다.',
     none: '사랑은 오지 않았고, 그 시간 내내 자신과 살았다.'
   }[le];
-  var sum3 = st.age + '세에 눈을 감았다. 자산 ' + fmtMoney(st.money) + ', 행복 ' + st.stats.happy + '. 남은 것은 ' + (st.goalStage >= 4 ? '‘' + g.ms[st.goalStage - 1].n + '’이라는 이름' : (le === 'haero' || le === 'late' ? '곁에 있던 손 하나' : '지나온 장면들')) + '이다.';
+  var sum3 = st.age + '세에 눈을 감았다. 자산 ' + fmtMoney(st.money) + ', 행복 ' + st.stats.happy + '. 남은 것은 ' + (st.goalStage >= 4 ? '‘' + msOf(st)[st.goalStage - 1].n + '’이라는 이름' : (le === 'haero' || le === 'late' ? '곁에 있던 손 하나' : '지나온 장면들')) + '이다.';
   var pts = 1 + st.goalStage + (grade === 'S+' ? 1 : 0);
   st.result = { grade: grade, score: Math.round(score), title: title, summary: [sum1, sum2, sum3], pts: pts, loveEnding: le, deathAge: st.age, cause: st.stats.body <= 0 ? '건강' : '노환' };
   // 전생 포인트 지급 · 최고 기록
@@ -1959,9 +2086,9 @@ function renderReport() {
   var rd = g.road;
   html += '<div class="rep-sec"><div class="road"><button class="road-toggle" id="roadToggle"><span>📋 현실 로드맵 노트 — ' + g.name + '</span><span id="roadArrow" style="font-size:12px;color:var(--muted)">펼치기 ▾</span></button>' +
     '<div class="road-body hidden" id="roadBody">' +
-    '<div class="road-row"><span class="rk">중학교</span><span>' + rd.mid + '</span></div>' +
-    '<div class="road-row"><span class="rk">고등학교</span><span>' + rd.high + '</span></div>' +
-    '<div class="road-row"><span class="rk">진학·시험</span><span>' + rd.path + '</span></div>' +
+    (st.startAge === 30 ? '' : '<div class="road-row"><span class="rk">중학교</span><span>' + rd.mid + '</span></div>' +
+    '<div class="road-row"><span class="rk">고등학교</span><span>' + rd.high + '</span></div>') +
+    '<div class="road-row"><span class="rk">' + (st.startAge === 30 ? '경로' : '진학·시험') + '</span><span>' + rd.path + '</span></div>' +
     '<div class="road-row"><span class="rk">난관·돌파</span><span>' + rd.tip + '</span></div>' +
     '<div class="road-adv"><div style="font-weight:800;color:var(--ink);font-size:12.5px;margin-bottom:4px">💡 전생의 조언 ' + LIFE_ADVICE.length + '가지 중 이번 생에 스쳐 간 것들</div>' +
     LIFE_ADVICE.filter(function (a) { return st.adviceSeen[a.id]; }).map(function (a) { return '<div><b>' + a.tag + '</b>' + a.text + '</div>'; }).join('') +
@@ -2201,6 +2328,7 @@ function bind() {
   $('btnUndo').addEventListener('click', doUndo);
   $('btnRelation').addEventListener('click', openRelation);
   $('btnAdvice').addEventListener('click', openAdvice);
+  if ($('btnFriend')) $('btnFriend').addEventListener('click', friendBtnClick);
   $('sheetClose').addEventListener('click', function () { $('sheet').classList.add('hidden'); });
   $('sheet').addEventListener('click', function (e) { if (e.target === $('sheet')) $('sheet').classList.add('hidden'); });
   $('btnMemBack').addEventListener('click', function () { renderTitle(); goto('title'); });
@@ -2254,7 +2382,13 @@ function init() {
     sfx: SFX, bgm: BGM, bgmMoodFor: bgmMoodFor, moodOfChoice: moodOfChoice, moodFromEff: moodFromEff, choiceScore: choiceScore,
     get state() { return st; }, get screen() { return S.screen; }, get cur() { return S.cur; }, get phase() { return S.phase; }, get result() { return S.result || (st && st.result); },
     get undoDepth() { return undoStack.length; }, undo: doUndo, undoMax: UNDO_MAX,
-    setup: S.setup, meta: meta, EV: EV, GATES: LIFE_GATES, LOVE: LIFE_LOVE, ADVICE: LIFE_ADVICE, TITLES: TITLES, GOALS: GOALS, TIERS: TIERS, SPECIAL: SPECIAL, STARTS: STARTS, ageBand: ageBandLabel, fmtMoney: fmtMoney, STATS: { EV: EV.length, GATES: TOTAL_GATES, LOVE: LIFE_LOVE.length, ADVICE: LIFE_ADVICE.length, TITLES: TITLES.length },
+    setup: S.setup, meta: meta, EV: EV, GATES: LIFE_GATES, GATES_ADULT: LIFE_GATES_ADULT, FRIEND: LIFE_FRIEND, LOVE: LIFE_LOVE, ADVICE: LIFE_ADVICE, TITLES: TITLES, GOALS: GOALS, TIERS: TIERS, SPECIAL: SPECIAL, STARTS: STARTS, GOAL_KEYS: GOAL_KEYS, ageBand: ageBandLabel, fmtMoney: fmtMoney, STATS: { EV: EV.length, GATES: TOTAL_GATES, GATES_ADULT: TOTAL_GATES_ADULT, LOVE: LIFE_LOVE.length, ADVICE: LIFE_ADVICE.length, TITLES: TITLES.length },
+    friend: {
+      RULES: LIFE_FRIEND.rules || [],
+      pick: function () { var r = st ? pickFriendRule(st) : null; return r ? r.id : null; },
+      pickRule: function () { return st ? pickFriendRule(st) : null; },
+      open: friendBtnClick
+    },
     newLife: function (o) { Object.assign(S.setup, o || {}); if (S.setup.goal === 'press') S.setup.goal = 'pres'; startLife(); },
     skipCut: function () { if (S.hopeSkip) S.hopeSkip(); },
     clip: {
@@ -2287,6 +2421,7 @@ function init() {
       noRev: function (v) { S.debugNoRev = !!v; },
       openLove: function (id) { var lv = LIFE_LOVE.filter(function (x) { return x.id === id; })[0]; if (lv && st && S.screen === 'play') { S.phase = 'event'; openLove(lv); } },
       openTrans: function (id) { var tr = SPECIAL.trans.filter(function (x) { return x.id === id; })[0]; if (tr && st && S.screen === 'play') { S.phase = 'event'; openTrans(tr); } },
+      openFriend: function (id) { var r = friendRuleById(id); if (r && st && S.screen === 'play') { S.phase = 'event'; openFriend(r, 'debug'); } },
       openEvent: function (id) { var ev = EV.filter(function (x) { return x.id === id; })[0]; if (ev && st && S.screen === 'play') { S.phase = 'event'; openGeneral(ev); } },
       openGate: function (goal, gi) { if (!st || S.screen !== 'play') return; var gs = LIFE_GATES[goal]; if (!gs || !gs[gi]) return; st.goal = goal; st.goalStage = gi; st.gateCursor = gi; st.retryBonus = 0; S.phase = 'event'; openGate(gs[gi]); },
       jumpToBm: function () { /* noop */ }

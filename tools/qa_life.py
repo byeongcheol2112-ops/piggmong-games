@@ -11,7 +11,7 @@
   C. 감정별 터치음(Web Audio) — SFX 모듈 표면(또로롱·띠링·하강음·틱·종이·컷신·엔딩)
      · 데이터 전체 감정 매핑 자동 검증(EV 120·LOVE 15·SPECIAL·관문·전환) · 알려진 선택지 기대값 대조
      · 음소거 토글(SFX.isMuted·meta.sound) → 소리 미생성 · 실제 플레이에서 선택 탭 → 재생 로그가 기대 감정과 일치
-     · 관문 합격 → 또로롱 / 불합격 → 하강음 · 서비스워커 캐시 life-2nd-v10 · js ?v=10 캐시 우회
+     · 관문 합격 → 또로롱 / 불합격 → 하강음 · 서비스워커 캐시 life-2nd-v11 · js ?v=11 캐시 우회
      · 효과음 10종 모두 0.45초 이하로 짧고 또렷(또로롱·띠링·하강음 0.42~0.43초)
   D. ↩ 되돌리기(직전 선택으로) — 상단 홈 옆 버튼 · 빈 스택 비활성 · 결과/다음 이벤트 화면에서 복구 · 연속 2회 · 관문(목표 단계)·사랑 상태 복구 · 20턴 상한 · 새 인생 초기화
      · 스탯·자산·나이·연대기·사랑·인연·초상·삽화·선택지 전부 직전 화면과 일치 · 터치음 page
@@ -36,6 +36,7 @@
 import functools
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -133,7 +134,7 @@ def choose_best(pg):
     return pg.evaluate("""() => {
       const cur = window.__LIFE.cur; if (!cur) return 0;
       const ch = cur.choices;
-      if (cur.extra && cur.extra.kind === 'trans') return ch.length - 1;
+      if (cur.extra && (cur.extra.kind === 'trans' || cur.extra.kind === 'friend')) return ch.length - 1;
       for (let i = 0; i < ch.length; i++) if ((ch[i].tip || '').indexOf('높음') >= 0) return i;
       return 0;
     }""")
@@ -251,7 +252,7 @@ def run_main(br):
     check("성별 칩 2개(남/여)", pg.locator("#chipsGender .chip").count() == 2)
     check("시작 시점 칩 3개(0·14·30세)", pg.locator("#chipsStart .chip").count() == 3)
     check("배경 칩 4개(랜덤·흑수저·평범·금수저)", pg.locator("#chipsTier .chip").count() == 4)
-    check("목표 8개(7종+랜덤)", pg.locator("#goalGrid .goal").count() == 8)
+    check("목표 12개(11종+랜덤)", pg.locator("#goalGrid .goal").count() == 12)
     # 여자 선택 → 초상 썸네일 확인
     pg.click('#chipsGender .chip[data-v="f"]'); pg.wait_for_timeout(120)
     check("성별 '여자' 선택 반영", pg.evaluate("window.__LIFE.setup.gender") == "f")
@@ -562,7 +563,7 @@ def run_onestore(br):
     check("onestore: 훅 스크립트 <script>로 실행(OS.hooks) · 코드가 화면 텍스트로 노출되지 않음", pg.evaluate("!!(window.__onestore && window.__onestore.hooks && typeof window.__onestore.hooks.pause === 'function') && !document.body.innerText.includes('ONE store Web 상품 연동')"), pg.evaluate("document.body.innerText.slice(0,60)"))
     check("onestore: 감정별 터치음 모듈 로드(또로롱·띠링·하강음·틱)", pg.evaluate("!!(window.__LIFE.sfx && ['joy','ponder','sad','tap','page','stamp','ding','bell','hope','heartbeat','choice'].every(function(k){return typeof window.__LIFE.sfx[k]==='function';}))"))
     check("onestore: BGM 모듈 로드(4무드 적응형 배경음악)", pg.evaluate("!!(window.__LIFE.bgm && ['setMood','getMood','getState','setMuted','pause','resume','unlock'].every(function(k){return typeof window.__LIFE.bgm[k]==='function';}) && ['calm','bright','tense','nostalgia'].every(function(k){return !!window.__LIFE.bgm.MOODS[k];}))"))
-    check("onestore: 캐시 우회 ?v=10 스크립트(game.js·data_core) + 소프트 리미터", pg.evaluate("!!document.querySelector('script[src=\"js/game.js?v=10\"]') && !!document.querySelector('script[src=\"js/data_core.js?v=10\"]') && window.__LIFE.bgm.BASE >= 0.85 && !!window.__LIFE.bgm.LIMITER"))
+    check("onestore: 캐시 우회 ?v=11 스크립트(game.js·data_core) + 소프트 리미터", pg.evaluate("!!document.querySelector('script[src=\"js/game.js?v=11\"]') && !!document.querySelector('script[src=\"js/data_core.js?v=11\"]') && window.__LIFE.bgm.BASE >= 0.85 && !!window.__LIFE.bgm.LIMITER"))
     check("onestore: 또로롱 재생 호출 정상(true)", pg.evaluate("window.__LIFE.sfx.joy() === true && window.__LIFE.sfx.getLog().indexOf('joy') >= 0"))
     check("onestore: 타이틀 이미지 로드", not imgs_ok(pg), imgs_ok(pg))
     check("onestore: 가로 넘침 0", not overflow(pg), overflow(pg))
@@ -615,16 +616,16 @@ def run_audio(br):
       return names.filter(n => typeof S[n] !== 'function'); }""")
     check("SFX 모듈 노출(또로롱·띠링·하강음·틱·종이·컷신·엔딩 11종 함수)", missing == [], missing)
     # ── 2) 서비스워커 캐시 버전 ──
-    sw = pg.evaluate("""async () => { const r = await fetch('sw.js'); const t = await r.text(); return {status: r.status, v10: t.indexOf('life-2nd-v10') >= 0, v9: t.indexOf('life-2nd-v9') >= 0, skip: t.indexOf('skipWaiting') >= 0, claim: t.indexOf('clients.claim') >= 0, precacheClip: /CORE\s*=\s*\[[^\]]*clips/.test(t)}; }""")
-    check("서비스워커 캐시 버전 life-2nd-v10(v9 없음) · skipWaiting·clients.claim 포함 · 설치 프리캐시에 클립 없음", sw["status"] == 200 and sw["v10"] and not sw["v9"] and sw["skip"] and sw["claim"] and not sw["precacheClip"], sw)
+    sw = pg.evaluate("""async () => { const r = await fetch('sw.js'); const t = await r.text(); return {status: r.status, v11: t.indexOf('life-2nd-v11') >= 0, v9: t.indexOf('life-2nd-v9') >= 0, skip: t.indexOf('skipWaiting') >= 0, claim: t.indexOf('clients.claim') >= 0, precacheClip: /CORE\s*=\s*\[[^\]]*clips/.test(t)}; }""")
+    check("서비스워커 캐시 버전 life-2nd-v11(v9 없음) · skipWaiting·clients.claim 포함 · 설치 프리캐시에 클립 없음", sw["status"] == 200 and sw["v11"] and not sw["v9"] and sw["skip"] and sw["claim"] and not sw["precacheClip"], sw)
     cache = pg.evaluate("""async () => {
       const r = await fetch('index.html?qa=' + Date.now()); const t = await r.text();
       const js = [...document.scripts].map(s => s.getAttribute('src') || '').filter(x => x.indexOf('js/') === 0);
-      return { status: r.status, game: t.indexOf('js/game.js?v=10') >= 0, data: t.indexOf('js/data_core.js?v=10') >= 0, swreg: t.indexOf('sw.js?v=10') >= 0,
-        n: js.length, allv10: js.length >= 11 && js.every(x => /\\?v=10$/.test(x)), missing: js.filter(x => !/\\?v=10$/.test(x)) };
+      return { status: r.status, game: t.indexOf('js/game.js?v=11') >= 0, data: t.indexOf('js/data_core.js?v=11') >= 0, swreg: t.indexOf('sw.js?v=11') >= 0,
+        n: js.length, allv11: js.length >= 11 && js.every(x => /\\?v=11$/.test(x)), missing: js.filter(x => !/\\?v=11$/.test(x)) };
     }""")
-    check("캐시 우회: index.html의 모든 js 스크립트 ?v=10 · sw.js?v=10 등록(삼성브라우저 옛 game.js 캐시 무시)",
-          cache["status"] == 200 and cache["game"] and cache["data"] and cache["swreg"] and cache["allv10"], cache)
+    check("캐시 우회: index.html의 모든 js 스크립트 ?v=11 · sw.js?v=11 등록(삼성브라우저 옛 game.js 캐시 무시)",
+          cache["status"] == 200 and cache["game"] and cache["data"] and cache["swreg"] and cache["allv11"], cache)
     # ── 3) 데이터 전체 감정 매핑(자동 검증) ──
     mapres = pg.evaluate("""() => {
       const L = window.__LIFE;
@@ -1525,7 +1526,7 @@ def run_clips(br):
 
     # ── 3) HTTP 200 ──
     http_bad = []
-    for u in ["index.html", "js/game.js?v=10", "sw.js?v=10"] + [f"assets/clips/{k}.{e}" for k in CLIP_KEYS for e in ("mp4", "jpg")]:
+    for u in ["index.html", "js/game.js?v=11", "sw.js?v=11"] + [f"assets/clips/{k}.{e}" for k in CLIP_KEYS for e in ("mp4", "jpg")]:
         try:
             with urllib.request.urlopen(CLIP_BASE_URL + u, timeout=15) as r:
                 body = r.read()
@@ -1533,7 +1534,7 @@ def run_clips(br):
                     http_bad.append((u, r.status, len(body)))
         except Exception as e:
             http_bad.append((u, str(e)[:60]))
-    check("클립 mp4·jpg 20개 + index.html · js/game.js?v=10 · sw.js?v=10 모두 HTTP 200(로컬 서버)",
+    check("클립 mp4·jpg 20개 + index.html · js/game.js?v=11 · sw.js?v=11 모두 HTTP 200(로컬 서버)",
           not http_bad, http_bad[:3])
 
     # ── 4) 브라우저: 타이틀 경량 로드 · 매핑 ──
@@ -1770,6 +1771,351 @@ def run_clips(br):
     ctx2.close()
 
 
+GOAL_ALL = ["pres", "doc", "law", "pol", "star", "ceo", "cafe", "bakery", "hotel", "interior", "free"]
+BANNED_RE = re.compile(r"수시|정시|내신|고등학교|중학교|의예과 입학")
+# 30세 시작에서 고르는 「서른의 기로」 선택지 (0 안정 · 1 사표 내고 사업 · 2 전직 · 3 사랑)
+START30_CHOICE = {"pres": 0, "doc": 2, "law": 1, "pol": 3, "star": 0, "ceo": 1, "cafe": 2, "bakery": 3, "hotel": 0, "interior": 1, "free": 2}
+
+FAST_DEFINE_JS = r"""() => {
+  window.__qaFast = async function (opts) {
+    opts = opts || {};
+    const L = window.__LIFE;
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const log = { gates: [], friends: [], events: 0, startCur: null, startKind: null };
+    L.debug.noRev(true);
+    L.debug.fastDeath(true);
+    if (!opts.continueOnly) {
+      L.newLife({ startAge: opts.startAge, tier: opts.tier || 'normal', goal: opts.goal, gender: opts.gender || 'm' });
+      await sleep(40);
+    }
+    let startHandled = false;
+    for (let step = 0; step < 1200; step++) {
+      if (L.screen === 'report') break;
+      if (L.screen !== 'play') { await sleep(20); continue; }
+      const hope = document.getElementById('csHope');
+      if (!hope.classList.contains('hidden')) { L.skipCut(); await sleep(8); continue; }
+      const film = document.getElementById('csFilm');
+      if (!film.classList.contains('hidden')) { document.getElementById('fmBtn').click(); await sleep(8); continue; }
+      if (L.phase === 'event' && L.cur) {
+        const cur = L.cur, st = L.state, age = st.age;
+        const kind = (cur.extra && cur.extra.kind) || 'event';
+        const pill = document.getElementById('playAgePill').textContent;
+        if (kind === 'gate') {
+          log.gates.push({ age: age, gi: cur.extra.gi, title: cur.title, stamp: cur.stamp, text: cur.text,
+            choices: cur.choices.map(c => c.t), pill: pill, goal: st.goal, startAge: st.startAge, cursor: st.gateCursor, stage: st.goalStage, 
+            msName: document.getElementById('goalMs').textContent });
+        }
+        if (kind === 'friend') log.friends.push({ age: age, id: cur.extra.rule && cur.extra.rule.id, via: cur.extra.via, title: cur.title });
+        let idx = 0;
+        if (kind === 'gate') { L.debug.winNextGate(); idx = 0; }
+        else if (kind === 'trans' || kind === 'friend') idx = cur.choices.length - 1;
+        else if (kind === 'bm' && st.startAge === 30 && !startHandled && cur.title === '서른의 기로') { idx = (opts.startChoice || 0); log.startCur = cur.title; log.startKind = kind; }
+        else if (kind === 'love') idx = cur.choices.length - 1;
+        else idx = 0;
+        startHandled = true;
+        const btns = document.querySelectorAll('#eventCard .choice');
+        if (!btns[idx]) { log.err = 'no choice button'; break; }
+        btns[idx].click();
+        log.events++;
+        await sleep(20);
+        continue;
+      }
+      if (L.phase === 'result') {
+        const nx = document.getElementById('btnNext');
+        if (nx) nx.click(); else { const gv = document.getElementById('btnGiveUp'); if (gv) gv.click(); }
+        await sleep(20);
+        continue;
+      }
+      await sleep(12);
+    }
+    log.final = { screen: L.screen, age: L.state.age, goal: L.state.goal, goalStage: L.state.goalStage, switched: !!L.state.switched, curTitle: L.cur ? L.cur.title : null };
+    return log;
+  };
+}"""
+
+
+def gate_leaks(gates, min_age=24):
+    """나이 ≥ min_age 에서 노출된 관문 중 10대 문구(수시·정시·내신·고등학교·중학교·의예과 입학)나 10대 나이대 라벨이 있으면 돌려준다."""
+    bad = []
+    for g in gates:
+        if g["age"] < min_age:
+            continue
+        blob = " ".join([g["title"], g.get("text") or "", g.get("stamp") or ""] + (g.get("choices") or []))
+        m = BANNED_RE.search(blob)
+        if m:
+            bad.append(f"{g['age']}세 {g['title']} → '{m.group(0)}'")
+        pill = g.get("pill") or ""
+        if "중학생" in pill or "고등학생" in pill:
+            bad.append(f"{g['age']}세 라벨 '{pill}'")
+    return bad
+
+
+def _friend_cur(pg):
+    return pg.evaluate("({kind: window.__LIFE.cur && window.__LIFE.cur.extra.kind, id: window.__LIFE.cur && window.__LIFE.cur.extra.rule && window.__LIFE.cur.extra.rule.id, via: window.__LIFE.cur && window.__LIFE.cur.extra.via, title: window.__LIFE.cur && window.__LIFE.cur.title, text: window.__LIFE.cur && window.__LIFE.cur.text, age: window.__LIFE.state.age, choices: window.__LIFE.cur ? window.__LIFE.cur.choices.map(c => c.t) : [], stamp: window.__LIFE.cur && window.__LIFE.cur.stamp, toast: document.getElementById('toast').innerText})")
+
+
+def _drive_until_friend(pg, tries=14):
+    """이벤트를 진행(관문은 승리 처리)하다가 「친구 조언」(자동)이 뜨면 그 정보를 돌려준다."""
+    for _ in range(tries):
+        if not _advance_to_event(pg):
+            return None
+        info = _friend_cur(pg)
+        if info["kind"] == "friend":
+            return info
+        if info["kind"] == "gate":
+            pg.evaluate("window.__LIFE.debug.winNextGate()"); pg.wait_for_timeout(60)
+        pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(180)
+        pg.evaluate("window.__LIFE.skipCut()"); pg.wait_for_timeout(100)
+    return None
+
+
+def _event_non_gate(pg, tries=8):
+    for _ in range(tries):
+        if not _advance_to_event(pg):
+            return None
+        info = pg.evaluate("({kind: window.__LIFE.cur.extra.kind, title: window.__LIFE.cur.title})")
+        if info["kind"] == "gate":
+            pg.evaluate("window.__LIFE.debug.winNextGate()"); pg.wait_for_timeout(60)
+            pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(140)
+            pg.evaluate("window.__LIFE.skipCut()"); pg.wait_for_timeout(100)
+            continue
+        return info
+    return None
+
+
+def _event_plain(pg, tries=12):
+    """관문·친구조언을 지나(관문=승리, 친구조언=거절) 일반 이벤트 화면을 돌려준다."""
+    for _ in range(tries):
+        if not _advance_to_event(pg):
+            return None
+        info = pg.evaluate("({kind: window.__LIFE.cur.extra.kind, title: window.__LIFE.cur.title, n: window.__LIFE.cur.choices.length})")
+        if info["kind"] == "gate":
+            pg.evaluate("window.__LIFE.debug.winNextGate()"); pg.wait_for_timeout(60)
+            pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(140)
+            pg.evaluate("window.__LIFE.skipCut()"); pg.wait_for_timeout(100)
+            continue
+        if info["kind"] == "friend":
+            pg.locator(".choice").nth(info["n"] - 1).click(); pg.wait_for_timeout(160)
+            continue
+        return info
+    return None
+
+
+def _advance_to_event(pg, tries=10):
+    """결과 화면·컷신을 건너뛰어 다음 이벤트 화면까지 진행."""
+    for _ in range(tries):
+        if pg.evaluate("!document.getElementById('csHope').classList.contains('hidden')"):
+            pg.evaluate("window.__LIFE.skipCut()"); pg.wait_for_timeout(120); continue
+        if pg.evaluate("!document.getElementById('csFilm').classList.contains('hidden')"):
+            pg.evaluate("document.getElementById('fmBtn').click()"); pg.wait_for_timeout(120); continue
+        if pg.evaluate("window.__LIFE.phase") == "result" and pg.is_visible("#btnNext"):
+            pg.click("#btnNext"); pg.wait_for_timeout(260); continue
+        if pg.evaluate("window.__LIFE.phase") == "event":
+            return True
+        pg.wait_for_timeout(150)
+    return False
+
+
+def run_matrix(br):
+    print("\n═══ G. 나이 × 진로 × 관문 전수 매트릭스 QA (v11 · 30세+ 10대 관문 0건) ═══")
+    ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+    pg = ctx.new_page()
+    errs, ext = wake(pg, MAIN)
+    pg.evaluate(FAST_DEFINE_JS)
+
+    # ── G0) 정적 데이터 감사: 목표 11종 × (일반 5 + 성인 5) 관문 110종 · 성인 관문 age ≥ 30 · 나이 ≥ 24 관문에 10대 문구 0 ──
+    audit = pg.evaluate(r"""() => {
+      const BAN = /수시|정시|내신|고등학교|중학교|의예과 입학/;
+      const L = window.__LIFE, out = { goals: {}, bad: [], adultBad: [], issues: [], adultTitles: {}, normalTitles: {} };
+      L.GOAL_KEYS.forEach(g => {
+        const n = L.GATES[g] || [], a = L.GATES_ADULT[g] || [];
+        out.goals[g] = { n: n.length, a: a.length, nAges: n.map(x => x.age), aAges: a.map(x => x.age) };
+        out.adultTitles[g] = a.map(x => x.title); out.normalTitles[g] = n.map(x => x.title);
+        if (n.length !== 5) out.issues.push(g + ':normal=' + n.length);
+        if (a.length !== 5) out.issues.push(g + ':adult=' + a.length);
+        a.forEach((x, i) => {
+          if (x.age < 30) out.issues.push(g + ':adultAge=' + x.age);
+          if (i > 0 && a[i].age <= a[i - 1].age) out.issues.push(g + ':adultOrder=' + i);
+          const b = JSON.stringify([x.title, x.text, x.win, x.lose, x.choices.map(c => c.t)]);
+          if (BAN.test(b)) out.adultBad.push(g + '[' + i + ']@' + x.age + ' ' + (b.match(BAN) || [])[0]);
+        });
+        n.forEach((x, i) => {
+          const b = JSON.stringify([x.title, x.text, x.win, x.lose, x.choices.map(c => c.t)]);
+          if (x.age >= 24 && BAN.test(b)) out.bad.push(g + '[' + i + ']@' + x.age + ' ' + (b.match(BAN) || [])[0]);
+        });
+        const ms = L.GOALS[g];
+        if (!ms.msA || ms.msA.length !== 5 || ms.msA.some(m => BAN.test(m.n))) out.issues.push(g + ':msA');
+        if (!ms.msTagA || ms.msTagA.length !== 5) out.issues.push(g + ':msTagA');
+      });
+      return out;
+    }""")
+    check("G0 목표 11종 전부 일반 5관문 + 성인 트랙 5관문(LIFE_GATES_ADULT) 보유 · 성인 관문 나이 ≥ 30 · 나이 내림차순 아님 0",
+          len(audit["goals"]) == 11 and not audit["issues"], audit["issues"][:4])
+    check("G0 성인 트랙 55관문 전수에 10대 문구(수시·정시·내신·고등학교·중학교·의예과 입학) 0건", not audit["adultBad"], audit["adultBad"][:4])
+    check("G0 일반 트랙에서 나이 ≥ 24 관문(로스쿨 입학·본과 진입·공채 이후 등)에 10대 문구 0건", not audit["bad"], audit["bad"][:4])
+    check("G0 목표 11종 마일스톤 msA(성인 이름 5단계)·msTagA 존재", audit["issues"] == [] and len(audit["adultTitles"]) == 11,
+          {k: audit["goals"][k]["aAges"] for k in ("doc", "cafe", "hotel", "interior")})
+
+    # ── G1) 3 시작 모드(0·14·30세) × 목표 11종 = 33판 완주 매트릭스 ──
+    total = 0; passed = 0; leak_rows = []; rows = []
+    for start in (0, 14, 30):
+        for goal in GOAL_ALL:
+            total += 1
+            sc = START30_CHOICE.get(goal, 0) if start == 30 else 0
+            res = pg.evaluate("async (o) => await window.__qaFast(o)", {"startAge": start, "goal": goal, "tier": "normal", "startChoice": sc})
+            gates = res["gates"]
+            leaks = gate_leaks(gates)
+            fin = res["final"]
+            is_adult = start == 30
+            first_ok = bool(gates) and (gates[0]["age"] >= 30 and gates[0]["title"] in audit["adultTitles"][goal]) if is_adult else (bool(gates) and gates[0]["title"] == audit["normalTitles"][goal][0])
+            adult_only = all(g["age"] >= 30 for g in gates) if is_adult else True
+            ok_row = (fin["screen"] == "report" and fin["goal"] == goal and fin["goalStage"] == 5 and len(gates) == 5 and first_ok and adult_only and not leaks)
+            if ok_row:
+                passed += 1
+            else:
+                leak_rows.append({"start": start, "goal": goal, "final": fin, "nGates": len(gates), "first": gates[0]["title"] if gates else None, "firstAge": gates[0]["age"] if gates else None, "leaks": leaks, "adultOnly": adult_only})
+            rows.append({"start": start, "goal": goal, "gates": [[g["age"], g["title"]] for g in gates], "age": fin["age"], "events": res["events"], "friends": len(res["friends"])})
+            if start == 30 and goal == "doc":
+                R["matrix_30_doc"] = rows[-1]
+                print("   → 30세 의사 트랙 관문:", json.dumps(rows[-1]["gates"], ensure_ascii=False))
+                print("   → 30세 의사 친구조언 자동:", json.dumps(res["friends"], ensure_ascii=False))
+    R["matrix_rows"] = rows
+    check(f"G1 3 시작 모드(0·14·30세) × 목표 11종 = {total}판 전부 완주 · 각 5관문 · 정상 시작 관문 트랙 일치", passed == total, leak_rows[:3])
+    check(f"G1 나이 ≥ 24 관문 10대 문구·10대 라벨 누출 0건 ({total}판 × 5관문 = {total * 5}관문 검사)", not leak_rows, leak_rows[:3])
+    # 30세 시작 첫 관문이 전부 성인 트랙인지 별도 확인
+    adult_first = [r for r in rows if r["start"] == 30 and r["gates"] and r["gates"][0][0] >= 30]
+    check("G1 30세 시작 11종: 「서른의 기로」 뒤 첫 관문이 전부 성인 관문(age ≥ 30, 의사=학사 편입 33세 …)", len(adult_first) == 11,
+          [r["gates"][0] for r in rows if r["start"] == 30 and r["gates"]])
+
+    # ── G2) 30세 시작 → 전직(사표) → 성인 관문 스크린샷(사용자 제보 재현 경로: 30세 의사 → '지금 회사를 나와 다른 길을 찾아 나선다') ──
+    pg.evaluate("window.__LIFE.newLife({startAge: 30, tier: 'normal', goal: 'doc', gender: 'm'})"); pg.wait_for_timeout(250)
+    c30 = pg.evaluate("({title: window.__LIFE.cur.title, age: window.__LIFE.state.age, kind: window.__LIFE.cur.extra.kind, options: window.__LIFE.cur.choices.map(c => c.t)})")
+    check("G2 30세 시작 첫 화면 = 「서른의 기로」 (4지선다)", c30["title"] == "서른의 기로" and c30["age"] == 30 and len(c30["options"]) == 4, c30)
+    idx_trans = next(i for i, t in enumerate(c30["options"]) if "다른 길" in t)
+    pg.locator(".choice").nth(idx_trans).click(); pg.wait_for_timeout(200)
+    pg.click("#btnNext"); pg.wait_for_timeout(350)
+    g33 = pg.evaluate("({title: window.__LIFE.cur.title, age: window.__LIFE.state.age, kind: window.__LIFE.cur.extra.kind, stamp: window.__LIFE.cur.stamp, text: window.__LIFE.cur.text, choices: window.__LIFE.cur.choices.map(c => c.t), pill: document.getElementById('playAgePill').textContent, goalMs: document.getElementById('goalMs').textContent})")
+    blob33 = " ".join([g33["title"], g33["text"], g33["stamp"]] + g33["choices"])
+    check("G2 [P0 재현] 30세 → 사표/전직 → 33세 화면이 10대 관문(수시·내신·의예과)이 아님 — 성인 트랙 「학사 편입」 관문",
+          g33["kind"] == "gate" and g33["age"] >= 30 and g33["title"] in audit["adultTitles"]["doc"] and not BANNED_RE.search(blob33), g33["title"])
+    check("G2 33세 관문 화면 문구에 수시·정시·내신·고등학교·중학교·의예과 입학 0건 · 나이 라벨 33세 · 청년",
+          not BANNED_RE.search(blob33) and g33["age"] == 33 and "청년" in g33["pill"] and "학사 편입" in g33["goalMs"], {"pill": g33["pill"], "goalMs": g33["goalMs"]})
+    pg.wait_for_timeout(700)
+    shot(pg, "30-v11-30s-coherent.png")
+    shutil.copyfile(os.path.join(OUT, "30-v11-30s-coherent.png"), os.path.join(WS, "downloads", "life-v11-30s-coherent.png"))
+
+    # ── G3) 친구 조언 버튼: 관문 중 안내 / 관문 통과 후 자동 등장(34세 · 선배의 사표 전 동업·창업 제안) ──
+    pg.click("#btnFriend"); pg.wait_for_timeout(200)
+    toast_txt = pg.inner_text("#toast")
+    check("G3 관문 도중 「🍻 친구 조언」 버튼 → 관문을 가로채지 않고 안내 토스트만", "관문을 마치고" in toast_txt and pg.evaluate("window.__LIFE.cur.extra.kind") == "gate", toast_txt[:60])
+    pg.evaluate("window.__LIFE.debug.winNextGate()"); pg.wait_for_timeout(80)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(140)
+    pg.evaluate("window.__LIFE.skipCut()"); pg.wait_for_timeout(140)
+    auto_f = _drive_until_friend(pg, 14)
+    if auto_f is None:
+        auto_f = {"kind": None}
+    check("G3 30대 직장 갈림길 자동 「🍻 친구 조언」: 선배가 사표 내기 전 동업·창업 준비를 제안(rule=ceo · via=auto · 34~40세)",
+          auto_f["kind"] == "friend" and auto_f["id"] == "ceo" and auto_f["via"] == "auto" and "사표" in (auto_f["title"] or "") and auto_f["stamp"] == "🍻 친구 조언" and 34 <= auto_f["age"] <= 40, auto_f)
+    check("G3 친구 조언 선택지 3개(진로 수락 · 보류 · 거절) · 수락 라벨에 제안 진로 명시",
+          len(auto_f["choices"]) == 3 and any("메모" in c for c in auto_f["choices"]) and any("내 길" in c for c in auto_f["choices"]), auto_f["choices"])
+    pg.wait_for_timeout(500)
+    pg.evaluate("document.getElementById('toast').innerHTML = ''")
+    shot(pg, "31-v11-friend-advice.png")
+    shutil.copyfile(os.path.join(OUT, "31-v11-friend-advice.png"), os.path.join(WS, "downloads", "life-v11-friend-advice.png"))
+
+    # ── G4) 보류 선택 → 메모 저장 · 목표 유지 · 4년 재제안 가능 · 쿨다운 ──
+    pg.locator(".choice").nth(1).click(); pg.wait_for_timeout(160)
+    hold = pg.evaluate("({goal: window.__LIFE.state.goal, flag: window.__LIFE.state.flags.frd_ceo, log: window.__LIFE.state.friendLog, cd: window.__LIFE.state.friendCd, age: window.__LIFE.state.age, res: window.__LIFE.result && window.__LIFE.result.text})")
+    check("G4 「일단 메모해 두고 생각해 볼게」 → 진로 유지(의사) · 보류 표시·메모 저장 · 쿨다운 3년",
+          hold["goal"] == "doc" and hold["flag"] == "held" and hold["log"] and hold["log"][-1]["state"] == "보류" and hold["cd"] == hold["age"] + 3, hold)
+    _event_plain(pg, 12)
+    before_cur = pg.evaluate("window.__LIFE.cur.title")
+    pg.evaluate("window.__LIFE.state.friendCd = window.__LIFE.state.age + 2")
+    pg.click("#btnFriend"); pg.wait_for_timeout(200)
+    cd = pg.evaluate("({title: window.__LIFE.cur.title, kind: window.__LIFE.cur.extra.kind, toast: document.getElementById('toast').innerText, cd: window.__LIFE.state.friendCd, age: window.__LIFE.state.age})")
+    check("G4 쿨다운 중 「🍻 친구 조언」 버튼 → 안내 토스트만(현재 이벤트 유지 · 새 조언 안 뜸)", cd["title"] == before_cur and cd["kind"] != "friend" and ("얼마 전" in cd["toast"] or "년 뒤" in cd["toast"]), cd)
+    pg.evaluate("window.__LIFE.state.friendCd = 0")
+    pg.click("#btnFriend"); pg.wait_for_timeout(200)
+    btn = pg.evaluate("({title: window.__LIFE.cur.title, kind: window.__LIFE.cur.extra.kind, id: window.__LIFE.cur.extra.rule && window.__LIFE.cur.extra.rule.id, via: window.__LIFE.cur.extra.via, choices: window.__LIFE.cur.choices.map(c => c.t), text: window.__LIFE.cur.text, stamp: window.__LIFE.cur.stamp})")
+    check("G4 쿨다운이 지나면 「🍻 친구 조언」 버튼 클릭 → 지금 조건에 맞는 조언 팝업(수동 via=manual · 문장 이어짐)",
+          btn["kind"] == "friend" and btn["via"] == "manual" and btn["stamp"] == "🍻 친구 조언" and len(btn["text"]) > 20 and len(btn["choices"]) in (2, 3), btn)
+    pg.locator(".choice").nth(len(btn["choices"]) - 1).click(); pg.wait_for_timeout(160)
+
+    # ── G5) 스탯·자산·나이·진로 규칙 매핑: 손재주(체력)↑ → 인테리어 / 매력↑ → 탤런트 / 자산↑ → 베이커리·호텔 … ──
+    rules_map = pg.evaluate(r"""() => {
+      const L = window.__LIFE, st = L.state;
+      const snap = JSON.parse(JSON.stringify({ stats: st.stats, money: st.money, age: st.age, goal: st.goal, startAge: st.startAge, flags: st.flags }));
+      const cases = [
+        ['30세 직장 갈림길(평범 스탯)', { iq: 50, charm: 40, body: 40, happy: 50 }, 500, 33, 'doc', 30, 0, 'ceo'],        ['자산 1억↑ → 숙소·임대', { iq: 50, charm: 40, body: 40, happy: 50 }, 12000, 45, 'doc', 14, 0, 'hotel'],
+        ['자산 3,000만↑ → 베이커리 카페', { iq: 50, charm: 40, body: 40, happy: 50 }, 3500, 45, 'doc', 14, 0, 'bakery'],
+        ['매력 68↑ → 탤런트·방송인 오디션', { iq: 50, charm: 72, body: 40, happy: 50 }, 500, 30, 'doc', 14, 0, 'star'],
+        ['손재주(체력) 58↑ → 인테리어 사업', { iq: 50, charm: 40, body: 70, happy: 50 }, 500, 30, 'doc', 14, 0, 'interior'],
+        ['붙임성(매력) 52↑ → 동네 카페', { iq: 50, charm: 58, body: 40, happy: 50 }, 500, 45, 'doc', 14, 0, 'cafe'],
+        ['나이 든 전문직 → 시골 작은 집', { iq: 50, charm: 40, body: 40, happy: 50 }, 500, 48, 'ceo', 14, 0, 'free'],
+        ['이미 그 진로면 제안하지 않음(인테리어인데 인테리어 제안 X)', { iq: 50, charm: 40, body: 75, happy: 50 }, 500, 30, 'interior', 14, 0, 'cheer'],
+        ['조건 없음 → 따뜻한 잡담(진로 전환 없음)', { iq: 50, charm: 40, body: 40, happy: 50 }, 500, 30, 'doc', 0, 0, 'cheer'],
+        ['거절한 제안은 다시 안 함', { iq: 50, charm: 40, body: 70, happy: 50 }, 500, 30, 'doc', 14, 0, 'cheer', { frd_interior: 'declined' }]
+      ];
+      const out = [];
+      for (const c of cases) {
+        st.stats = Object.assign({}, snap.stats, c[1]); st.money = c[2]; st.age = c[3]; st.goal = c[4]; st.startAge = c[5]; st.friendCd = 0;
+        st.flags = Object.assign({}, c[8] || {});
+        const got = L.friend.pick(); const r = L.friend.pickRule();
+        out.push({ name: c[0], got: got, want: c[7], ok: got === c[7], to: r ? r.to : null, title: r ? r.title : null });
+      }
+      st.stats = snap.stats; st.money = snap.money; st.age = snap.age; st.goal = snap.goal; st.startAge = snap.startAge; st.flags = snap.flags;
+      return out;
+    }""")
+    bad_map = [r for r in rules_map if not r["ok"]]
+    check("G5 스탯·자산·나이·현재 진로를 실제로 읽는 「친구·선배 조언」 규칙 매핑 10건 전부 일치", not bad_map, bad_map)
+    check("G5 매핑 근거: 1억↑→hotel · 3천↑→bakery · 매력68↑→star · 손재주→interior · 붙임성→cafe · 30대→ceo · 전문직 노년→free · 없으면 잡담",
+          [r["got"] for r in rules_map][:7] == ["ceo", "hotel", "bakery", "star", "interior", "cafe", "free"], [r["got"] for r in rules_map])
+
+    # ── G6) 수락 → 진로 전환(성인 트랙 · 나이 건너뛰기) + 친구 제안 7종(호텔·베이커리·탤런트·인테리어·재벌·카페·자유) 전환 뒤 33세+ 관문 누출 0 ──
+    switch_targets = [("hotel", "hotel"), ("bakery", "bakery"), ("star", "star"), ("interior", "interior"), ("ceo", "ceo"), ("cafe", "cafe"), ("free", "free")]
+    sw_bad = []; sw_ok = 0
+    for rid, want in switch_targets:
+        pg.evaluate("window.__LIFE.newLife({startAge: 30, tier: 'normal', goal: 'doc', gender: 'm'})"); pg.wait_for_timeout(120)
+        # 서른의 기로 → 전직(사표) → 첫 성인 관문
+        pg.locator(".choice").nth(2).click(); pg.wait_for_timeout(120)
+        pg.click("#btnNext"); pg.wait_for_timeout(240)
+        pg.evaluate("window.__LIFE.debug.winNextGate()"); pg.wait_for_timeout(60)
+        pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(100)
+        pg.evaluate("window.__LIFE.skipCut()"); pg.wait_for_timeout(100)
+        pg.evaluate("window.__LIFE.debug.openFriend('%s')" % rid); pg.wait_for_timeout(120)
+        pre = pg.evaluate("({kind: window.__LIFE.cur.extra.kind, id: window.__LIFE.cur.extra.rule.id, age: window.__LIFE.state.age, goal: window.__LIFE.state.goal})")
+        pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(150)
+        acc = pg.evaluate("({goal: window.__LIFE.state.goal, switched: !!window.__LIFE.state.switched, stage: window.__LIFE.state.goalStage, cursor: window.__LIFE.state.gateCursor, reqMul: window.__LIFE.state.reqMul, resTitle: window.__LIFE.result && window.__LIFE.result.title, kind: window.__LIFE.result && window.__LIFE.result.kind})")
+        pg.click("#btnNext"); pg.wait_for_timeout(220)
+        res = pg.evaluate("async () => await window.__qaFast({continueOnly: true})")
+        gates = res["gates"]
+        leaks = gate_leaks(gates)
+        fin = res["final"]
+        adult_ok = all(g["age"] >= 30 for g in gates)
+        ok = (pre["kind"] == "friend" and pre["id"] == rid and acc["goal"] == want and acc["switched"] and acc["stage"] == acc["cursor"] and fin["goal"] == want and fin["goalStage"] == 5 and fin["screen"] == "report" and adult_ok and not leaks and len(gates) >= 1)
+        if ok:
+            sw_ok += 1
+        else:
+            sw_bad.append({"rid": rid, "want": want, "pre": pre, "acc": acc, "fin": fin, "nGates": len(gates), "leaks": leaks, "adult_ok": adult_ok, "gates": [[g["age"], g["title"]] for g in gates]})
+    check(f"G6 30세 관문 통과 뒤 「친구 조언」 수락 → 진로 전환 {len(switch_targets)}/7종(호텔·베이커리·탤런트·인테리어·재벌·카페·자유): goal 전환·goalStage=gateCursor·switched · 성인 관문만(age≥30)으로 5/5 완주", sw_ok == len(switch_targets), sw_bad[:2])
+    check("G6 전환 뒤 관문에서 나이 ≥ 24 10대 문구 누출 0건", not any(b.get("leaks") for b in sw_bad), [b.get("leaks") for b in sw_bad][:2])
+
+    # ── G7) 마지막: 30세 시작 + 카페 사장(신규 진로) 성적표·로드맵 확인 ──
+    res_cafe = pg.evaluate("async () => await window.__qaFast({startAge: 30, goal: 'cafe', tier: 'rich', startChoice: 2})")
+    pg.wait_for_timeout(300)
+    rep = pg.evaluate("({screen: window.__LIFE.screen, goal: window.__LIFE.state.goal, stage: window.__LIFE.state.goalStage, title: window.__LIFE.result.title, grade: window.__LIFE.result.grade, sum: window.__LIFE.result.summary})")
+    check("G7 30세 시작 × 신규 진로(카페 사장, 금수저) → 성인 5관문 5/5 완주 · 성적표 칭호·요약 정상",
+          rep["screen"] == "report" and rep["goal"] == "cafe" and rep["stage"] == 5 and "카페" in rep["title"], {k: rep[k] for k in ("screen", "goal", "stage", "title", "grade")})
+    pg.evaluate("document.getElementById('roadToggle').click()"); pg.wait_for_timeout(200)
+    rep2 = pg.evaluate("document.getElementById('roadBody').innerText")
+    check("G7 30세 시작 성적표 현실 로드맵(펼침): 중학교·고등학교 행 없음 · 경로·난관 행 표시", ("중학교" not in rep2 and "고등학교" not in rep2 and "경로" in rep2 and "난관" in rep2), rep2[:140].replace("\n", " "))
+    shot(pg, "32-v11-30s-cafe-report.png")
+
+    check("G7 콘솔 에러 0 (매트릭스 구간)", len(errs) == 0, errs[:3])
+    check("G7 외부 요청 0 (매트릭스 구간)", len(ext) == 0, ext[:3])
+    ctx.close()
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     serve()
@@ -1782,6 +2128,7 @@ def main():
             run_undo(br)
             run_bgm(br)
             run_clips(br)
+            run_matrix(br)
         finally:
             br.close()
         run_bgm_gesture(p)
