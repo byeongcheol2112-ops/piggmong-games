@@ -1,7 +1,7 @@
 /* 인생 2회차 — 이번 생엔 다르게 · 오프라인 캐시 서비스워커 (life/ 스코프) */
-const CACHE = 'life-2nd-v11';
+const CACHE = 'life-2nd-v12';
 const CORE = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
-/* v10: 영상 클립 10종(assets/clips/*.mp4·*.jpg)은 설치 때 프리캐시하지 않는다 — SW 설치는 그대로 즉시,
+/* v12: 영상 클립 11종(assets/clips/*.mp4·*.jpg)은 설치 때 프리캐시하지 않는다 — SW 설치는 그대로 즉시,
    클립은 실제로 보여 줄 때만 온디맨드로 캐시한다(안 본 클립은 내려받지 않음). */
 
 self.addEventListener('install', (event) => {
