@@ -12,7 +12,7 @@
 
 | 경로 | 내용 |
 | --- | --- |
-| `index.html` | 게임 선택 랜딩 화면(v4) — 카드 4종 모두 원스토어 판매중(골프·카페·정리 퍼즐·4호 「인생 2회차」 — 2026-12-26 검증완료·판매중). 메인 CTA `[원스토어에서 열기]`(원스토어 앱 공유 링크 `https://onesto.re/oneplay/{PID}` + 안내 시트)와 그 아래 작은 서브 버튼 `[웹에서 바로 하기]` |
+| `index.html` | 게임 선택 랜딩 화면(v5) — 카드 4종 모두 원스토어 판매중(골프·카페·정리 퍼즐·4호 「인생 2회차」 — 2026-12-26 검증완료·판매중). 메인 CTA `[원스토어에서 열기]`(원스토어 앱 공유 링크 `https://onesto.re/oneplay/{PID}` + 안내 시트)와 그 아래 작은 서브 버튼 `[웹에서 바로 하기]`. v5: 메인 CTA·안내 시트 왼쪽에 원스토어 '1' 배지 인라인 SVG(남색 `#070325` 라운드 스퀘어 + 흰 '1', 24px — 버튼 / 30px — 시트), 히어로 아래 채널 바 `[유튜브 피그몽 게임즈 ↗]`(`https://www.youtube.com/@piggmong_games`) + `[틱톡]`(`https://www.tiktok.com/@pigmongames`) 1줄 |
 | `golf/` | 「OB 나면 또 환생함」 — 프로 골퍼 키우기 (PWA) |
 | `golf/manifest.json` | PWA 매니페스트 (이름·아이콘·딥 그린 테마) |
 | `golf/sw.js` | 오프라인 캐시 서비스워커 |
@@ -43,6 +43,7 @@
 | `tools/make_life_assets.py` | 인생 2회차 아트 에셋 압축 스크립트 (원본 `work/life-art-src/raw_*.png` → 장면 960×540 · 초상 440×440 JPEG, `raw_fall` 테두리 크롭) |
 | `tools/qa_life.py` | 인생 2회차 전 구간 QA (390×844 — 목표 3종 완주 · 성별/시작 시점 3종 · 평행세계 회귀·비교 · 컷신 2종 · PNG 성적표 · 원스토어 페이지 · 감정별 터치음 매핑 자동 검증 · BGM 4무드 실측 피크/리미터/실제 자동재생 정책 터치 테스트(200건) · v14 타이틀 후킹/배경영상/게임 방법 모달/360×780 제로 스크롤 · 친구 조언 반복 0·「뜻밖의 연락」 팝업(396건 검증), 스크린샷 `downloads/life-qa/` · `downloads/life-v14-title.png`·`life-v14-howto-modal.png`·`life-v14-title-360.png`·`life-v14-friend-popup.png`) |
 | `tools/qa_hub_v4.py` | 허브 v4 QA (카드 4종 × 버튼 2개 · Android intent — 골프·life 모두 `intent://onesto.re/oneplay/{PID}` · 스크린샷 `downloads/piggmong-games-hub-v4*.png`) |
+| `tools/qa_hub_v5.py` | 허브 v5 QA (390×844·360×780·1280×900 — 카드 4종 원스토어 배지 SVG 24px·`onesto.re/oneplay/{PID}` 유지·서브 버튼 유지, 채널 바 유튜브/틱톡 한 줄·넘침 0, 시트 아이콘, Android intent · 스크린샷 `downloads/piggmong-games-hub-logos-390.png`·`-360.png`·`-pc.png`·`-sheet-pc.png`) |
 | `tools/qa_hub_v3.py` | 허브 버튼 개편 QA v3 (390×844·1280×900·안드로이드 UA — 원스토어 직행 딥링크 `common/oneplay/webgame/detail/{PID}`·메인 56px/서브 36px 버튼 계층·안내 시트·웹 이동·콘솔 에러 0, 스크린샷 `downloads/piggmong-games-hub-v3*.png`) |
 
 ## 원스토어 Web 상품 실행 주소
