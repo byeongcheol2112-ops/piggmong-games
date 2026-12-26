@@ -12,7 +12,7 @@
 
 | 경로 | 내용 |
 | --- | --- |
-| `index.html` | 게임 선택 랜딩 화면(v5) — 카드 4종 모두 원스토어 판매중(골프·카페·정리 퍼즐·4호 「인생 2회차」 — 2026-12-26 검증완료·판매중). 메인 CTA `[원스토어에서 열기]`(원스토어 앱 공유 링크 `https://onesto.re/oneplay/{PID}` + 안내 시트)와 그 아래 작은 서브 버튼 `[웹에서 바로 하기]`. v5: 메인 CTA·안내 시트 왼쪽에 원스토어 '1' 배지 인라인 SVG(남색 `#070325` 라운드 스퀘어 + 흰 '1', 24px — 버튼 / 30px — 시트), 히어로 아래 채널 바 `[유튜브 피그몽 게임즈 ↗]`(`https://www.youtube.com/@piggmong_games`) + `[틱톡]`(`https://www.tiktok.com/@pigmongames`) 1줄 |
+| `index.html` | 게임 선택 랜딩 화면(v6) — 카드 4종 모두 원스토어 판매중(골프·카페·정리 퍼즐·4호 「인생 2회차」 — 2026-12-26 검증완료·판매중). 메인 CTA `[원스토어에서 열기]`(원스토어 앱 공유 링크 `https://onesto.re/oneplay/{PID}` + 안내 시트)와 그 아래 작은 서브 버튼 `[웹에서 바로 하기]`. v5: 메인 CTA·안내 시트 왼쪽에 원스토어 '1' 배지 인라인 SVG(남색 `#070325` 라운드 스퀘어 + 흰 '1', 24px — 버튼 / 30px — 시트), 히어로 아래 채널 바 `[유튜브 피그몽 게임즈 ↗]`(`https://www.youtube.com/@piggmong_games`) + `[틱톡]`(`https://www.tiktok.com/@pigmongames`) 1줄. v6: 카카오톡 인앱 브라우저(UA `KAKAOTALK`)에서만 맨 위에 컴팩트 `[카톡 안에서 보고 있어요 · 외부 브라우저로 열기 ↗]` 바(`kakaotalk://web/openExternal?url=…`), `[원스토어에서 열기]`는 intent://(fallback `?ones=게임`) 시도 후 시트에 인앱 안내 한 줄(`카톡·인스타 안에선 우하단 ⋮ → 다른 브라우저로 열기를 누르면 원스토어 앱이 바로 열려요!`)과 카톡용 `[외부 브라우저로 열기 ↗]` 버튼, 인스타·네이버·페이스북·틱톡 등 다른 인앱·구형 웹뷰는 onesto.re https 로 보내지 않고 안내 시트(+⋮ 안내)로 유도. 일반 크롬·삼성 인터넷·PC 화면은 v5 와 픽셀 동일 |
 | `golf/` | 「OB 나면 또 환생함」 — 프로 골퍼 키우기 (PWA) |
 | `golf/manifest.json` | PWA 매니페스트 (이름·아이콘·딥 그린 테마) |
 | `golf/sw.js` | 오프라인 캐시 서비스워커 |
@@ -44,6 +44,7 @@
 | `tools/qa_life.py` | 인생 2회차 전 구간 QA (390×844 — 목표 3종 완주 · 성별/시작 시점 3종 · 평행세계 회귀·비교 · 컷신 2종 · PNG 성적표 · 원스토어 페이지 · 감정별 터치음 매핑 자동 검증 · BGM 4무드 실측 피크/리미터/실제 자동재생 정책 터치 테스트(200건) · v14 타이틀 후킹/배경영상/게임 방법 모달/360×780 제로 스크롤 · 친구 조언 반복 0·「뜻밖의 연락」 팝업(396건 검증), 스크린샷 `downloads/life-qa/` · `downloads/life-v14-title.png`·`life-v14-howto-modal.png`·`life-v14-title-360.png`·`life-v14-friend-popup.png`) |
 | `tools/qa_hub_v4.py` | 허브 v4 QA (카드 4종 × 버튼 2개 · Android intent — 골프·life 모두 `intent://onesto.re/oneplay/{PID}` · 스크린샷 `downloads/piggmong-games-hub-v4*.png`) |
 | `tools/qa_hub_v5.py` | 허브 v5 QA (390×844·360×780·1280×900 — 카드 4종 원스토어 배지 SVG 24px·`onesto.re/oneplay/{PID}` 유지·서브 버튼 유지, 채널 바 유튜브/틱톡 한 줄·넘침 0, 시트 아이콘, Android intent · 스크린샷 `downloads/piggmong-games-hub-logos-390.png`·`-360.png`·`-pc.png`·`-sheet-pc.png`) |
+| `tools/qa_hub_v6.py` | 허브 v6 QA (390×844·360×780·1280×900 — v5 스크린샷과 픽셀 동일·카톡 바 숨김, 카톡 안드로이드 UA 바·href `kakaotalk://web/openExternal?url=`·카드 4종 전체 intent URL+`?ones=` 폴백·시트 인앱 안내/외부 브라우저 버튼·`?ones=` 폴백 진입·탈출 버튼 시트 닫힘, 인스타·네이버·페이스북·틱톡 인앱 시트, 안드로이드 크롬 기존 동작, 아이폰 카톡, 스크린샷 `downloads/piggmong-games-hub-kakao-390.png`·`-kakao-360.png`·`-kakao-sheet-390.png`·`-normal-390.png`·`-normal-360.png`·`-normal-pc.png`·`-normal-sheet-pc.png`·`-inapp-390.png`) |
 | `tools/qa_hub_v3.py` | 허브 버튼 개편 QA v3 (390×844·1280×900·안드로이드 UA — 원스토어 직행 딥링크 `common/oneplay/webgame/detail/{PID}`·메인 56px/서브 36px 버튼 계층·안내 시트·웹 이동·콘솔 에러 0, 스크린샷 `downloads/piggmong-games-hub-v3*.png`) |
 
 ## 원스토어 Web 상품 실행 주소
@@ -56,6 +57,7 @@
 - 공유 주소는 모바일 브라우저에서 `m.onestore.co.kr/mobilepoc/url/urlMapping.omp?param=oneplay/{PID}` 로 넘어가고, 그 페이지가 쓰는 원스토어 앱 딥링크는 `onestore://common/oneplay/webgame/detail/{PID}` 입니다(앱 내부 전용 — 외부에서 스킴을 직접 호출하면 상세 조회 `응답코드 1` 오류).
 - 그래서 허브는 안드로이드 크롬·삼성 인터넷에서 `intent://onesto.re/oneplay/{PID}#Intent;scheme=https;package=com.skt.skaf.A000Z00040;S.browser_fallback_url=…;end`로 원스토어 앱에 공유 링크를 직접 넘겨 **해당 게임의 원스토어 상세 화면**으로 바로 들어갑니다(골프·카페·정리 퍼즐 3종 실기기 확인, 인생 2회차는 같은 경로로 2026-12-26 판매중 전환). 앱 미설치 시 `?ones=게임` 폴백 주소로 돌아와 안내 시트를 띄우고, 앱이 열려 페이지가 뒤로 간 경우에는 돌아와도 시트를 띄우지 않습니다(`document.hidden` 검사).
 - 크롬 주소창에 `https://onesto.re/oneplay/{PID}` 를 직접 입력하면 앱링크 자동 연결이 되지 않아 ONEplay 소개 페이지로 떨어지므로, 허브 버튼은 intent 경로를 씁니다. PC·아이폰에서는 안내 시트에서 `웹에서 바로 하기`로 유도합니다.
+- **인앱 브라우저(카톡 등) 대응 (허브 v6)**: 원스토어 공유 링크(`onesto.re/oneplay/…`)를 카톡 대화방에 직접 보내면 카톡 인앱 브라우저가 앱을 못 열고 `m.onestore.co.kr` 의 「원스토어앱 설치하기」 페이지를 열어 버리므로, 카톡 공유는 **허브 주소**(`https://byeongcheol2112-ops.github.io/piggmong-games/`)로 보냅니다. 허브를 카톡으로 열면(`KAKAOTALK` UA) 맨 위에 `[카톡 안에서 보고 있어요 · 외부 브라우저로 열기 ↗]` 바가 뜨고(`kakaotalk://web/openExternal?url=…` — 카카오 비공식 스킴, 안드로이드·아이폰 모두 동작 보고), `[원스토어에서 열기]`는 카톡 WebView 가 지원하는 `intent://…package=com.skt.skaf.A000Z00040;S.browser_fallback_url=<허브>?ones=게임;end` 로 원스토어 앱을 바로 시도합니다. 앱이 없거나 안 열리면 `?ones=게임` 폴백 또는 안내 시트(인앱 안내 한 줄 + `[외부 브라우저로 열기 ↗]` + `[웹에서 바로 하기 →]`)가 뜹니다. 인스타·네이버·페이스북·틱톡 등 다른 인앱 브라우저와 이름 없는 웹뷰(`; wv)`)는 intent 가 막힐 수 있어 onesto.re https 로 직접 보내지 않고 안내 시트의 `우하단 ⋮ → 다른 브라우저로 열기` 안내를 띄웁니다.
 - 폐기한 규격: `onestore://common/product/{PID}`(일반 APK 상품용) → AI 게임에서는 원스토어 **메인 화면**으로 떨어졌음.
 - 카드 버튼은 `원스토어에서 열기`가 메인 CTA(높이 56px·금색 그라데이션)이고, `웹에서 바로 하기`는 그 아래 작은 서브 버튼(높이 36px·연한 테두리)입니다.
 

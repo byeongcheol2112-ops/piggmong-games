@@ -33,6 +33,18 @@ body{
 .brand img{width:42px;height:42px;border-radius:12px;display:block;box-shadow:0 4px 14px rgba(0,0,0,.35)}
 .brand b{display:block;font-size:17px;font-weight:800;letter-spacing:-.02em}
 .brand span{display:block;font-size:12px;color:var(--dim2);letter-spacing:.04em}
+/* ── 카톡 인앱 브라우저 탈출 바 (KAKAOTALK UA 에서만 표시 · 일반 브라우저·PC 에선 숨김) ── */
+.inapp-bar{display:none;align-items:center;gap:8px;margin:0 0 16px;padding:8px 9px 8px 13px;border-radius:14px;
+  background:linear-gradient(90deg,rgba(240,195,78,.16),rgba(240,195,78,.06));
+  border:1px solid rgba(240,195,78,.4);font-size:12.5px;line-height:1.3;color:#f6e7bd}
+.inapp-bar.on{display:flex}
+.inapp-bar .inapp-txt{flex:1 1 auto;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inapp-go{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;height:34px;padding:0 12px;border-radius:10px;
+  background:linear-gradient(180deg,#f6cf62 0%,var(--gold) 55%,var(--gold2) 100%);color:#132417;
+  font-size:12.5px;font-weight:800;letter-spacing:-.01em;text-decoration:none;white-space:nowrap;
+  box-shadow:0 6px 16px -8px rgba(240,195,78,.6), inset 0 1px 0 rgba(255,255,255,.5)}
+.inapp-go .inapp-arrow{font-size:12px;font-weight:800}
+.inapp-go:active{transform:scale(.98);filter:brightness(.97)}
 /* ── 히어로 ── */
 .hero{padding:44px 0 28px}
 .hero .pill{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#cfead9;
@@ -117,6 +129,15 @@ body{
 .store-msg{margin-top:8px;font-size:15.5px;font-weight:700;color:var(--ink);line-height:1.55}
 .store-sub{margin-top:6px;font-size:13.5px;color:var(--dim);line-height:1.6}
 .store-sheet .cta{margin-top:18px}
+/* 인앱 브라우저 안내 한 줄 + 카톡 전용 외부 브라우저 탈출 버튼 */
+.store-inapp{margin-top:12px;padding:11px 13px;border-radius:13px;font-size:13px;font-weight:700;line-height:1.5;
+  color:#f6e4b6;background:rgba(240,195,78,.12);border:1px solid rgba(240,195,78,.38)}
+.store-inapp[hidden]{display:none}
+.store-sheet .store-escape{display:none;margin-top:16px;height:52px;border-radius:15px;font-size:15.5px}
+.store-sheet.is-kakao .store-escape{display:flex}
+.store-sheet.is-kakao #storeWeb{margin-top:8px;height:46px;border-radius:14px;font-size:14.5px;font-weight:700;
+  color:#d5ebdc;background:rgba(255,255,255,.06);border:1px solid var(--line2);box-shadow:none}
+.store-sheet.is-kakao #storeWeb:hover{background:rgba(255,255,255,.1);border-color:#3d6f54}
 .store-close{display:block;width:100%;height:44px;margin-top:8px;border:0;border-radius:14px;background:transparent;
   color:var(--dim2);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
 .store-close:hover{color:var(--ink)}
@@ -140,6 +161,12 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
 </head>
 <body>
 <main class="wrap">
+  <!-- 카톡 인앱 브라우저에서만 보이는 외부 브라우저 탈출 바 -->
+  <div class="inapp-bar" id="inappBar" hidden>
+    <span class="inapp-txt">카톡 안에서 보고 있어요</span>
+    <a class="inapp-go" id="inappGo" href="#">외부 브라우저로 열기 <span class="inapp-arrow" aria-hidden="true">↗</span></a>
+  </div>
+
   <header class="brand">
     <img src="golf/icon-192.png" alt="피그몽 게임즈 아이콘" width="42" height="42">
     <div>
@@ -281,6 +308,8 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
     <h3 id="storeTitle">원스토어에서 열기</h3>
     <p class="store-msg" id="storeMsg"></p>
     <p class="store-sub" id="storeSub"></p>
+    <p class="store-inapp" id="storeInapp" hidden>카톡·인스타 안에선 우하단 ⋮ → 다른 브라우저로 열기를 누르면 원스토어 앱이 바로 열려요!</p>
+    <a class="cta primary a-hover store-escape" id="storeEscape" href="#">외부 브라우저로 열기 <span class="arrow" aria-hidden="true">↗</span></a>
     <a class="cta primary a-hover" id="storeWeb" href="golf/">웹에서 바로 하기 <span class="arrow" aria-hidden="true">→</span></a>
     <button class="store-close" type="button" data-store-close>닫기</button>
   </section>
@@ -296,23 +325,70 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
   };
   var UA = navigator.userAgent || '';
   var isAndroid = /Android/i.test(UA);
-  var useIntent = isAndroid && /Chrome|SamsungBrowser|EdgA|OPR/i.test(UA);
+  var isKakao = /KAKAOTALK/i.test(UA);
+  var isInstagram = /Instagram/i.test(UA);
+  var isNaver = /NAVER\s*\(inapp/i.test(UA);
+  var isFacebook = /FBAN|FBAV/i.test(UA);
+  var isTikTok = /musical_ly|BytedanceWebview|TikTok/i.test(UA);
+  var isLine = /\bLine\//i.test(UA);
+  var isInApp = isKakao || isInstagram || isNaver || isFacebook || isTikTok || isLine;
+  var isOtherWebView = !isInApp && /; wv\)/i.test(UA);   // 이름 없는 앱 내장 웹뷰
+  var isChromium = /Chrome|SamsungBrowser|EdgA|OPR/i.test(UA);
+  // 안드로이드 크롬·삼성 인터넷·엣지·오페라와, intent://·S.browser_fallback_url 를 처리하는 카카오톡 인앱 브라우저에서만 직접 딥링크한다.
+  // 그 외 인앱 브라우저는 intent:// 가 막히거나 ERR_UNKNOWN_URL_SCHEME 로 떨어질 수 있어 안내 시트(+⋮ 안내)로 유도한다.
+  var useIntent = isAndroid && (isKakao || (isChromium && !isInApp && !isOtherWebView));
   var layer = document.getElementById('storeLayer');
   var msgEl = document.getElementById('storeMsg');
   var subEl = document.getElementById('storeSub');
   var webEl = document.getElementById('storeWeb');
   var sheetEl = layer.querySelector('.store-sheet');
   var closeEl = layer.querySelector('.store-close');
+  var inappNote = document.getElementById('storeInapp');
+  var escapeEl = document.getElementById('storeEscape');
+  var barEl = document.getElementById('inappBar');
+  var barGo = document.getElementById('inappGo');
   var lastFocus = null;
   var androidTimer = 0;
+
+  // 카카오톡 인앱 브라우저를 외부 브라우저(크롬·삼성 인터넷·사파리)로 넘기는 카카오톡 스킴
+  function kakaoExternal(url) {
+    return 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url);
+  }
+
+  function refreshKakaoLinks() {
+    if (!isKakao) return;
+    var ext = kakaoExternal(location.href);
+    barGo.setAttribute('href', ext);
+    escapeEl.setAttribute('href', ext);
+  }
+
+  if (isKakao) {
+    sheetEl.classList.add('is-kakao');
+    barEl.hidden = false;
+    barEl.classList.add('on');
+    refreshKakaoLinks();
+  }
 
   function openSheet(key, pending) {
     var g = GAMES[key];
     if (!g) return;
     webEl.setAttribute('href', g.web);
+    if (isKakao) refreshKakaoLinks();   // ?ones= 폴백 주소가 정리(replaceState)된 뒤의 깨끗한 주소로 갱신
+    inappNote.hidden = !(isAndroid && (isInApp || isOtherWebView));
     if (pending) {
       msgEl.textContent = '원스토어에는 곧 출시돼요! 지금은 아래 [웹에서 바로 하기]로 먼저 플레이해 보세요.';
       subEl.textContent = '원스토어 심사가 끝나면 이 버튼으로 바로 열 수 있어요.';
+    } else if (isKakao && isAndroid) {
+      msgEl.textContent = '카톡 안에선 원스토어 앱이 바로 안 열릴 수 있어요.';
+      subEl.textContent = '아래 [외부 브라우저로 열기]를 누르면 크롬·삼성 인터넷으로 넘어가 원스토어 앱이 바로 열려요.';
+    } else if (isInApp || isOtherWebView) {
+      if (isAndroid) {
+        msgEl.textContent = '인앱 브라우저에선 원스토어 앱이 바로 안 열릴 수 있어요.';
+        subEl.textContent = '원스토어 앱이 없다면 Play 스토어에서 ‘원스토어’를 설치하거나, 앱 검색창에 ‘' + g.title + '’을 검색해 보세요.';
+      } else {
+        msgEl.textContent = 'PC·아이폰에서는 원스토어 앱을 열 수 없어요. 아래 [웹에서 바로 하기]로 바로 플레이하세요!';
+        subEl.textContent = '안드로이드 휴대폰에서는 [원스토어에서 열기]를 누르면 ‘' + g.title + '’ 원스토어 페이지로 바로 이동해요!';
+      }
     } else if (isAndroid) {
       msgEl.textContent = '원스토어 앱이 열리지 않았다면 아래 [웹에서 바로 하기]로 바로 플레이하세요!';
       subEl.textContent = '원스토어 앱이 없다면 Play 스토어에서 ‘원스토어’를 설치하거나, 앱 검색창에 ‘' + g.title + '’을 검색해 보세요.';
@@ -350,7 +426,7 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
     androidTimer = setTimeout(function () {
       if (document.hidden) return;
       openSheet(key);
-    }, 1100);
+    }, isKakao ? 1300 : 1100);
   }
 
   document.querySelectorAll('a[data-store]').forEach(function (link) {
@@ -359,9 +435,18 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
       // 아직 원스토어 심사 전인 상품(등록중)은 스토어로 보내지 않고 곧 출시 안내 시트를 띄운다
       if (link.getAttribute('data-pending') === 'true') { e.preventDefault(); openSheet(key, true); return; }
       if (!isAndroid) { e.preventDefault(); openSheet(key); return; }
-      if (useIntent) { e.preventDefault(); tryDeepLink(link, key); return; }
-      // 그 외 안드로이드 브라우저는 링크(href)의 원스토어 공유 주소를 그대로 따라간다
+      // 안드로이드는 어떤 브라우저에서도 onesto.re https 로 직접 보내지 않는다
+      // (인앱 웹뷰가 앱을 못 열고 m.onestore.co.kr '원스토어앱 설치하기' 페이지로 떨어지는 것을 막는다)
+      e.preventDefault();
+      if (useIntent) { tryDeepLink(link, key); return; }
+      // 인앱 브라우저(카톡 외)·구형 웹뷰는 intent 가 막힐 수 있어 안내 시트로 유도
+      openSheet(key);
     });
+  });
+
+  // 카톡 안내 시트의 [외부 브라우저로 열기]: 시트를 닫고 카카오톡 스킴으로 외부 브라우저를 연다
+  escapeEl.addEventListener('click', function () {
+    closeSheet();
   });
 
   layer.addEventListener('click', function (e) {
@@ -372,7 +457,7 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
     if (layer.hidden) return;
     if (e.key === 'Escape') { closeSheet(); return; }
     if (e.key === 'Tab') {
-      var f = [webEl, closeEl];
+      var f = isKakao ? [escapeEl, webEl, closeEl] : [webEl, closeEl];
       var i = f.indexOf(document.activeElement);
       if (e.shiftKey) {
         if (i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
@@ -390,6 +475,7 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
       openSheet(m[1]);
     }
   } catch (e) {}
+  refreshKakaoLinks();
 })();
 </script>
 </body>
