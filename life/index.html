@@ -277,6 +277,8 @@ img{display:block;max-width:100%}
 /* ─────────── 시네마틱 영상 클립(v10) — 장면 프레임 안에 겹쳐 약 3.9초 재생 · 탭/건너뛰기 즉시 종료 ─────────── */
 .clip-layer{position:absolute;inset:0;z-index:6;background:#0b1322;overflow:hidden;pointer-events:auto;animation:clipIn .4s ease both}
 .clip-layer video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:#0b1322}
+/* v15: 성별 맞춤 정적 삽화 클립 — 이 성별에 맞는 수채화 컷이 있으면 영상 대신 부드럽게 확대되는 한 컷을 보여 준다 */
+.clip-layer .clip-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;background:#0b1322;animation:kb 7s ease-in-out both alternate}
 .clip-layer .clip-vig{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(11,19,34,0) 46%,rgba(11,19,34,.74) 100%)}
 .clip-layer .clip-cap{position:absolute;left:12px;right:76px;bottom:9px;pointer-events:none;font-family:var(--serif);color:#f6ecd6}
 .clip-layer .clip-cap b{display:block;font-size:10.5px;letter-spacing:.12em;color:#f0c96b;font-weight:800;margin-bottom:2px;text-shadow:0 1px 4px rgba(0,0,0,.8)}
@@ -284,12 +286,15 @@ img{display:block;max-width:100%}
 .clip-skip{position:absolute;top:8px;right:8px;z-index:2;height:30px;padding:0 11px;border-radius:999px;border:1px solid rgba(246,236,214,.55);background:rgba(11,19,34,.55);color:#f6ecd6;font-family:var(--serif);font-size:11.5px;font-weight:800;letter-spacing:.06em;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);box-shadow:0 2px 8px -2px rgba(0,0,0,.5)}
 .clip-skip:active{background:rgba(11,19,34,.82)}
 @keyframes clipIn{from{opacity:0}to{opacity:1}}
-/* 성적표 「이번 생의 한 장면」 히어로 클립 */
+/* 성적표 「이번 생의 한 장면」 히어로 클립 — v15: 성별 맞춤 수채화 컷 + 짙은 하단 스크림 · 건너뛰기 버튼 없음 */
 .rep-clip{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;margin:0 0 10px;background:#0b1322;box-shadow:0 10px 20px -14px rgba(16,26,43,.7),0 0 0 1px rgba(22,35,56,.12)}
-.rep-clip video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-.rep-clip .rc-cap{position:absolute;left:12px;right:76px;bottom:9px;pointer-events:none;font-family:var(--serif);color:#f6ecd6}
-.rep-clip .rc-cap b{display:block;font-size:10.5px;letter-spacing:.12em;color:#f0c96b;font-weight:800;margin-bottom:2px;text-shadow:0 1px 4px rgba(0,0,0,.8)}
-.rep-clip .rc-cap span{display:block;font-size:12.5px;line-height:1.4;letter-spacing:.03em;word-break:keep-all;text-shadow:0 1px 4px rgba(0,0,0,.85)}
+.rep-clip video,.rep-clip img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.rep-clip img.rep-still{animation:kb 20s ease-in-out infinite alternate}
+.rep-clip .rc-scrim{position:absolute;left:0;right:0;bottom:0;height:66%;z-index:1;pointer-events:none;
+  background:linear-gradient(to top,rgba(16,14,12,.86) 0%,rgba(16,14,12,.52) 48%,rgba(16,14,12,.18) 78%,rgba(16,14,12,0) 100%)}
+.rep-clip .rc-cap{position:absolute;left:13px;right:13px;bottom:10px;z-index:2;pointer-events:none;font-family:var(--serif);color:#fff8ea}
+.rep-clip .rc-cap b{display:block;font-size:10.5px;letter-spacing:.14em;color:#f6d58c;font-weight:900;margin-bottom:3px;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 10px rgba(0,0,0,.6)}
+.rep-clip .rc-cap span{display:block;font-size:13px;line-height:1.42;letter-spacing:.01em;word-break:keep-all;color:#fff9ec;text-shadow:0 1px 3px rgba(0,0,0,.95),0 2px 8px rgba(0,0,0,.72)}
 .portrait{position:absolute;right:10px;bottom:8px;width:76px;height:76px;border-radius:18px;overflow:hidden;border:2.5px solid #f8f1e0;box-shadow:0 8px 16px -6px rgba(0,0,0,.6);transform:rotate(2deg);background:#fff}
 .portrait img{width:100%;height:100%;object-fit:cover}
 .portrait .face-tag{position:absolute;left:0;right:0;bottom:0;font-size:9px;font-weight:800;text-align:center;color:#fff;background:linear-gradient(180deg,rgba(16,26,43,0),rgba(16,26,43,.85));padding:10px 2px 3px;letter-spacing:.04em;line-height:1.1}
@@ -443,13 +448,33 @@ img{display:block;max-width:100%}
 .rep-title .lb{font-size:10px;font-weight:800;letter-spacing:.16em;color:var(--muted)}
 .rep-title h2{font-family:var(--serif);font-size:19px;font-weight:900;line-height:1.3;letter-spacing:-.01em;word-break:keep-all;margin-top:2px}
 .rep-title .sc{font-size:11.5px;color:var(--muted);font-weight:700;margin-top:4px}
-.rep-sum{margin-top:10px;background:var(--card);border:1px solid var(--line2);border-radius:14px;padding:11px 13px}
-.rep-sum p{font-family:var(--serif);font-size:13.5px;line-height:1.65;color:var(--ink);word-break:keep-all}
-.rep-sum p+p{margin-top:4px}
+/* ── v15 인생 회고록 — 가장 빛났던 순간 · 가장 아팠던 순간 · 스무 살의 나에게 ── */
+.rep-memoir{position:relative;margin-top:10px;background:linear-gradient(180deg,#fffdf8 0%,#fbf4e3 100%);border:1px solid rgba(197,150,50,.45);border-radius:16px;padding:12px 12px 11px;box-shadow:var(--shadow);overflow:hidden}
+.rep-memoir::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,#8f6c1f,#e7c877 32%,#c59632 58%,#8f6c1f)}
+.mem-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:5px}
+.mem-kicker{font-family:var(--serif);font-size:12px;font-weight:900;letter-spacing:.14em;color:var(--goldD)}
+.mem-sub{font-size:10.5px;color:var(--muted);font-weight:700;white-space:nowrap}
+.mem-oneline{font-family:var(--serif);font-size:13.5px;line-height:1.62;color:var(--ink);word-break:keep-all;letter-spacing:-.005em}
+.mem-beat{margin-top:8px;padding:8px 11px 9px;border-radius:12px;border:1px solid var(--line2);background:rgba(22,35,56,.035)}
+.mem-beat.mb-best{border-color:rgba(197,150,50,.45);background:linear-gradient(180deg,rgba(197,150,50,.16),rgba(197,150,50,.05))}
+.mem-beat.mb-hard{border-color:rgba(60,80,110,.22);background:linear-gradient(180deg,rgba(60,80,110,.09),rgba(60,80,110,.03))}
+.mb-h{font-family:var(--serif);font-size:12.5px;font-weight:900;letter-spacing:.01em;color:var(--ink)}
+.mb-a{margin-top:2px;font-family:var(--serif);font-size:13.5px;font-weight:800;color:var(--ink2);word-break:keep-all;line-height:1.4}
+.mb-a b{color:var(--goldD);font-weight:900}
+.mb-l{margin-top:2px;font-family:var(--serif);font-size:12.8px;line-height:1.6;color:var(--ink);word-break:keep-all}
+.mem-letter{margin-top:9px;padding:9px 11px 10px;border-radius:12px;border:1px dashed rgba(197,150,50,.6);background:rgba(255,252,244,.72)}
+.ml-h{font-family:var(--serif);font-size:12.5px;font-weight:900;color:var(--goldD);letter-spacing:.01em}
+.ml-q{margin-top:4px;font-family:var(--serif);font-size:13.5px;line-height:1.72;color:var(--ink);font-style:italic;word-break:keep-all}
+.mem-partner{margin-top:9px;font-family:var(--serif);font-size:12.5px;line-height:1.55;color:var(--ink2);text-align:center;word-break:keep-all}
+.mem-close{margin-top:4px;font-size:10.8px;line-height:1.5;color:var(--muted);text-align:center;word-break:keep-all}
 .rep-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
 .rep-grid .st{background:var(--card);border:1px solid var(--line2)}
-.rep-meta{display:flex;justify-content:space-between;gap:8px;margin-top:9px;font-size:12px;color:var(--ink2);font-weight:700}
-.rep-meta b{font-family:var(--serif);font-size:14px;color:var(--ink)}
+/* v15: 자산 · 성별/시작 · 연대 — 3칸 요약 스트립 (단위 붙임 고정 · 한 글자 고아 줄바꿈 0) */
+.rep-meta{display:grid;grid-template-columns:1.34fr 1fr .84fr;gap:6px;margin-top:9px}
+.rep-meta .rm{min-width:0;background:var(--card);border:1px solid var(--line2);border-radius:11px;padding:6px 4px 7px;text-align:center}
+.rep-meta .rm-k{display:block;font-size:10px;font-weight:800;letter-spacing:.02em;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rep-meta .rm-v{display:block;margin-top:1px;font-family:var(--serif);font-size:13px;font-weight:900;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1.25}
+@media (max-width:380px){.rep-meta .rm-v{font-size:12px}}
 .rep-pts{margin-top:10px;display:flex;align-items:center;justify-content:center;gap:8px;font-family:var(--serif);font-size:15px;font-weight:800;color:var(--goldD);background:rgba(197,150,50,.1);border:1px dashed rgba(197,150,50,.5);border-radius:12px;padding:9px}
 .rep-sec{margin-top:16px}
 .rep-sec-h{display:flex;align-items:center;justify-content:space-between;font-family:var(--serif);font-size:15px;font-weight:900;margin-bottom:8px;letter-spacing:.01em}
@@ -540,6 +565,7 @@ img{display:block;max-width:100%}
   #csHope .hp-scene,#csHope .hp-flash,#csHope .hp-stamp,#csHope .hp-words,.hp-pt{animation-duration:.01s;animation-delay:0s}
   #csFilm .fm-row{animation:none;transform:translateX(0)}
   #csFilm .fm-cap,#csFilm .fm-btn{animation-duration:.01s;animation-delay:0s}
+  .rep-clip img.rep-still,.clip-layer .clip-img{animation:none}
   .stamp.in{animation:none}
 }
 /* 작은 화면 보정 */
@@ -679,6 +705,7 @@ img{display:block;max-width:100%}
       <!-- v10 시네마틱 클립 레이어 — 필요할 때만 src를 넣어 로드(preload=none) · 실패·오프라인이면 정적 삽화 유지 -->
       <div class="clip-layer hidden" id="clipLayer" aria-hidden="true" data-clip="">
         <video id="clipVideo" muted playsinline autoplay preload="none" disablepictureinpicture></video>
+        <img class="clip-img hidden" id="clipImg" alt="">
         <div class="clip-vig"></div>
         <div class="clip-cap"><b id="clipLabel"></b><span id="clipLine"></span></div>
         <button class="clip-skip" id="clipSkip" type="button" aria-label="영상 건너뛰기">건너뛰기 ›</button>
@@ -817,22 +844,22 @@ img{display:block;max-width:100%}
   </div>
 </div>
 
-<script src="js/data_core.js?v=14"></script>
-<script src="js/data_events1.js?v=14"></script>
-<script src="js/data_events2.js?v=14"></script>
-<script src="js/data_events3.js?v=14"></script>
-<script src="js/data_events4.js?v=14"></script>
-<script src="js/data_events5.js?v=14"></script>
-<script src="js/data_special.js?v=14"></script>
-<script src="js/data_gates.js?v=14"></script>
-<script src="js/data_love.js?v=14"></script>
-<script src="js/data_advice.js?v=14"></script>
-<script src="js/data_friend.js?v=14"></script>
-<script src="js/game.js?v=14"></script>
+<script src="js/data_core.js?v=15"></script>
+<script src="js/data_events1.js?v=15"></script>
+<script src="js/data_events2.js?v=15"></script>
+<script src="js/data_events3.js?v=15"></script>
+<script src="js/data_events4.js?v=15"></script>
+<script src="js/data_events5.js?v=15"></script>
+<script src="js/data_special.js?v=15"></script>
+<script src="js/data_gates.js?v=15"></script>
+<script src="js/data_love.js?v=15"></script>
+<script src="js/data_advice.js?v=15"></script>
+<script src="js/data_friend.js?v=15"></script>
+<script src="js/game.js?v=15"></script>
 <script>
-/* PWA 서비스워커 등록 (GitHub Pages /life/ 전용) — ?v=14으로 구버전 SW·캐시를 즉시 교체 */
+/* PWA 서비스워커 등록 (GitHub Pages /life/ 전용) — ?v=15로 구버전 SW·캐시를 즉시 교체 */
 if ('serviceWorker' in navigator && location.pathname.indexOf('/onestore/') < 0) {
-  window.addEventListener('load', function(){ navigator.serviceWorker.register('./sw.js?v=14').catch(function(){}); });
+  window.addEventListener('load', function(){ navigator.serviceWorker.register('./sw.js?v=15').catch(function(){}); });
 }
 </script>
 </body>

@@ -14,6 +14,8 @@ var STATN = { iq: '지능', charm: '매력', body: '체력', happy: '행복' };
 var STATI = { iq: '🧠', charm: '✨', body: '💪', happy: '☀️' };
 var NAMES_F = ['수진', '지영', '은지', '하은', '세라', '민주', '유나', '다은', '소희', '채원'];
 var NAMES_M = ['도현', '준호', '민재', '태윤', '성민', '재훈', '현우', '지훈', '우진', '승호'];
+/* v15: 평생의 동반자 이름 — 여자 플레이=남성 이름 · 남자 플레이=여성 이름 (인생 회고록의 '곁을 지킨 사람') */
+var PARTNER_NAMES = { f: ['지훈', '현우', '민수', '도현', '성민'], m: ['서연', '수진', '지은', '은지', '민지'] };
 
 function fmtMoney(m) {
   var neg = m < 0; m = Math.abs(Math.round(m));
@@ -22,6 +24,13 @@ function fmtMoney(m) {
   else s = m.toLocaleString() + '만';
   return (neg ? '−' : '') + s + ' 원';
 }
+/* v15: 단위를 붙여 한 줄에 고정 — '12억 4,010만원' · '−120만원' (성적표 하단 요약 스트립용) */
+function fmtMoneyCompact(m) { return fmtMoney(m).replace(/\s+원$/, '원'); }
+/* 받침에 따라 조사 고르기 — 지훈과/현우와 · 지훈을/현우를 · 지훈이/현우가 */
+function hasBatchim(word) { var w = String(word || '').trim(); if (!w) return false; var c = w.charCodeAt(w.length - 1); return c >= 0xAC00 && c <= 0xD7A3 && ((c - 0xAC00) % 28) > 0; }
+function withAnd(name) { return name + (hasBatchim(name) ? '과' : '와'); }
+function withObj(name) { return name + (hasBatchim(name) ? '을' : '를'); }
+function withSubj(name) { return name + (hasBatchim(name) ? '이' : '가'); }
 function todayStr() { var d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function yesterStr() { var d = new Date(Date.now() - 864e5); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
 function store(k, v) { try { if (v === undefined) { return JSON.parse(localStorage.getItem(k) || 'null'); } localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } return null; }
@@ -1033,6 +1042,7 @@ function newLifeState() {
     love: { path: su.startAge >= 30 ? 'miss' : null, stage: null, crisis: null, crisisDone: 0, engaged: 0, ending: null },
     rel: { firstLove: null, partner: null, spouse: null, children: [] },
     bookmarks: {}, bookmarkOrder: [], alive: true, deathAge: 80 + Math.floor(Math.random() * 9),
+    partnerName: pick(PARTNER_NAMES[su.gender] || PARTNER_NAMES.m), bestMoment: null, hardestMoment: null,
     rewinds: 0, bmReturn: null, revs: 0, returning: null
   };
   s.stats.iq = clamp(s.stats.iq, 0, 100); s.stats.charm = clamp(s.stats.charm, 0, 100); s.stats.body = clamp(s.stats.body, 0, 100); s.stats.happy = clamp(s.stats.happy, 0, 100);
@@ -1203,11 +1213,29 @@ function spawnParticles(container, scene, n) {
     container.appendChild(sp);
   }
 }
+/* ───────── v15: 성별 맞춤 삽화 ─────────
+   남성/여성의 뒷모습이 분명한 장면·클립은 성별 전용 수채화 컷으로 바꿔 준다.
+   여자 플레이: red carpet(star·actor) · office(work·ceo) · white coat(doctor) · 노년 벤치(senior) → 여성 컷
+   남자 플레이: athlete · creator · idol 클립 → 남성 컷 */
+var SCENE_GENDER = { star: { f: 'scene_star_f' }, work: { f: 'scene_work_f' }, doctor: { f: 'scene_doctor_f' }, senior: { f: 'scene_senior_f' } };
+var CLIP_GENDER = { actor: { f: 'actor_f' }, doctor: { f: 'doctor_f' }, ceo: { f: 'ceo_f' }, athlete: { m: 'athlete_m' }, creator: { m: 'creator_m' }, idol: { m: 'idol_m' } };
+function scenePath(sceneKey, gender) {
+  var g = gender || (st && st.gender) || 'm', alt = SCENE_GENDER[sceneKey] && SCENE_GENDER[sceneKey][g];
+  return 'assets/' + (alt || ('scene_' + sceneKey)) + '.jpg';
+}
+function clipStillFor(key, gender) {
+  var g = gender || (st && st.gender) || 'm', alt = CLIP_GENDER[key] && CLIP_GENDER[key][g];
+  return alt ? { key: alt, base: key, url: 'assets/clips/' + alt + '.jpg' } : null;
+}
+function sceneImgFail(img, sceneKey) {
+  var base = 'assets/scene_' + sceneKey + '.jpg';
+  if (img && img.getAttribute('src') !== base) { img.onerror = null; img.src = base; }
+}
 var lastScene = null;
 function setScene(sceneKey) {
   var a = $('sceneA'), b = $('sceneB');
-  var url = 'assets/scene_' + sceneKey + '.jpg';
-  if (lastScene === null) { a.src = url; a.style.opacity = 1; b.src = url; b.style.opacity = 0; lastScene = sceneKey; spawnParticles($('particles'), sceneKey, 16); return; }
+  var url = scenePath(sceneKey);
+  if (lastScene === null) { a.onerror = function () { sceneImgFail(a, sceneKey); }; b.onerror = function () { sceneImgFail(b, sceneKey); }; a.src = url; a.style.opacity = 1; b.src = url; b.style.opacity = 0; lastScene = sceneKey; spawnParticles($('particles'), sceneKey, 16); return; }
   if (lastScene === sceneKey) {
     // 같은 장면 연속 → 줌 방향 토글
     a.classList.toggle('alt'); b.classList.toggle('alt');
@@ -1216,6 +1244,7 @@ function setScene(sceneKey) {
   // 크로스페이드: 앞 레이어(b)에 새 컷을 깔고 페이드 인
   var showingA = a.style.opacity !== '0' && a.style.opacity !== '';
   var front = showingA ? a : b, back = showingA ? b : a;
+  back.onerror = function () { sceneImgFail(back, sceneKey); };
   back.src = url; back.style.transition = 'opacity .8s ease'; back.style.opacity = 0;
   back.classList.remove('alt'); void back.offsetWidth; back.classList.add('alt');
   requestAnimationFrame(function () { back.style.opacity = 1; front.style.opacity = 0; });
@@ -1279,19 +1308,30 @@ function clipForReport(s) {
   if (le === 'haero' || le === 'late') return 'reconcile';
   return '';
 }
+/* v15: 성적표 히어로 — 이 성별에 맞는 수채화 컷(clips/actor_f · doctor_f · ceo_f · athlete_m …)이 있으면
+   영상 대신 그 한 장을 보여 주고, 없으면 기존 직업 클립 영상을 그대로 쓴다. */
+function reportHeroFor(s) {
+  var key = clipForReport(s);
+  if (!key) return null;
+  var meta = CLIP_META[key] || {}, still = clipStillFor(key, s.gender);
+  if (still) return { key: key, still: still.key, video: false, url: still.url, poster: '', line: meta.line || '', title: meta.title || '' };
+  return { key: key, still: '', video: true, url: CLIP_DIR + key + '.mp4', poster: CLIP_DIR + key + '.jpg', line: meta.line || '', title: meta.title || '' };
+}
 function hideClip(reason) {
-  var layer = $('clipLayer'), v = $('clipVideo');
+  var layer = $('clipLayer'), v = $('clipVideo'), im = $('clipImg');
   if (S.clip && !S.clip.done) {
     S.clip.done = true; S.clip.reason = reason || 'hide';
     if (S.clip.timer) { clearTimeout(S.clip.timer); S.clip.timer = null; }
-    S.lastClip = { key: S.clip.key, reason: S.clip.reason, at: Date.now(), elapsed: Date.now() - S.clip.at, played: !!S.clip.played, failed: !!S.clip.failed };
+    S.lastClip = { key: S.clip.key, alt: S.clip.alt || null, reason: S.clip.reason, at: Date.now(), elapsed: Date.now() - S.clip.at, played: !!S.clip.played, failed: !!S.clip.failed };
     var cb = S.clip.onDone; S.clip.onDone = null;
     if (layer) { layer.classList.add('hidden'); layer.setAttribute('aria-hidden', 'true'); }
+    if (im) { im.classList.add('hidden'); im.onerror = null; }
     if (v) { v.onended = null; v.onerror = null; try { v.pause(); } catch (e) { } }
     if (cb) { try { cb(); } catch (e) { } }
     return true;
   }
   if (layer && !layer.classList.contains('hidden')) { layer.classList.add('hidden'); layer.setAttribute('aria-hidden', 'true'); }
+  if (im) { im.classList.add('hidden'); im.onerror = null; }
   if (v) { try { v.pause(); } catch (e) { } }
   return false;
 }
@@ -1302,21 +1342,37 @@ function clipFallback(key) {
 function showClip(key, opts) {
   opts = opts || {};
   if (!key || CLIP_KEYS.indexOf(key) < 0) return false;
-  var layer = $('clipLayer'), v = $('clipVideo');
+  var layer = $('clipLayer'), v = $('clipVideo'), im = $('clipImg');
   if (!layer || !v) return false;
   hideClip('replace');
-  if (clipReduced() || S.clipFail[key]) {
-    S.lastClip = { key: key, reason: clipReduced() ? 'reduced-motion' : 'fallback', at: Date.now(), elapsed: 0, played: false, failed: true };
+  var still = clipStillFor(key);   // v15: 이 성별에 맞는 정적 수채화 컷이 있으면 영상 대신 그 한 컷을 보여 준다
+  if (clipReduced() || (!still && S.clipFail[key]) || (still && S.clipFail[still.key])) {
+    var why = clipReduced() ? 'reduced-motion' : 'fallback';
+    S.lastClip = { key: key, alt: still ? still.key : null, reason: why, at: Date.now(), elapsed: 0, played: false, failed: true };
     return false;
   }
   var meta = CLIP_META[key] || {};
   layer.dataset.clip = key;
+  layer.dataset.still = still ? still.key : '';
   $('clipLabel').textContent = opts.label || meta.title || '';
   $('clipLine').textContent = opts.line || meta.line || '';
   layer.classList.remove('hidden'); layer.setAttribute('aria-hidden', 'false');
-  S.clip = { key: key, at: Date.now(), done: false, reason: '', played: false, failed: false, timer: null, onDone: opts.onDone || null };
+  S.clip = { key: key, alt: still ? still.key : null, still: !!still, at: Date.now(), done: false, reason: '', played: false, failed: false, timer: null, onDone: opts.onDone || null };
   // 다시 나타날 때마다 페이드 인 재생
   layer.style.animation = 'none'; void layer.offsetWidth; layer.style.animation = '';
+  if (still) {
+    /* 정적 삽화 클립 — 같은 길이(3.95초)만큼 부드럽게 확대되며 머문다. 실패하면 조용히 정적 장면으로 폴백 */
+    try { v.pause(); } catch (e) { }
+    v.onended = null; v.onerror = null; v.removeAttribute('src');
+    if (im) {
+      im.onerror = function () { S.clipFail[still.key] = 1; S.clipFail[key] = 1; if (S.clip && S.clip.key === key && !S.clip.done) { S.clip.failed = true; hideClip('fallback'); } };
+      im.src = still.url; im.classList.remove('hidden');
+    }
+    S.clip.played = true;
+    if (S.clip && !S.clip.done) { S.clip.timer = setTimeout(function () { if (S.clip && S.clip.key === key && !S.clip.done) hideClip('timer'); }, opts.ms || CLIP_MS); }
+    return true;
+  }
+  if (im) { im.classList.add('hidden'); im.onerror = null; }
   v.onended = function () { if (S.clip && S.clip.key === key) hideClip('ended'); };
   v.onerror = function () { if (S.clip && S.clip.key === key && !S.clip.done) clipFallback(key); };
   v.poster = CLIP_DIR + key + '.jpg';
@@ -1422,9 +1478,28 @@ function loveChipText() {
   if (l.path) return '❤️ 첫사랑의 기억';
   return '';
 }
+/* ───────── v15: 평생의 동반자 이름 ─────────
+   state.partnerName은 인생 시작 때 성별에 맞춰 정해진다(여자 플레이=지훈·현우·민수·도현·성민 / 남자 플레이=서연·수진·지은·은지·민지).
+   첫사랑이 아닌 새 인연·배우자는 이 이름을 쓰고, 회고록은 실제 곁을 지킨 사람(배우자>연인>첫사랑>partnerName)을 부른다. */
+function partnerPoolFor(g) { return g === 'm' ? NAMES_F : NAMES_M; }
+function freshPartnerName(s) {
+  var pool = partnerPoolFor(s.gender), nm = s.partnerName || pool[0];
+  var fl = s.rel && s.rel.firstLove && s.rel.firstLove.name;
+  if (fl && fl === nm) { var i = pool.indexOf(nm); if (i >= 0) nm = pool[(i + 1) % pool.length]; if (nm === fl) nm = pool[(i + 2) % pool.length]; }
+  s.partnerName = nm; return nm;
+}
+function partnerNameOf(s) {
+  if (!s) return '';
+  if (s.rel && s.rel.spouse && s.rel.spouse.name) return s.rel.spouse.name;
+  if (s.rel && s.rel.partner && s.rel.partner.name) return s.rel.partner.name;
+  if (s.rel && s.rel.firstLove && s.rel.firstLove.name) return s.rel.firstLove.name;
+  return s.partnerName || (s.gender === 'm' ? PARTNER_NAMES.m[0] : PARTNER_NAMES.f[0]);
+}
 function ensureNames() {
   var l = st.love;
-  var toName = st.gender === 'm' ? pick(NAMES_F) : pick(NAMES_M);
+  var pool = partnerPoolFor(st.gender);
+  var toName = pick(pool);
+  if (st.partnerName && toName === st.partnerName) toName = pool[(pool.indexOf(toName) + 1) % pool.length];
   if (l.path && !st.rel.firstLove) st.rel.firstLove = { name: toName, memo: '첫사랑' };
 }
 
@@ -1693,11 +1768,74 @@ function applyEff(s, eff) {
   if (eff.money) { s.money += eff.money; out.push({ k: 'money', label: '자산', v: eff.money, money: true }); }
   return out;
 }
-function reversalRoll(res) {
+/* ───────── v15: 인생 회고록 — 가장 빛났던 순간 · 가장 아팠던 순간 기록 ─────────
+   선택·관문·사랑의 결과를 짧게 다듬어 st.bestMoment / st.hardestMoment 에 최고점 하나씩만 남긴다.
+   되돌리기 스냅샷·북마크 스냅샷이 st 전체를 복사하므로 따로 초기화할 필요가 없다. */
+function momentScore(eff) {
+  eff = eff || {};
+  return (eff.happy || 0) * 1.6 + (eff.iq || 0) + (eff.charm || 0) + (eff.body || 0) * 0.9 + clamp((eff.money || 0) / 150, -3, 3);
+}
+function trimMomentText(txt, max) {
+  var t = tok(String(txt || '')).replace(/\s+/g, ' ').trim();
+  if (!t) return '';
+  t = t.replace(/^[\s"'“”‘’]+/, '');
+  var m = t.match(/^.+?[.!?…。](?:\s|$)/);
+  if (m && m[0].trim().length <= 72) t = m[0].trim();
+  t = t.replace(/["“”]/g, '').replace(/\s+/g, ' ').trim();
+  if (t.length > max) t = t.slice(0, max - 1).trim() + '…';
+  return t;
+}
+function recordMoment(kind, score, age, title, line) {
+  if (!st || !(score > 0) || !title) return;
+  var key = kind === 'best' ? 'bestMoment' : 'hardestMoment';
+  var cur = st[key];
+  if (cur && (cur.score || 0) >= score) return;
+  var ln = trimMomentText(line, 62) || (kind === 'best' ? '그날의 웃음이 오래 남았다.' : '마음이 오래 무거웠던 날이었다.');
+  st[key] = { age: age, title: String(title), line: ln, score: +(+score).toFixed(2) };
+}
+/* v15: 회고록에 쓰는 문장 — 5/5 완성·문턱·시도·외면·전환 · 사랑 12갈래에 맞춘 스무 살의 나에게 보내는 편지 */
+function memoirLetter(s, le) {
+  var pn = partnerNameOf(s), pw = withAnd(pn), ps = withSubj(pn);
+  var career;
+  if (s.switched) career = '길을 바꾸는 데도 용기가 필요했지 — 그 결단 덕분에 지금의 내가 여기까지 왔어.';
+  else if (s.goalStage >= 5) career = '그때 가슴 떨려서 아무에게도 못 말했던 그 꿈, 다행히 나는 끝까지 놓지 않았어.';
+  else if (s.goalStage >= 3) career = '꿈의 문턱에서 주저앉고 싶던 밤이 있었지 — 거기까지 걸어온 네가 자랑스러워.';
+  else if (s.goalStage >= 1) career = '꿈을 향해 두어 걸음 내디뎠던 그 용기, 잊지 마 — 시작해 본 사람만이 얻는 게 있더라.';
+  else career = '문 앞에서 돌아섰던 그 선택도 괜찮아 — 다른 길에서 만난 사람들과 웃음이 나를 지켜 줬어.';
+  var love;
+  if (le === 'haero') love = '첫사랑 ' + pw + ' 평생 손을 놓지 않은 세월이 내게 준 가장 큰 상이었어.';
+  else if (le === 'reunion') love = '반세기가 지나서야 다시 잡은 ' + pn + '의 손 — 늦은 봄이 그렇게 따뜻하더라.';
+  else if (le === 'late') love = pw + ' 어긋났던 마음을 다시 잡은 그 화해가 내 삶을 오래 지탱해 줬어.';
+  else if (le === 'cold') love = '성공은 해냈지만 ' + ps + ' 있는 식탁이 조용해지던 밤, 그게 제일 아팠어 — 다음엔 그 사람 마음도 꼭 들여다봐 줘.';
+  else if (le === 'remarried') love = '한 번의 이별이 끝이 아니었어 — 다시 ' + pw + ' 웃을 수 있어서 다행이야.';
+  else if (le === 'married') love = pw + ' 밥상을 같이 차린 세월이 내 인생에서 제일 큰 상이었어.';
+  else if (le === 'divorced') love = pw + ' 헤어지던 날에도 밥은 꼭 챙겨 먹었지 — 혼자서도 잘 살아낸 네가 대견해.';
+  else if (le === 'dating') love = '마음을 정하지 못해 아쉬웠지만, ' + ps + ' 곁에서 설레던 날들이 네 청춘을 반짝이게 했어.';
+  else if (le === 'broken') love = pw + ' 흩어지고 오래 아팠지만, 그만큼 깊이 사랑할 줄 아는 사람이었단다.';
+  else if (le === 'alone_ok') love = '곁에 사람이 없어도 인생은 충분히 넓었어 — 혼자서도 잘 먹고 잘 웃어 준 너를 칭찬해.';
+  else if (le === 'firstlove') love = '첫사랑 ' + pn + '의 이름 하나를 평생 책갈피처럼 품고 살았지 — 그 마음이 참 다정했어.';
+  else love = '사랑은 오지 않았지만 그 시간 내내 너 자신과 잘 지냈어 — 외롭지 않게 살아낸 네가 대견해.';
+  return career + ' ' + love;
+}
+function memoirPartnerLine(s, le) {
+  var pn = partnerNameOf(s), pw = withAnd(pn), ps = withSubj(pn);
+  if (le === 'haero' || le === 'married') return '평생 곁을 지킨 ' + pn + '의 손을 마지막까지 놓지 않았다.';
+  if (le === 'late') return '한 번 놓았던 ' + pn + '의 손을, 늦게라도 다시 잡을 수 있었다.';
+  if (le === 'reunion') return '오십 년 만에 다시 만난 ' + pn + ' — 그 이름이 마지막까지 가슴에 남았다.';
+  if (le === 'remarried') return '새 삶을 함께한 ' + ps + ' 마지막까지 곁을 지켜 주었다.';
+  if (le === 'cold') return '곁에는 늘 ' + ps + ' 있었지만, 끝내 마음을 다하지 못했다.';
+  if (le === 'divorced') return pw + ' 다른 길을 걸었지만, 함께했던 계절은 지워지지 않는다.';
+  if (le === 'dating') return '끝내 마음을 정하지 못한 채, ' + ps + ' 곁에 있어 주었다.';
+  if (le === 'broken') return pw + ' 흩어진 뒤에도, 그 계절의 온기는 오래 남았다.';
+  if (le === 'firstlove') return '첫사랑 ' + pn + ' — 그 이름 하나를 평생의 책갈피로 간직했다.';
+  if (le === 'alone_ok' || le === 'none') return '곁을 지킨 건 언제나 자기 자신 — 그 손을 마지막까지 놓지 않았다.';
+  return '평생 곁을 지킨 ' + pn + '의 손을 마지막까지 놓지 않았다.';
+}
+function reversalRoll(res, title) {
   if (S.debugNoRev) return null;
   var r = Math.random();
-  if (r < 0.05) { res.rev = 'jackpot'; res.deltas = res.deltas.concat(applyEff(st, { money: 150, happy: 4, iq: 2 })); res.text += ' ' + pick(window.JACKPOTS); st.revs++; }
-  else if (r < 0.10) { res.rev = 'mishap'; res.deltas = res.deltas.concat(applyEff(st, { money: -100, happy: -4, body: -2 })); res.text += ' ' + pick(window.MISHAPS); }
+  if (r < 0.05) { var jp = pick(window.JACKPOTS); res.rev = 'jackpot'; res.deltas = res.deltas.concat(applyEff(st, { money: 150, happy: 4, iq: 2 })); res.text += ' ' + jp; st.revs++; recordMoment('best', 13, st.age, title || '뜻밖의 행운', jp); }
+  else if (r < 0.10) { var ms = pick(window.MISHAPS); res.rev = 'mishap'; res.deltas = res.deltas.concat(applyEff(st, { money: -100, happy: -4, body: -2 })); res.text += ' ' + ms; recordMoment('hardest', 11, st.age, title || '뜻밖의 악재', ms); }
   return res.rev;
 }
 function chooseGeneral(i, ch) {
@@ -1707,7 +1845,10 @@ function chooseGeneral(i, ch) {
   log(st, ev.title, ch.t);
   mark(st, ev.scene, ev.title);
   S.result = { kind: 'event', good: true, title: ev.title, text: ch.res, deltas: deltas };
-  reversalRoll(S.result);
+  reversalRoll(S.result, ev.title);
+  var gsc = momentScore(c.eff || {});
+  if (gsc >= 4.5) recordMoment('best', gsc + 3, st.age, ev.title, ch.res);
+  else if (gsc <= -2.5 || hasBigLoss(c.eff || {})) recordMoment('hardest', -gsc + 3, st.age, ev.title, ch.res);
   S.phase = 'result'; updatePlayMeta(); renderCard();
   clipEvent(ev);   // v10: 학창 시절의 진로 상담(문·이과 갈림길 · 마지막 진로 상담) → 교실의 미래 클립
 }
@@ -1718,16 +1859,25 @@ function chooseLove(i, ch) {
   if (c.set) Object.assign(st.love, c.set);
   if (c.flag) st.flags[c.flag] = 1;
   ensureNames();
-  if (st.love.partner === 1 || st.love.partner === 2 || st.love.partner === 3) { st.rel.partner = { name: st.rel.firstLove ? st.rel.firstLove.name : pick(st.gender === 'm' ? NAMES_F : NAMES_M), memo: st.love.partner === 1 ? '첫사랑' : '두 번째 인연' }; }
-  if (st.love.spouse === 1) st.rel.spouse = { name: st.rel.firstLove ? st.rel.firstLove.name : (st.rel.partner ? st.rel.partner.name : pick(st.gender === 'm' ? NAMES_F : NAMES_M)), memo: '배우자' };
-  if (st.love.spouse === 2 || st.love.spouse === 3) st.rel.spouse = { name: pick(st.gender === 'm' ? NAMES_F : NAMES_M), memo: st.love.spouse === 3 ? '재혼 배우자' : '배우자' };
-  if (st.love.stage === 'reunion' && !st.rel.firstLove) st.rel.firstLove = { name: pick(st.gender === 'm' ? NAMES_F : NAMES_M), memo: '첫사랑' };
+  if (st.love.partner === 1 || st.love.partner === 2) { st.rel.partner = { name: st.rel.firstLove ? st.rel.firstLove.name : freshPartnerName(st), memo: st.love.partner === 1 ? '첫사랑' : '두 번째 인연' }; }
+  if (st.love.partner === 3) st.rel.partner = { name: freshPartnerName(st), memo: '두 번째 인연' };
+  if (st.love.spouse === 1) st.rel.spouse = { name: st.rel.firstLove ? st.rel.firstLove.name : (st.rel.partner ? st.rel.partner.name : freshPartnerName(st)), memo: '배우자' };
+  if (st.love.spouse === 2 || st.love.spouse === 3) st.rel.spouse = { name: freshPartnerName(st), memo: st.love.spouse === 3 ? '재혼 배우자' : '배우자' };
+  if (st.love.stage === 'reunion' && !st.rel.firstLove) st.rel.firstLove = { name: freshPartnerName(st), memo: '첫사랑' };
   log(st, lv.title, ch.t);
   mark(st, lv.scene, lv.title);
   if (st.bookmarks[lv.bm] && !(st.bmReturn && st.bmReturn.bm === lv.bm)) st.bookmarks[lv.bm].choiceLabel = ch.t;
   if (lv.bm) { st.bmChoices = st.bmChoices || {}; st.bmChoices[lv.bm] = ch.t; }
   if (st.returning && st.bmReturn && st.returning === lv.bm) { st.bmReturn.chosenLabel = ch.t; st.returning = null; }
   S.result = { kind: 'love', good: true, title: lv.title, text: ch.res, deltas: deltas, face: loveIsCrisis(lv) ? '고민' : '마음' };
+  /* v15: 회고록 — 결혼·해로·재회·화해는 가장 빛난 순간, 이별·위기·냉전은 가장 아팠던 순간 후보 */
+  var lset = c.set || {};
+  if (lset.stage === 'haero') recordMoment('best', 19, st.age, lv.title, ch.res);
+  else if (lset.stage === 'married') recordMoment('best', 15, st.age, lv.title, ch.res);
+  else if (lset.stage === 'remarried' || lset.stage === 'reunion' || lset.stage === 'late') recordMoment('best', 16, st.age, lv.title, ch.res);
+  else if (lset.crisis === 'divorce' || lset.crisis === 'cold' || lset.stage === 'divorced' || lset.stage === 'cold') recordMoment('hardest', 16, st.age, lv.title, ch.res);
+  else if (lset.stage === 'broken') recordMoment('hardest', 8, st.age, lv.title, ch.res);
+  else if (lv.id === 'lv1' && lset.path === 'confess') recordMoment('best', 7, st.age, lv.title, ch.res);
   var hope = (lv.id === 'lv4' || lv.id === 'lv5b') && st.love.stage === 'married';
   var film = (lv.id === 'lv6' && st.love.crisis === 'divorce') || (lv.id === 'lv7b') || (lv.id === 'lv6' && st.love.crisis === 'cold');
   S.phase = 'result'; updatePlayMeta();
@@ -1746,6 +1896,9 @@ function chooseSpecial(i, ch) {
   log(st, ev.title, ch.t);
   mark(st, ev.scene, ev.title);
   S.result = { kind: 'bm', good: true, title: ev.title, text: ch.res, deltas: deltas };
+  var bsc = momentScore(c.eff || {});
+  if (bsc >= 4.5) recordMoment('best', bsc + 3, st.age, ev.title, ch.res);
+  else if (bsc <= -2.5 || hasBigLoss(c.eff || {})) recordMoment('hardest', -bsc + 3, st.age, ev.title, ch.res);
   S.phase = 'result'; updatePlayMeta(); renderCard();
 }
 function chooseTrans(i, ch) {
@@ -1757,6 +1910,7 @@ function chooseTrans(i, ch) {
     log(st, tr.title, tr.t);
     mark(st, tr.scene, tr.title);
     S.result = { kind: 'trans', good: true, title: '진로 전환 → ' + GOALS[tr.to].name, text: tr.r, deltas: deltas };
+    recordMoment('best', 9, st.age, '진로 전환 · ' + GOALS[tr.to].name, tr.r);
   } else {
     var d2 = applyEff(st, { iq: 3 });
     log(st, tr.title, '지금 길을 계속 간다');
@@ -1787,6 +1941,7 @@ function chooseFriend(i, ch) {
     log(st, rule.title, ch.t);
     mark(st, rule.scene, rule.title);
     S.result = { kind: 'friend', good: true, title: '진로 전환 → ' + GOALS[rule.to].name, text: ch.res, deltas: deltas };
+    recordMoment('best', 8, st.age, '진로 전환 · ' + GOALS[rule.to].name, ch.res);
   } else if (kind === 'hold') {
     st.flags['frd_' + rule.id] = 'held';
     st.flags['frdAge_' + rule.id] = st.age;
@@ -1818,6 +1973,7 @@ function chooseGate(i, ch) {
   if (win) {
     st.goalStage++; st.gateCursor++;
     S.result = { kind: 'gate', good: true, title: g.title, text: g.win, deltas: deltas, gi: gi };
+    recordMoment('best', 14 + gi * 3, st.age, g.title, g.win);
     S.phase = 'result'; updatePlayMeta();
     SFX.joy();
     BGM.setMood('bright', { reason: 'gate-pass', restart: true });
@@ -1828,6 +1984,7 @@ function chooseGate(i, ch) {
        어두운 35mm 회상 필름(REMEMBER)을 띄우지 않고 곧바로 결과 카드에서
        재도전 / 알바 병행 후 재시험 / 다른 진로 전환 / 이번 생 계속 중 하나를 고르게 한다. */
     S.result = { kind: 'gate', good: false, title: g.title, text: g.lose, deltas: deltas, gi: gi };
+    recordMoment('hardest', 12 + gi * 2, st.age, g.title, g.lose);
     S.phase = 'result'; updatePlayMeta();
     SFX.sad();
     BGM.setMood('tense', { reason: 'gate-fail', restart: true });
@@ -1909,7 +2066,7 @@ function doRewind() {
 /* ───────── 시네마틱 ① 희망 '빙글' 컷신 ───────── */
 function playHope(sceneKey, label, text, stampText, done) {
   var el = $('csHope');
-  $('hpScene').style.backgroundImage = 'url("assets/scene_' + sceneKey + '.jpg")';
+  $('hpScene').style.backgroundImage = 'url("' + scenePath(sceneKey) + '")';
   $('hpStamp').textContent = stampText || '합격';
   $('hpLabel').textContent = label || 'HOPE';
   $('hpText').textContent = text || '';
@@ -1952,7 +2109,7 @@ function filmReelFor(s) {
   return out;
 }
 function filmFrameHtml(scene, label, now) {
-  return '<div class="fm-frame' + (now ? ' now' : '') + '"><img src="assets/scene_' + scene + '.jpg" alt="" loading="eager" decoding="sync" onerror="this.onerror=null;this.src=\'assets/scene_cover.jpg\'"><span>' + label + '</span></div>';
+  return '<div class="fm-frame' + (now ? ' now' : '') + '"><img src="' + scenePath(scene) + '" alt="" loading="eager" decoding="sync" onerror="this.onerror=null;this.src=\'assets/scene_cover.jpg\'"><span>' + label + '</span></div>';
 }
 var FILM_CAPS = ['그래도 그날의 너는 최선을 다했어.', '그 겨울, 네 곁에 누군가 있었잖아.', '열여덟의 너는 꽤 괜찮았어.', '빚더미에서도 너는 밥을 먹고 잠을 잤다.', '그래도 그날의 너는 최선을 다했어.'];
 function playFilm(s, capText, subText, done, opts) {
@@ -2084,23 +2241,33 @@ function computeResult() {
   else if (st.goalStage >= 3) sum1 = TIERS[st.tier].name + ' 출신, ' + g.name + '의 꿈을 ' + st.goalStage + '단계까지 밀어붙였다. 마지막 문은 다음 생의 몫이다.';
   else if (st.goalStage >= 1) sum1 = TIERS[st.tier].name + ' 출신이지만 ' + g.name + '의 길에 ' + st.goalStage + '번의 발자국을 남겼다.';
   else sum1 = TIERS[st.tier].name + ' 출신으로 태어나 ' + g.name + '을 꿈꿨지만, 문 앞에서 돌아섰다.';
+  var pn = partnerNameOf(st), pw = withAnd(pn), po = withObj(pn);
   var sum2 = {
-    haero: '첫사랑과 끝까지 손을 잡고 ' + st.age + '년을 함께 걸었다.',
-    reunion: '반세기가 지난 뒤에야 다시 잡은 손 — 늦은 봄이 오래 남았다.',
-    late: '이혼을 돌이킨 늦은 화해 — 오래된 식탁에 다시 두 그릇이 놓였다.',
-    cold: '성공은 했지만, 마지막 밤 식탁엔 늘 한 사람이 비어 있었다.',
+    haero: '첫사랑 ' + pw + ' 끝까지 손을 잡고 ' + st.age + '년을 함께 걸었다.',
+    reunion: '반세기가 지난 뒤에야 ' + pw + ' 다시 잡은 손 — 늦은 봄이 오래 남았다.',
+    late: '이혼을 돌이킨 늦은 화해 — 오래된 식탁에 ' + pw + ' 다시 두 그릇이 놓였다.',
+    cold: '성공은 했지만, 마지막 밤 식탁엔 늘 ' + pw + '의 침묵만 남았다.',
     alone_ok: '사랑 없이도 인생은 충분히 넓었다. 혼자의 계절을 다 채웠다.',
-    remarried: '한 번의 이별 끝에 새 가족을 만나 다시 웃는 법을 배웠다.',
-    married: '한 사람과 오래 결혼 생활을 이어 갔다.',
-    divorced: '한때 한 가족이었던 사람과 다른 길을 걸었다.',
-    dating: '끝내 마음을 정하지 못한 채, 곁에 사람을 두고 살았다.',
-    broken: '이별의 상처를 안고 각자의 계절로 흩어졌다.',
-    firstlove: '첫사랑의 기억 하나를 평생의 책갈피로 남겼다.',
+    remarried: '한 번의 이별 끝에 ' + po + ' 만나 새 가족을 이루고 다시 웃는 법을 배웠다.',
+    married: pw + ' 오래 결혼 생활을 이어 갔다.',
+    divorced: '한때 한 가족이었던 ' + pw + ' 다른 길을 걸었다.',
+    dating: '끝내 마음을 정하지 못한 채, ' + pn + ' 곁에 사람을 두고 살았다.',
+    broken: '이별의 상처를 안고 ' + pw + ' 각자의 계절로 흩어졌다.',
+    firstlove: '첫사랑 ' + pn + '의 기억 하나를 평생의 책갈피로 남겼다.',
     none: '사랑은 오지 않았고, 그 시간 내내 자신과 살았다.'
   }[le];
-  var sum3 = st.age + '세에 눈을 감았다. 자산 ' + fmtMoney(st.money) + ', 행복 ' + st.stats.happy + '. 남은 것은 ' + (st.goalStage >= 4 ? '‘' + msOf(st)[st.goalStage - 1].n + '’이라는 이름' : (le === 'haero' || le === 'late' ? '곁에 있던 손 하나' : '지나온 장면들')) + '이다.';
+  var sum3 = st.age + '세에 눈을 감았다. 자산 ' + fmtMoney(st.money).replace(' 원', '\u00A0원') + ', 행복 ' + st.stats.happy + '. 남은 것은 ' + (st.goalStage >= 4 ? '‘' + msOf(st)[st.goalStage - 1].n + '’이라는 이름' : (le === 'haero' || le === 'late' ? '곁에 있던 손 하나' : '지나온 장면들')) + '이다.';
   var pts = 1 + st.goalStage + (grade === 'S+' ? 1 : 0);
-  st.result = { grade: grade, score: Math.round(score), title: title, summary: [sum1, sum2, sum3], pts: pts, loveEnding: le, deathAge: st.age, cause: st.stats.body <= 0 ? '건강' : '노환' };
+  /* v15: 인생 회고록 — 가장 빛났던/아팠던 순간(없으면 잔잔한 삶의 여운) · 스무 살의 나에게 보내는 편지 · 곁을 지킨 사람 */
+  var bestM = st.bestMoment, hardM = st.hardestMoment, smooth = !hardM;
+  if (!bestM) bestM = { age: null, title: '잔잔한 웃음', line: '특별한 사건 없이도, 웃는 날이 웃지 못한 날보다 많았다.' };
+  if (!hardM) hardM = { age: null, title: '잔잔한 세월', line: '큰 파도 없이 흘러간 세월 — 그 평온이 이번 생의 큰 복이었다.' };
+  var moments = {
+    best: { age: bestM.age, title: bestM.title, line: bestM.line },
+    hard: { age: hardM.age, title: hardM.title, line: hardM.line },
+    smooth: smooth, letter: memoirLetter(st, le), partner: pn, partnerLine: memoirPartnerLine(st, le)
+  };
+  st.result = { grade: grade, score: Math.round(score), title: title, summary: [sum1, sum2, sum3], pts: pts, loveEnding: le, deathAge: st.age, cause: st.stats.body <= 0 ? '건강' : '노환', moments: moments };
   // 전생 포인트 지급 · 최고 기록
   meta.pts += pts; saveMeta();
   if (!meta.best || score > meta.best.score) { meta.best = { grade: grade, title: title, score: Math.round(score) }; saveMeta(); }
@@ -2209,6 +2376,26 @@ function compareHTML(A, B, full) {
     '</div>';
 }
 
+/* ───────── v15: 인생 회고록 카드 — 잔잔한 이력서 요약 대신 세 개의 영화 챕터 ───────── */
+function memoirHTML(r) {
+  var m = r.moments || {};
+  var b = m.best || { age: null, title: '잔잔한 웃음', line: '특별한 사건 없이도, 웃는 날이 웃지 못한 날보다 많았다.' };
+  var h = m.hard || { age: null, title: '잔잔한 세월', line: '큰 파도 없이 흘러간 세월 — 그 평온이 이번 생의 큰 복이었다.' };
+  var bAge = (b.age != null) ? '<b>' + b.age + '세</b> · ' : '';
+  var hAge = (h.age != null) ? '<b>' + h.age + '세</b> · ' : '';
+  var letter = m.letter || memoirLetter(st, r.loveEnding);
+  var pline = m.partnerLine || memoirPartnerLine(st, r.loveEnding);
+  var close = (r.summary && r.summary[2]) ? r.summary[2] : '';
+  return '<div class="rep-sum rep-memoir" id="repMemoir">' +
+    '<div class="mem-top"><span class="mem-kicker">✦ 인생 회고록</span><span class="mem-sub">이번 생, 나의 이야기</span></div>' +
+    '<p class="mem-oneline">' + escHtml(r.summary && r.summary[0] || '') + '</p>' +
+    '<div class="mem-beat mb-best"><div class="mb-h">✨ 가장 빛났던 순간</div><div class="mb-a">' + bAge + escHtml(b.title) + '</div><p class="mb-l">' + escHtml(b.line) + '</p></div>' +
+    '<div class="mem-beat mb-hard"><div class="mb-h">🌧️ 가장 아팠던 순간</div><div class="mb-a">' + hAge + escHtml(h.title) + '</div><p class="mb-l">' + escHtml(h.line) + '</p></div>' +
+    '<div class="mem-letter"><div class="ml-h">💌 ' + r.deathAge + '세의 내가, 스무 살의 나에게</div><blockquote class="ml-q">“' + escHtml(letter) + '”</blockquote></div>' +
+    '<div class="mem-partner">🕊️ ' + escHtml(pline) + '</div>' +
+    (close ? '<div class="mem-close">' + escHtml(close) + '</div>' : '') +
+    '</div>';
+}
 /* ───────── 성적표 렌더 ───────── */
 function renderReport() {
   var r = st.result, box = $('repScroll');
@@ -2216,21 +2403,26 @@ function renderReport() {
   BGM.setMood('nostalgia', { reason: 'report' });   // 성적표(엔딩) — 아련한 무드
   var gcls = /^(S|A)/.test(r.grade) ? '' : /^B/.test(r.grade) ? 'g2' : /^[CD]/.test(r.grade) ? 'g3' : 'g4';
   var html = '';
-  // v10: 성적표 히어로 클립 — 5/5 완주 직업 또는 사랑 결말 클립 한 장면(실패·오프라인이면 아예 그리지 않는다)
-  var rclip = clipReduced() ? '' : clipForReport(st);
-  if (rclip) {
-    var rcm = CLIP_META[rclip] || {};
-    html += '<div class="rep-clip" id="repClip" data-clip="' + rclip + '">' +
-      '<video id="repClipVideo" src="' + CLIP_DIR + rclip + '.mp4" poster="' + CLIP_DIR + rclip + '.jpg" muted loop playsinline autoplay preload="none" disablepictureinpicture></video>' +
-      '<div class="clip-vig"></div>' +
-      '<div class="rc-cap"><b>이번 생의 한 장면</b><span>' + (rcm.line || '') + '</span></div>' +
-      '<button class="clip-skip" id="repClipSkip" type="button" aria-label="영상 건너뛰기">건너뛰기 ›</button></div>';
+  // v15: 성적표 히어로 — 성별에 맞는 수채화 컷(여성 red carpet actor_f · doctor_f · ceo_f / 남성 athlete_m …)이 있으면 한 장,
+  //      없으면 직업 클립 영상. 정착된 성적표 화면이라 「건너뛰기」 버튼은 두지 않는다(컷신 재생 중에만 있던 버튼).
+  var hero = clipReduced() ? null : reportHeroFor(st);
+  if (hero) {
+    html += '<div class="rep-clip" id="repClip" data-clip="' + hero.key + '"' + (hero.still ? ' data-still="' + hero.still + '"' : '') + '>' +
+      (hero.video
+        ? '<video id="repClipVideo" src="' + hero.url + '" poster="' + hero.poster + '" muted loop playsinline autoplay preload="none" disablepictureinpicture></video>'
+        : '<img id="repClipImg" src="' + hero.url + '" alt="" class="rep-still">') +
+      '<div class="rc-scrim"></div>' +
+      '<div class="rc-cap"><b>이번 생의 한 장면</b><span>' + (hero.line || '') + '</span></div></div>';
   }
   html += '<div class="rep-head"><div class="rep-death">' + (r.cause === '건강' ? '건강이 멎어' : '긴 생을 마치고') + ' · ' + (st.gender === 'm' ? '남자' : '여자') + '</div><div class="rep-age">향년 ' + r.deathAge + '세</div><span class="stamp st-ink rep-stamp">사망</span></div>';
   html += '<div class="rep-main"><div class="grade-box ' + gcls + '">' + r.grade + '</div><div class="rep-title"><div class="lb">TITLE · 칭호</div><h2>' + r.title + '</h2><div class="sc">인생 점수 ' + r.score + ' · ' + g.emoji + ' ' + g.name + ' ' + st.goalStage + '/5 · ' + TIERS[st.tier].emoji + ' ' + TIERS[st.tier].name + ' 출신' + (st.switched ? ' · 진로 전환' : '') + '</div></div></div>';
-  html += '<div class="rep-sum">' + r.summary.map(function (l) { return '<p>' + l + '</p>'; }).join('') + '</div>';
+  html += memoirHTML(r);
   html += '<div class="rep-grid">' + ['iq', 'charm', 'body', 'happy'].map(function (k) { return '<div class="st"><span>' + STATN[k] + '</span><b>' + st.stats[k] + '</b></div>'; }).join('') + '</div>';
-  html += '<div class="rep-meta"><span>자산 <b>' + fmtMoney(st.money) + '</b></span><span>' + (st.gender === 'm' ? '남자' : '여자') + ' · ' + STARTS[st.startAge].label.split(' ')[0] + '부터 · 전생 기억 ✦' + (Object.keys(meta.owned).length) + '</span><span>연대 <b>' + st.log.length + '장면</b></span></div>';
+  html += '<div class="rep-meta">' +
+    '<div class="rm"><span class="rm-k">자산</span><b class="rm-v">' + fmtMoneyCompact(st.money) + '</b></div>' +
+    '<div class="rm"><span class="rm-k">' + (st.gender === 'm' ? '남자' : '여자') + ' · ' + STARTS[st.startAge].label.split(' ')[0] + '부터</span><b class="rm-v">전생 기억 ✦' + (Object.keys(meta.owned).length) + '</b></div>' +
+    '<div class="rm"><span class="rm-k">연대</span><b class="rm-v">' + st.log.length + '장면</b></div>' +
+    '</div>';
   html += '<div class="rep-pts">✦ 전생 포인트 +' + r.pts + ' <span style="font-size:11.5px;font-weight:700;color:var(--goldD)">(보유 ' + meta.pts + ')</span></div>';
 
   // 연대표
@@ -2280,16 +2472,16 @@ function renderReport() {
   box.innerHTML = html;
   box.scrollTop = 0;
 
-  // v10 성적표 히어로 클립 — 자동 재생(무음 반복) · 로드 실패 시 조용히 제거 · 「건너뛰기」는 카드만 접는다
+  // v15 성적표 히어로 — 영상이면 자동 재생(무음 반복) · 삽화면 그대로 · 로드 실패 시 조용히 제거 · 「건너뛰기」 버튼 없음
   if ($('repClip')) {
     (function () {
-      var box = $('repClip'), rv = $('repClipVideo'), rsk = $('repClipSkip');
+      var box = $('repClip'), rv = $('repClipVideo'), ri = $('repClipImg');
       var drop = function () { if (box && box.parentNode) box.parentNode.removeChild(box); };
       if (rv) {
-        rv.onerror = function () { S.clipFail[rclip] = 1; drop(); };
+        rv.onerror = function () { S.clipFail[hero.key] = 1; drop(); };
         try { rv.muted = true; var rp = rv.play(); if (rp && rp.catch) rp.catch(function () { }); } catch (e) { }
       }
-      if (rsk) rsk.addEventListener('click', drop);
+      if (ri) ri.onerror = function () { drop(); };
     })();
   }
 
@@ -2586,9 +2778,16 @@ function init() {
       KEYS: CLIP_KEYS, META: CLIP_META, GOAL: GOAL_CLIP, GATE: GATE_CLIP_GI, EVENTS: EVENT_CLIP, MS: CLIP_MS, DIR: CLIP_DIR,
       show: showClip, hide: hideClip,
       forLove: function (id, idx) { return loveClipFor(LIFE_LOVE.filter(function (x) { return x.id === id; })[0], idx); },
-      forGate: clipForGate, forReport: clipForReport,
+      forGate: clipForGate, forReport: clipForReport, reportHero: reportHeroFor, stillFor: clipStillFor,
+      GENDER: CLIP_GENDER, SCENE_GENDER: SCENE_GENDER, scenePath: scenePath,
       get state() { return S.clip; }, get last() { return S.lastClip; }, get fail() { return S.clipFail; }, get reduced() { return clipReduced(); }
     },
+    /* v15: 인생 회고록 · 성별 맞춤 삽화 · 동반자 이름 */
+    memoir: {
+      LETTERS: memoirLetter, PARTNER_LINES: memoirPartnerLine, partnerNameOf: partnerNameOf, partnerNames: PARTNER_NAMES,
+      get moments() { return st && st.result ? st.result.moments : null; }, get best() { return st ? st.bestMoment : null; }, get hardest() { return st ? st.hardestMoment : null; }
+    },
+    fmtMoneyCompact: fmtMoneyCompact, hasBatchim: hasBatchim,
     pause: function () { try { BGM.pause(); } catch (e) { } TITLE_VID.pause(); },
     resume: function () { try { BGM.resume(); } catch (e) { } if (S.screen === 'title') TITLE_VID.play(); },
     titleVideo: { play: function () { TITLE_VID.play(); }, pause: function () { TITLE_VID.pause(); }, state: function () { return TITLE_VID.state(); } },

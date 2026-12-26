@@ -11,7 +11,7 @@
   C. 감정별 터치음(Web Audio) — SFX 모듈 표면(또로롱·띠링·하강음·틱·종이·컷신·엔딩)
      · 데이터 전체 감정 매핑 자동 검증(EV 120·LOVE 15·SPECIAL·관문·전환) · 알려진 선택지 기대값 대조
      · 음소거 토글(SFX.isMuted·meta.sound) → 소리 미생성 · 실제 플레이에서 선택 탭 → 재생 로그가 기대 감정과 일치
-     · 관문 합격 → 또로롱 / 불합격 → 하강음 · 서비스워커 캐시 life-2nd-v14 · js ?v=14 캐시 우회
+     · 관문 합격 → 또로롱 / 불합격 → 하강음 · 서비스워커 캐시 life-2nd-v15 · js ?v=15 캐시 우회 (v15: 성별 맞춤 엔딩·인생 회고록)
      · 효과음 10종 모두 0.45초 이하로 짧고 또렷(또로롱·띠링·하강음 0.42~0.43초)
   D. ↩ 되돌리기(직전 선택으로) — 상단 홈 옆 버튼 · 빈 스택 비활성 · 결과/다음 이벤트 화면에서 복구 · 연속 2회 · 관문(목표 단계)·사랑 상태 복구 · 20턴 상한 · 새 인생 초기화
      · 스탯·자산·나이·연대기·사랑·인연·초상·삽화·선택지 전부 직전 화면과 일치 · 터치음 page
@@ -432,10 +432,12 @@ def run_main(br):
     check("① 대통령: 등급·칭호 생성", bool(rep1["grade"]) and bool(rep1["title"]), rep1["title"])
     pg.wait_for_timeout(500)
     shot(pg, "06-report.png")
-    reps = pg.inner_text(".rep-sum")
+    reps = pg.inner_text(".rep-memoir")
     import re as _re
-    check("성적표 세 줄 요약: 자산 '만 원' 표기 정상('만만 원' 없음)",
-          ("만만" not in reps and _re.search(r"자산 (?:\d+억 )?\d[\d,]*만 원,", reps) is not None), reps.replace("\n", " ")[-120:])
+    summ3 = pg.evaluate("window.__LIFE.result.summary[2]")
+    check("v15 성적표 인생 회고록 카드: 자산 '만 원' 표기 정상('만만 원' 없음) · 세 개의 챕터(빛났던 순간·아팠던 순간·스무 살의 나에게) 렌더",
+          ("만만" not in reps and "만만" not in summ3 and _re.search(r"자산 (?:\d+억 )?\d[\d,]*만\u00a0원,", summ3) is not None
+           and all(x in reps for x in ["가장 빛났던 순간", "가장 아팠던 순간", "스무 살의 나에게"])), reps.replace("\n", " ")[-160:])
     check("성적표 이미지 로드", not imgs_ok(pg), imgs_ok(pg))
     check("성적표 가로 넘침 0", not overflow(pg), overflow(pg))
     # PNG 저장 (Canvas)
@@ -607,7 +609,7 @@ def run_onestore(br):
     check("onestore: 훅 스크립트 <script>로 실행(OS.hooks) · 코드가 화면 텍스트로 노출되지 않음", pg.evaluate("!!(window.__onestore && window.__onestore.hooks && typeof window.__onestore.hooks.pause === 'function') && !document.body.innerText.includes('ONE store Web 상품 연동')"), pg.evaluate("document.body.innerText.slice(0,60)"))
     check("onestore: 감정별 터치음 모듈 로드(또로롱·띠링·하강음·틱)", pg.evaluate("!!(window.__LIFE.sfx && ['joy','ponder','sad','tap','page','stamp','ding','bell','hope','heartbeat','choice'].every(function(k){return typeof window.__LIFE.sfx[k]==='function';}))"))
     check("onestore: BGM 모듈 로드(4무드 적응형 배경음악)", pg.evaluate("!!(window.__LIFE.bgm && ['setMood','getMood','getState','setMuted','pause','resume','unlock'].every(function(k){return typeof window.__LIFE.bgm[k]==='function';}) && ['calm','bright','tense','nostalgia'].every(function(k){return !!window.__LIFE.bgm.MOODS[k];}))"))
-    check("onestore: 캐시 우회 ?v=14 스크립트(game.js·data_core) + 소프트 리미터", pg.evaluate("!!document.querySelector('script[src=\"js/game.js?v=14\"]') && !!document.querySelector('script[src=\"js/data_core.js?v=14\"]') && window.__LIFE.bgm.BASE >= 0.85 && !!window.__LIFE.bgm.LIMITER"))
+    check("onestore: 캐시 우회 ?v=15 스크립트(game.js·data_core) + 소프트 리미터", pg.evaluate("!!document.querySelector('script[src=\"js/game.js?v=15\"]') && !!document.querySelector('script[src=\"js/data_core.js?v=15\"]') && window.__LIFE.bgm.BASE >= 0.85 && !!window.__LIFE.bgm.LIMITER"))
     check("onestore: 또로롱 재생 호출 정상(true)", pg.evaluate("window.__LIFE.sfx.joy() === true && window.__LIFE.sfx.getLog().indexOf('joy') >= 0"))
     check("onestore: 타이틀 이미지 로드", not imgs_ok(pg), imgs_ok(pg))
     check("onestore: 가로 넘침 0", not overflow(pg), overflow(pg))
@@ -660,15 +662,15 @@ def run_audio(br):
       return names.filter(n => typeof S[n] !== 'function'); }""")
     check("SFX 모듈 노출(또로롱·띠링·하강음·틱·종이·컷신·엔딩 11종 함수)", missing == [], missing)
     # ── 2) 서비스워커 캐시 버전 ──
-    sw = pg.evaluate("""async () => { const r = await fetch('sw.js'); const t = await r.text(); return {status: r.status, cur: t.indexOf('life-2nd-v14') >= 0, old: /life-2nd-v(13|12|9)'/.test(t), skip: t.indexOf('skipWaiting') >= 0, claim: t.indexOf('clients.claim') >= 0, precacheClip: /CORE\s*=\s*\[[^\]]*clips/.test(t)}; }""")
-    check("서비스워커 캐시 버전 life-2nd-v14(v13·v12·v9 없음) · skipWaiting·clients.claim 포함 · 설치 프리캐시에 클립 없음", sw["status"] == 200 and sw["cur"] and not sw["old"] and sw["skip"] and sw["claim"] and not sw["precacheClip"], sw)
+    sw = pg.evaluate("""async () => { const r = await fetch('sw.js'); const t = await r.text(); return {status: r.status, cur: t.indexOf('life-2nd-v15') >= 0, old: /life-2nd-v(14|13|12|9)'/.test(t), skip: t.indexOf('skipWaiting') >= 0, claim: t.indexOf('clients.claim') >= 0, precacheClip: /CORE\s*=\s*\[[^\]]*clips/.test(t)}; }""")
+    check("서비스워커 캐시 버전 life-2nd-v15(v13·v12·v9 없음) · skipWaiting·clients.claim 포함 · 설치 프리캐시에 클립 없음", sw["status"] == 200 and sw["cur"] and not sw["old"] and sw["skip"] and sw["claim"] and not sw["precacheClip"], sw)
     cache = pg.evaluate("""async () => {
       const r = await fetch('index.html?qa=' + Date.now()); const t = await r.text();
       const js = [...document.scripts].map(s => s.getAttribute('src') || '').filter(x => x.indexOf('js/') === 0);
-      return { status: r.status, game: t.indexOf('js/game.js?v=14') >= 0, data: t.indexOf('js/data_core.js?v=14') >= 0, swreg: t.indexOf('sw.js?v=14') >= 0,
-        n: js.length, allv11: js.length >= 12 && js.every(x => /\\?v=14$/.test(x)), missing: js.filter(x => !/\\?v=14$/.test(x)) };
+      return { status: r.status, game: t.indexOf('js/game.js?v=15') >= 0, data: t.indexOf('js/data_core.js?v=15') >= 0, swreg: t.indexOf('sw.js?v=15') >= 0,
+        n: js.length, allv11: js.length >= 12 && js.every(x => /\\?v=15$/.test(x)), missing: js.filter(x => !/\\?v=15$/.test(x)) };
     }""")
-    check("캐시 우회: index.html의 모든 js 스크립트 ?v=14 · sw.js?v=14 등록(삼성브라우저 옛 game.js 캐시 무시)",
+    check("캐시 우회: index.html의 모든 js 스크립트 ?v=15 · sw.js?v=15 등록(삼성브라우저 옛 game.js 캐시 무시)",
           cache["status"] == 200 and cache["game"] and cache["data"] and cache["swreg"] and cache["allv11"], cache)
     # ── 3) 데이터 전체 감정 매핑(자동 검증) ──
     mapres = pg.evaluate("""() => {
@@ -1580,7 +1582,7 @@ def run_clips(br):
 
     # ── 3) HTTP 200 ──
     http_bad = []
-    for u in ["index.html", "js/game.js?v=14", "sw.js?v=14"] + [f"assets/clips/{k}.{e}" for k in CLIP_KEYS for e in ("mp4", "jpg")]:
+    for u in ["index.html", "js/game.js?v=15", "sw.js?v=15"] + [f"assets/clips/{k}.{e}" for k in CLIP_KEYS for e in ("mp4", "jpg")]:
         try:
             with urllib.request.urlopen(CLIP_BASE_URL + u, timeout=15) as r:
                 body = r.read()
@@ -1588,7 +1590,7 @@ def run_clips(br):
                     http_bad.append((u, r.status, len(body)))
         except Exception as e:
             http_bad.append((u, str(e)[:60]))
-    check(f"클립 mp4·jpg {len(CLIP_KEYS) * 2}개 + index.html · js/game.js?v=14 · sw.js?v=14 모두 HTTP 200(로컬 서버)",
+    check(f"클립 mp4·jpg {len(CLIP_KEYS) * 2}개 + index.html · js/game.js?v=15 · sw.js?v=15 모두 HTTP 200(로컬 서버)",
           not http_bad, http_bad[:3])
 
     # ── 4) 브라우저: 타이틀 경량 로드 · 매핑 ──
@@ -1795,9 +1797,14 @@ def run_clips(br):
     check("성적표 히어로 클립: 스크롤 맨 위 · 가로 넘침 0 · 문서 세로 넘침 없음(repScroll 안에서만 스크롤)",
           rep["scrollTop"] == 0 and not overflow(pg) and rep["docH"] <= rep["vh"] + 1, {k: rep[k] for k in ("scrollTop", "docH", "vh")})
     shot(pg, "26-report-clip-hero.png")
-    if pg.is_visible("#repClipSkip"):
-        pg.click("#repClipSkip"); pg.wait_for_timeout(150)
-    check("성적표 클립 「건너뛰기」 → 히어로 클립만 제거되고 성적표 그대로", pg.evaluate("!document.getElementById('repClip') && !!document.querySelector('.rep-title')"))
+    v15skip = pg.evaluate("""() => { const sk = document.getElementById('repClipSkip'); const anySkip = [...document.querySelectorAll('#scReport .clip-skip, #scReport button')].filter(b => /건너뛰기/.test(b.innerText || ''));
+      const s = document.querySelector('#repClip .rc-scrim'), cap = document.querySelector('#repClip .rc-cap');
+      return { skip: !!sk, n: anySkip.length, scrim: !!s, vig: !!document.querySelector('#repClip .clip-vig'), z: s ? getComputedStyle(s).zIndex : null, capZ: cap ? getComputedStyle(cap).zIndex : null,
+        bg: s ? getComputedStyle(s).backgroundImage : '', capColor: cap ? getComputedStyle(cap.querySelector('span')).color : '', shadow: cap ? getComputedStyle(cap.querySelector('span')).textShadow : '' }; }""")
+    check("v15 성적표: 정착된 성적표 화면에 「건너뛰기」 버튼 없음(컷신 재생 중에만) · 하단 스크림(.rc-scrim) 위에 캡션",
+          (not v15skip["skip"]) and v15skip["n"] == 0 and v15skip["scrim"] and v15skip["z"] == "1" and v15skip["capZ"] == "2" and "linear-gradient" in v15skip["bg"] and "rgba(16, 14, 12, 0.86)" in v15skip["bg"],
+          v15skip)
+    check("v15 성적표 캡션: 크림빛 글자 + 짙은 텍스트 그림자(밝은 수채화 위에서도 읽힘)", v15skip["capColor"] == "rgb(255, 249, 236)" and v15skip["shadow"] != "none", (v15skip["capColor"], v15skip["shadow"][:60]))
     check("콘솔 에러 0 (클립 구간)", len(errs) == 0, errs[:3])
     check("외부 요청 0 (클립 구간 — 영상·포스터 모두 로컬)", len(ext) == 0, ext[:3])
     check("HTTP 4xx/5xx 0건 (클립 구간 · mp4/jpg 전부 200)",
@@ -2018,9 +2025,11 @@ def run_v12_setup(br):
     errs, ext = wake(pg, MAIN)
     pg.evaluate("window.__LIFE.newLife({startAge: 30, tier: 'normal', goal: 'creator', gender: 'm'})"); pg.wait_for_timeout(950)
     cl = pg.evaluate(CLIP_STATE_JS)
-    check("v12 30세 유튜버·크리에이터 시작 → 「이번 생의 꿈」 신규 creator 클립 재생(mp4/jpg · muted · 720 폭)",
-          (not cl["hidden"]) and cl["key"] == "creator" and cl["src"] == "assets/clips/creator.mp4" and cl["poster"] == "assets/clips/creator.jpg"
-          and cl["muted"] is True and cl["paused"] is False and cl["t"] > 0.2 and cl["vw"] == 720, {k: cl[k] for k in ("hidden", "key", "src", "paused", "t", "vw")})
+    cl2 = pg.evaluate("""() => { const l = document.getElementById('clipLayer'), im = document.getElementById('clipImg');
+      return { still: l.dataset.still, imgHidden: im.classList.contains('hidden'), imgSrc: im.getAttribute('src'), imgOk: im.naturalWidth > 0, vsrc: document.getElementById('clipVideo').getAttribute('src') }; }""")
+    check("v12/v15 30세 유튜버·크리에이터 시작(남자) → 「이번 생의 꿈」 creator_m 수채화 컷 재생(성별 맞춤 · 남성 크리에이터 · 영상 대신 한 컷)",
+          (not cl["hidden"]) and cl["key"] == "creator" and cl2["still"] == "creator_m" and (not cl2["imgHidden"]) and cl2["imgSrc"] == "assets/clips/creator_m.jpg"
+          and cl2["imgOk"] and cl2["vsrc"] is None and cl["state"] and cl["state"]["played"] is True, {k: cl[k] for k in ("hidden", "key", "label")} | cl2)
     pg.click("#clipSkip"); pg.wait_for_timeout(250)
     info = pg.evaluate("({screen: window.__LIFE.screen, age: window.__LIFE.state.age, goal: window.__LIFE.state.goal, goalName: document.getElementById('goalName').textContent, goalMs: document.getElementById('goalMs').textContent, title: window.__LIFE.cur && window.__LIFE.cur.title, kind: window.__LIFE.cur && window.__LIFE.cur.extra.kind})")
     check("v12 30세 유튜버·크리에이터 플레이: 목표 🎥 유튜버 · 1/5 채널 개설 · 첫 영상 · 첫 화면 「서른의 기로」",
@@ -2424,10 +2433,10 @@ def run_v13(br):
         if fn == "index.html": idxtxt = body
         if fn == "onestore/index.html": ostxt = body
     check("v13 life/ 15개 파일(원본·원스토어·sw) 원문에 '식은 찌개' 0건", bad == [], bad)
-    v13_js = re.findall(r'<script src="js/[^"]+\?v=14"></script>', idxtxt)
-    check("v14 index.html: js 스크립트 12개 모두 ?v=14 · sw.js?v=14 등록 · ?v=13 없음", len(v13_js) == 12 and "?v=13" not in idxtxt and "sw.js?v=14" in idxtxt and "js/game.js?v=14" in idxtxt, (len(v13_js), len(re.findall(r"\?v=14", idxtxt))))
-    check("v14 sw.js: CACHE = life-2nd-v14 · life-2nd-v13 없음", "life-2nd-v14" in swtxt and "life-2nd-v13" not in swtxt)
-    check("v14 onestore/index.html: ?v=14 스크립트 · PWA 서비스워커 등록 없음(하위 경로 404 방지)", len(re.findall(r"\?v=14", ostxt)) == 12 and "?v=13" not in ostxt and "serviceWorker" not in ostxt, len(re.findall(r"\?v=14", ostxt)))
+    v13_js = re.findall(r'<script src="js/[^"]+\?v=15"></script>', idxtxt)
+    check("v15 index.html: js 스크립트 12개 모두 ?v=15 · sw.js?v=15 등록 · ?v=14 없음", len(v13_js) == 12 and "?v=14" not in idxtxt and "sw.js?v=15" in idxtxt and "js/game.js?v=15" in idxtxt, (len(v13_js), len(re.findall(r"\?v=15", idxtxt))))
+    check("v15 sw.js: CACHE = life-2nd-v15 · life-2nd-v14 없음", "life-2nd-v15" in swtxt and "life-2nd-v14" not in swtxt)
+    check("v15 onestore/index.html: ?v=15 스크립트 · PWA 서비스워커 등록 없음(하위 경로 404 방지)", len(re.findall(r"\?v=15", ostxt)) == 12 and "?v=14" not in ostxt and "serviceWorker" not in ostxt, len(re.findall(r"\?v=15", ostxt)))
 
     ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, service_workers="block")
     pg = ctx.new_page()
@@ -2550,12 +2559,12 @@ def run_v14(br):
     with urllib.request.urlopen(base + "index.html", timeout=15) as r: idxtxt = r.read().decode("utf-8")
     with urllib.request.urlopen(base + "sw.js", timeout=15) as r: swtxt = r.read().decode("utf-8")
     with urllib.request.urlopen(base + "onestore/index.html", timeout=15) as r: ostxt = r.read().decode("utf-8")
-    v14_js = re.findall(r'<script src="js/[^"]+\?v=14"></script>', idxtxt)
-    check("v14 index.html: js 12개 모두 ?v=14 · sw.js?v=14 등록 · ?v=13 잔존 0",
-          len(v14_js) == 12 and "sw.js?v=14" in idxtxt and "?v=13" not in idxtxt and "js/game.js?v=14" in idxtxt, (len(v14_js), len(re.findall(r"\?v=14", idxtxt))))
-    check("v14 sw.js: CACHE = life-2nd-v14 · life-2nd-v13 없음", "life-2nd-v14" in swtxt and "life-2nd-v13" not in swtxt)
-    check("v14 onestore/index.html: ?v=14 ×12 · 서비스워커 등록 없음 · ?v=13 없음",
-          len(re.findall(r"\?v=14", ostxt)) == 12 and "serviceWorker" not in ostxt and "?v=13" not in ostxt, len(re.findall(r"\?v=14", ostxt)))
+    v14_js = re.findall(r'<script src="js/[^"]+\?v=15"></script>', idxtxt)
+    check("v15 index.html: js 12개 모두 ?v=15 · sw.js?v=15 등록 · ?v=14 잔존 0",
+          len(v14_js) == 12 and "sw.js?v=15" in idxtxt and "?v=14" not in idxtxt and "js/game.js?v=15" in idxtxt, (len(v14_js), len(re.findall(r"\?v=15", idxtxt))))
+    check("v15 sw.js: CACHE = life-2nd-v15 · life-2nd-v14 없음", "life-2nd-v15" in swtxt and "life-2nd-v14" not in swtxt)
+    check("v15 onestore/index.html: ?v=15 ×12 · 서비스워커 등록 없음 · ?v=14 없음",
+          len(re.findall(r"\?v=15", ostxt)) == 12 and "serviceWorker" not in ostxt and "?v=14" not in ostxt, len(re.findall(r"\?v=15", ostxt)))
     vpath = os.path.join(ASSET_DIR, "clips", "first_love.mp4")
     vinfo = _ffprobe_json(vpath); vtypes = [s.get("codec_type") for s in vinfo.get("streams", [])]
     vsize = os.path.getsize(vpath); vdur = float(vinfo["format"]["duration"])
@@ -2792,6 +2801,305 @@ def run_v14(br):
     check("v14 전체 시뮬레이션 구간 콘솔 에러 0 · 외부 요청 0", len(errs4) == 0 and len(ext4) == 0, (errs4[:2], ext4[:2]))
     ctx4.close()
 
+def run_v15(br):
+    print("\n═══ M. v15 성별 맞춤 엔딩 · 인생 회고록 · 스크림·줄바꿈·건너뛰기 정리 ═══")
+    base = f"http://127.0.0.1:{PORT}/work/piggmong-games/life/"
+    from PIL import Image
+    import io
+
+    def snap(pg, fname):
+        shot(pg, fname)
+        shutil.copyfile(os.path.join(OUT, fname), os.path.join(WS, "downloads", fname))
+
+    def lum(rgb):
+        def ch(v):
+            v = v / 255.0
+            return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+        return 0.2126 * ch(rgb[0]) + 0.7152 * ch(rgb[1]) + 0.0722 * ch(rgb[2])
+
+    # ── M1) 새 성별 맞춤 수채화 컷 10장 — HTTP 200 · 규격 ──
+    new_assets = {"scene_star_f.jpg": (960, 540), "scene_work_f.jpg": (960, 540), "scene_doctor_f.jpg": (960, 540), "scene_senior_f.jpg": (960, 540),
+                  "clips/actor_f.jpg": (720, 406), "clips/doctor_f.jpg": (720, 406), "clips/ceo_f.jpg": (720, 406),
+                  "clips/athlete_m.jpg": (720, 406), "clips/creator_m.jpg": (720, 406), "clips/idol_m.jpg": (720, 406)}
+    bad_assets, dims = [], {}
+    for fn, size in new_assets.items():
+        try:
+            with urllib.request.urlopen(base + "assets/" + fn, timeout=15) as r:
+                body = r.read()
+            im = Image.open(io.BytesIO(body)); dims[fn] = im.size
+            if im.size != size or len(body) < 15000: bad_assets.append(f"{fn}:{im.size}:{len(body)}")
+        except Exception as e:
+            bad_assets.append(f"{fn}:{e}")
+    check("v15 성별 맞춤 수채화 컷 10장(여성 red carpet·office·doctor·senior / 남성 athlete·creator·idol) HTTP 200 · 규격 960×540·720×406", bad_assets == [], bad_assets)
+
+    with urllib.request.urlopen(base + "index.html", timeout=15) as r: idxtxt = r.read().decode("utf-8")
+    check("v15 index.html: 성적표 「건너뛰기」 버튼(#repClipSkip) 완전 삭제 · 하단 스크림(.rc-scrim) 마크업·CSS 존재",
+          "repClipSkip" not in idxtxt and ".rc-scrim" in idxtxt and "rc-cap" in idxtxt, ("repClipSkip" in idxtxt))
+
+    ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, service_workers="block")
+    pg = ctx.new_page()
+    errs, ext = wake(pg, MAIN)
+
+    # ── M2) 성별 맞춤 매핑(단위) ──
+    mp = pg.evaluate("""() => { const C = window.__LIFE.clip;
+      const hero = (g, goal, le) => C.reportHero({ gender: g, goal: goal, goalStage: 5, result: { loveEnding: le || 'none' } });
+      const pk = (o) => o ? { key: o.key, still: o.still, video: o.video, url: o.url } : null;
+      return {
+        sf: pk(hero('f', 'star')), sm: pk(hero('m', 'star')), df: pk(hero('f', 'doc')), dm: pk(hero('m', 'doc')),
+        cf: pk(hero('f', 'ceo')), cm: pk(hero('m', 'ceo')), af: pk(hero('f', 'athlete')), am: pk(hero('m', 'athlete')),
+        crf: pk(hero('f', 'creator')), crm: pk(hero('m', 'creator')), idf: pk(hero('f', 'idol')), idm: pk(hero('m', 'idol')),
+        rec: pk(hero('f', 'free', 'haero')),
+        paths: { starF: C.scenePath('star', 'f'), starM: C.scenePath('star', 'm'), workF: C.scenePath('work', 'f'), workM: C.scenePath('work', 'm'),
+          docF: C.scenePath('doctor', 'f'), docM: C.scenePath('doctor', 'm'), senF: C.scenePath('senior', 'f'), senM: C.scenePath('senior', 'm'), loveF: C.scenePath('love', 'f') },
+        cg: C.GENDER, sg: C.SCENE_GENDER
+      }; }""")
+    h = mp
+    check("v15 성적표 히어로(여자): 톱배우 5/5 → actor_f 수채화 컷(영상 아님) · 의사 → doctor_f · 재벌 → ceo_f",
+          h["sf"]["still"] == "actor_f" and h["sf"]["video"] is False and h["sf"]["url"] == "assets/clips/actor_f.jpg" and h["sf"]["key"] == "actor"
+          and h["df"]["still"] == "doctor_f" and h["df"]["video"] is False and h["cf"]["still"] == "ceo_f" and h["cf"]["video"] is False,
+          {k: h[k] for k in ("sf", "df", "cf")})
+    check("v15 성적표 히어로(남자): 톱배우 → actor.mp4 그대로 · 의사 → doctor.mp4 · 재벌 → ceo.mp4 (남성 뒷모습과 일치)",
+          h["sm"]["video"] is True and h["sm"]["url"] == "assets/clips/actor.mp4" and h["sm"]["still"] == ""
+          and h["dm"]["video"] is True and h["dm"]["url"] == "assets/clips/doctor.mp4" and h["cm"]["video"] is True and h["cm"]["url"] == "assets/clips/ceo.mp4",
+          {k: h[k] for k in ("sm", "dm", "cm")})
+    check("v15 성적표 히어로(남자 플레이): athlete→athlete_m · creator→creator_m · idol→idol_m 수채화 컷 · 여자 플레이는 원래 영상",
+          h["am"]["still"] == "athlete_m" and h["am"]["video"] is False and h["crm"]["still"] == "creator_m" and h["idm"]["still"] == "idol_m"
+          and h["af"]["video"] is True and h["crf"]["video"] is True and h["idf"]["video"] is True,
+          {k: h[k] for k in ("af", "am", "crf", "crm", "idf", "idm")})
+    check("v15 사랑 결말 히어로(커플 삽화)는 성별 무관 그대로: 해로 → reconcile 영상",
+          h["rec"]["key"] == "reconcile" and h["rec"]["video"] is True and h["rec"]["url"] == "assets/clips/reconcile.mp4", h["rec"])
+    check("v15 장면 성별 경로: star/work/doctor/senior 여자 → scene_*_f.jpg · 남자 → scene_*.jpg · love 는 공통",
+          h["paths"]["starF"] == "assets/scene_star_f.jpg" and h["paths"]["starM"] == "assets/scene_star.jpg"
+          and h["paths"]["workF"] == "assets/scene_work_f.jpg" and h["paths"]["workM"] == "assets/scene_work.jpg"
+          and h["paths"]["docF"] == "assets/scene_doctor_f.jpg" and h["paths"]["docM"] == "assets/scene_doctor.jpg"
+          and h["paths"]["senF"] == "assets/scene_senior_f.jpg" and h["paths"]["senM"] == "assets/scene_senior.jpg"
+          and h["paths"]["loveF"] == "assets/scene_love.jpg", h["paths"])
+
+    # ── M3) 플레이 장면이 실제로 성별 컷으로 바뀌는가 ──
+    def scene_srcs(page):
+        return page.evaluate("""() => { const a = document.getElementById('sceneA'), b = document.getElementById('sceneB');
+          return { srcs: [a.getAttribute('src'), b.getAttribute('src')], ok: (a.naturalWidth > 0 || b.naturalWidth > 0) }; }""")
+
+    pg.evaluate("window.__LIFE.newLife({gender: 'f', startAge: 30, tier: 'normal', goal: 'star'})"); pg.wait_for_timeout(500)
+    if pg.evaluate("!document.getElementById('clipLayer').classList.contains('hidden')"): pg.click("#clipSkip"); pg.wait_for_timeout(200)
+    s0 = scene_srcs(pg)
+    check("v15 여자 플레이 30세 시작(서른의 기로 · work 장면) → 여성 office 컷 scene_work_f.jpg", "assets/scene_work_f.jpg" in s0["srcs"] and s0["ok"], s0)
+    pg.evaluate("window.__LIFE.debug.openGate('star', 0)"); pg.wait_for_timeout(1000)
+    s1 = scene_srcs(pg)
+    check("v15 여자 플레이 톱배우 관문(star 장면) → 여성 red carpet 컷 scene_star_f.jpg (남성 뒷모습 컷 아님)", "assets/scene_star_f.jpg" in s1["srcs"] and "assets/scene_star.jpg" not in s1["srcs"] and s1["ok"], s1)
+    pg.evaluate("window.__LIFE.debug.openEvent('s01')"); pg.wait_for_timeout(1000)
+    s2 = scene_srcs(pg)
+    check("v15 여자 플레이 노년 이벤트(senior 장면) → 여성 벤치 컷 scene_senior_f.jpg", "assets/scene_senior_f.jpg" in s2["srcs"] and s2["ok"], s2)
+    pg.evaluate("window.__LIFE.debug.openGate('doc', 0)"); pg.wait_for_timeout(1000)
+    s3 = scene_srcs(pg)
+    check("v15 여자 플레이 의사 관문(doctor 장면) → 여성 흰 가운 컷 scene_doctor_f.jpg", "assets/scene_doctor_f.jpg" in s3["srcs"] and s3["ok"], s3)
+
+    pg.evaluate("window.__LIFE.newLife({gender: 'm', startAge: 30, tier: 'normal', goal: 'star'})"); pg.wait_for_timeout(500)
+    if pg.evaluate("!document.getElementById('clipLayer').classList.contains('hidden')"): pg.click("#clipSkip"); pg.wait_for_timeout(200)
+    sm0 = scene_srcs(pg)
+    pg.evaluate("window.__LIFE.debug.openGate('star', 0)"); pg.wait_for_timeout(1000)
+    sm1 = scene_srcs(pg)
+    check("v15 남자 플레이: work → scene_work.jpg · star → scene_star.jpg (기존 남성 컷 유지)",
+          "assets/scene_work.jpg" in sm0["srcs"] and "assets/scene_star.jpg" in sm1["srcs"] and "scene_star_f" not in str(sm1["srcs"]), (sm0, sm1))
+
+    # ── M4) 플레이 클립 레이어 — 여자 톱배우 정점 관문 → actor_f 정적 수채화 클립 ──
+    pg.evaluate("window.__LIFE.newLife({gender: 'f', startAge: 30, tier: 'normal', goal: 'star'})"); pg.wait_for_timeout(400)
+    if pg.evaluate("!document.getElementById('clipLayer').classList.contains('hidden')"): pg.click("#clipSkip"); pg.wait_for_timeout(200)
+    pg.evaluate("window.__LIFE.debug.openGate('star', 4); window.__LIFE.debug.winNextGate()"); pg.wait_for_timeout(200)
+    pg.locator(".choice").nth(0).click()
+    pg.wait_for_timeout(700); pg.evaluate("window.__LIFE.skipCut && window.__LIFE.skipCut()")
+    for _ in range(40):
+        if pg.evaluate("!document.getElementById('clipLayer').classList.contains('hidden')"): break
+        pg.wait_for_timeout(100)
+    cl = pg.evaluate("""() => { const l = document.getElementById('clipLayer'), v = document.getElementById('clipVideo'), im = document.getElementById('clipImg');
+      const cs = window.__LIFE.clip.state, hp = document.getElementById('hpScene').style.backgroundImage;
+      return { hidden: l.classList.contains('hidden'), data: l.dataset.clip, still: l.dataset.still, imgHidden: im.classList.contains('hidden'),
+        imgSrc: im.getAttribute('src'), imgOk: im.naturalWidth > 0, vsrc: v.getAttribute('src'), state: cs && { key: cs.key, alt: cs.alt, still: cs.still, played: cs.played }, hp }; }""")
+    check("v15 여자 톱배우 정점 클립: 영상 대신 actor_f 수채화 한 컷(clipLayer.data-still=actor_f · clipImg 로드 · actor.mp4 요청 안 함)",
+          (not cl["hidden"]) and cl["data"] == "actor" and cl["still"] == "actor_f" and (not cl["imgHidden"]) and cl["imgSrc"] == "assets/clips/actor_f.jpg"
+          and cl["imgOk"] and cl["vsrc"] is None and cl["state"] and cl["state"]["still"] is True and cl["state"]["alt"] == "actor_f"
+          and "scene_star_f.jpg" in (cl["hp"] or ""), {k: cl[k] for k in ("hidden", "data", "still", "imgHidden", "imgSrc", "imgOk", "vsrc", "state")})
+    pg.wait_for_timeout(450); pg.evaluate("document.getElementById('toast').innerHTML = ''")
+    snap(pg, "life-v15-clip-still-female.png")
+    pg.wait_for_timeout(250)
+    if pg.evaluate("!document.getElementById('clipLayer').classList.contains('hidden')"): pg.click("#clipSkip"); pg.wait_for_timeout(200)
+
+    pg.evaluate("window.__LIFE.newLife({gender: 'm', startAge: 30, tier: 'normal', goal: 'star'})"); pg.wait_for_timeout(400)
+    if pg.evaluate("!document.getElementById('clipLayer').classList.contains('hidden')"): pg.click("#clipSkip"); pg.wait_for_timeout(200)
+    pg.evaluate("window.__LIFE.debug.openGate('star', 4); window.__LIFE.debug.winNextGate()"); pg.wait_for_timeout(200)
+    pg.locator(".choice").nth(0).click()
+    pg.wait_for_timeout(700); pg.evaluate("window.__LIFE.skipCut && window.__LIFE.skipCut()")
+    for _ in range(40):
+        if pg.evaluate("!document.getElementById('clipLayer').classList.contains('hidden')"): break
+        pg.wait_for_timeout(100)
+    clm = pg.evaluate("""() => { const l = document.getElementById('clipLayer'), v = document.getElementById('clipVideo'), im = document.getElementById('clipImg');
+      return { hidden: l.classList.contains('hidden'), still: l.dataset.still, imgHidden: im.classList.contains('hidden'), vsrc: v.getAttribute('src'), vw: v.videoWidth, t: v.currentTime }; }""")
+    check("v15 남자 톱배우 정점 클립: 기존 actor.mp4 영상 재생 그대로(clipImg 숨김)",
+          (not clm["hidden"]) and clm["still"] == "" and clm["imgHidden"] and clm["vsrc"] == "assets/clips/actor.mp4", clm)
+    pg.wait_for_timeout(300)
+    if pg.evaluate("!document.getElementById('clipLayer').classList.contains('hidden')"): pg.click("#clipSkip"); pg.wait_for_timeout(200)
+
+    # ── M5) 회고록 기록 자동 누적 · 되돌리기 스냅샷 ──
+    pg.evaluate("window.__LIFE.newLife({gender: 'f', startAge: 30, tier: 'normal', goal: 'star'})"); pg.wait_for_timeout(400)
+    if pg.evaluate("!document.getElementById('clipLayer').classList.contains('hidden')"): pg.click("#clipSkip"); pg.wait_for_timeout(200)
+    pn = pg.evaluate("({name: window.__LIFE.state.partnerName, pool: window.__LIFE.memoir.partnerNames.f})")
+    check("v15 인생 시작 때 동반자 이름 부여: 여자 플레이 partnerName ∈ {지훈·현우·민수·도현·성민}",
+          pn["name"] in pn["pool"], pn)
+    pg.evaluate("window.__LIFE.debug.openGate('star', 0); window.__LIFE.debug.winNextGate()"); pg.wait_for_timeout(200)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(500)
+    pg.evaluate("window.__LIFE.skipCut && window.__LIFE.skipCut()"); pg.wait_for_timeout(300)
+    m1 = pg.evaluate("({b: window.__LIFE.state.bestMoment, h: window.__LIFE.state.hardestMoment, undo: window.__LIFE.undoDepth, phase: window.__LIFE.phase, age: window.__LIFE.state.age})")
+    check("v15 가장 빛났던 순간 자동 기록: 관문 합격 → {age, title, line} · 되돌리기 스냅샷에 함께 보관",
+          bool(m1["b"]) and m1["b"]["age"] == 30 and m1["b"]["title"] == "연극부 · 단편" and len(m1["b"]["line"]) > 6 and m1["h"] is None and m1["undo"] >= 1, m1)
+    pg.evaluate("window.__LIFE.undo()"); pg.wait_for_timeout(250)
+    mu = pg.evaluate("({b: window.__LIFE.state.bestMoment, screen: window.__LIFE.screen, phase: window.__LIFE.phase, title: window.__LIFE.cur && window.__LIFE.cur.title})")
+    check("v15 되돌리기: 선택 전 스냅샷으로 bestMoment 까지 함께 복원(관문 선택지 화면으로)",
+          mu["b"] is None and mu["screen"] == "play" and mu["phase"] == "event" and mu["title"] == "연극부 · 단편", mu)
+    pg.evaluate("window.__LIFE.debug.winNextGate()"); pg.wait_for_timeout(100)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(500)
+    pg.evaluate("window.__LIFE.skipCut && window.__LIFE.skipCut()"); pg.wait_for_timeout(300)
+    pg.evaluate("window.__LIFE.debug.openGate('star', 1); window.__LIFE.debug.failNextGate()"); pg.wait_for_timeout(200)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(400)
+    m2 = pg.evaluate("({b: window.__LIFE.state.bestMoment, h: window.__LIFE.state.hardestMoment, phase: window.__LIFE.phase, good: window.__LIFE.result && window.__LIFE.result.good})")
+    check("v15 가장 아팠던 순간 자동 기록: 관문 불합격 → {age, title, line}",
+          bool(m2["h"]) and m2["h"]["age"] == 30 and m2["h"]["title"] == "오디션 합격" and len(m2["h"]["line"]) > 6 and m2["phase"] == "result" and m2["good"] is False, m2)
+
+    # ── M6) 사용자 캡처 재현 — 여자 톱배우 5/5 · 88세 엔딩 성적표 ──
+    pg.evaluate("""() => { const L = window.__LIFE;
+      L.newLife({ gender: 'f', startAge: 30, tier: 'normal', goal: 'star' });
+      const s = L.state; s.goalStage = 5; s.gateCursor = 5; s.age = 88; s.deathAge = 88;
+      s.rel.spouse = { name: '지훈', memo: '배우자' }; s.love.stage = 'haero'; s.love.ending = null;
+      s.money = 124010; s.stats.iq = 88; s.stats.charm = 100; s.stats.body = 38; s.stats.happy = 100;
+      s.bestMoment = { age: 45, title: '대종상 · 칸 초청', line: '올해의 주연상 — 이름이 울렸다. 수상 소감을 말하다 목이 메었다.', score: 26 };
+      s.hardestMoment = { age: 38, title: '부부의 위기', line: '서류에 서명하는 손이 떨렸다. 문 밖에서 마지막으로 서로를 봤다.', score: 16 };
+      L.debug.noRev(true); L.debug.fastDeath(true); L.debug.killNow();
+    }""")
+    for _ in range(30):
+        if pg.evaluate("window.__LIFE.screen === 'report' && (() => { const im = document.getElementById('repClipImg'); return !im || im.complete; })()"): break
+        pg.wait_for_timeout(100)
+    pg.wait_for_timeout(300)
+    pg.evaluate("document.getElementById('repScroll').scrollTop = 0"); pg.wait_for_timeout(200)
+
+    probe_js = """() => { const Q = (s) => document.querySelector(s), QA = (s) => [...document.querySelectorAll(s)];
+      const mem = Q('.rep-memoir'), cap = Q('#repClip .rc-cap'), sc = Q('#repClip .rc-scrim'), im = Q('#repClipImg'), v = Q('#repClipVideo');
+      const beats = QA('.mem-beat').map(e => ({ h: e.querySelector('.mb-h').innerText, a: e.querySelector('.mb-a').innerText, l: e.querySelector('.mb-l').innerText }));
+      const rm = QA('.rep-meta .rm').map(e => { const val = e.querySelector('.rm-v'), key = e.querySelector('.rm-k');
+        const r = document.createRange(); r.selectNodeContents(val); const rects = [...r.getClientRects()];
+        const kr = document.createRange(); kr.selectNodeContents(key); const krects = [...kr.getClientRects()];
+        return { k: key.innerText, v: val.innerText, vLines: rects.length, kLines: krects.length, vw: val.clientWidth, sw: val.scrollWidth, vh: val.clientHeight, sh: val.scrollHeight, kh: key.clientHeight, top: e.getBoundingClientRect().top, bottom: e.getBoundingClientRect().bottom, left: e.getBoundingClientRect().left, right: e.getBoundingClientRect().right }; });
+      return { screen: window.__LIFE.screen, grade: window.__LIFE.result.grade, title: window.__LIFE.result.title,
+        clip: !!Q('#repClip'), key: Q('#repClip') && Q('#repClip').dataset.clip, still: Q('#repClip') && Q('#repClip').dataset.still,
+        img: im ? im.getAttribute('src') : null, imgOk: im ? (im.complete && im.naturalWidth > 0) : false, video: !!v, skip: !!Q('#repClipSkip'),
+        anySkip: QA('#scReport button').filter(b => /건너뛰기/.test(b.innerText || '')).length,
+        capText: cap ? cap.innerText : '', scrimBg: sc ? getComputedStyle(sc).backgroundImage : '', scrimH: sc ? sc.getBoundingClientRect().height : 0, clipH: Q('#repClip') ? Q('#repClip').getBoundingClientRect().height : 0,
+        capColor: cap ? getComputedStyle(cap.querySelector('span')).color : '', capBColor: cap ? getComputedStyle(cap.querySelector('b')).color : '', capShadow: cap ? getComputedStyle(cap.querySelector('span')).textShadow : '',
+        memoir: mem ? mem.innerText : '', beats: beats, beatN: beats.length, letter: Q('.ml-q') ? Q('.ml-q').innerText : '', partner: Q('.mem-partner') ? Q('.mem-partner').innerText : '',
+        letterHead: Q('.ml-h') ? Q('.ml-h').innerText : '', rm: rm, moments: window.__LIFE.result.moments, summary: window.__LIFE.result.summary,
+        partnerName: window.__LIFE.state.partnerName, metaOverflow: Q('.rep-meta').scrollWidth - Q('.rep-meta').clientWidth, overflow: document.documentElement.scrollWidth - innerWidth,
+        vw: innerWidth, vh: innerHeight }; }"""
+    rf = pg.evaluate(probe_js)
+
+    def meta_ok(r):
+        rm = r["rm"]
+        return (len(rm) == 3 and all(x["vLines"] == 1 and x["kLines"] == 1 and x["sw"] <= x["vw"] + 1 and x["sh"] <= x["vh"] + 2 for x in rm)
+                and all(abs(x["top"] - rm[0]["top"]) < 0.5 and abs(x["bottom"] - rm[0]["bottom"]) < 0.5 for x in rm)
+                and rm[2]["right"] <= r["vw"] - 12 and rm[0]["left"] >= 12 and r["metaOverflow"] <= 1 and r["overflow"] <= 1)
+
+    check("v15 여자 톱배우 88세 성적표: 히어로가 actor_f 수채화 컷(여성 red carpet) · 영상 없음 · 「건너뛰기」 버튼 0",
+          rf["screen"] == "report" and rf["clip"] and rf["key"] == "actor" and rf["still"] == "actor_f" and rf["img"] == "assets/clips/actor_f.jpg" and rf["imgOk"]
+          and (not rf["video"]) and (not rf["skip"]) and rf["anySkip"] == 0, {k: rf[k] for k in ("screen", "key", "still", "img", "imgOk", "video", "skip", "anySkip")})
+    check("v15 히어로 캡션 스크림: 하단 66% 짙은 그라디언트(rgba(16,14,12,.86)→투명) · 캡션 z-index 위 · 크림빛 글자 + 그림자",
+          rf["scrimH"] >= rf["clipH"] * 0.6 and "linear-gradient" in rf["scrimBg"] and "rgba(16, 14, 12, 0.86)" in rf["scrimBg"]
+          and rf["capColor"] == "rgb(255, 249, 236)" and rf["capBColor"] == "rgb(246, 213, 140)" and rf["capShadow"] != "none"
+          and "이번 생의 한 장면" in rf["capText"] and "레드카펫" in rf["capText"],
+          {k: rf[k] for k in ("scrimH", "clipH", "capColor", "capBColor")})
+    check("v15 인생 회고록: 챕터 3개(빛났던 순간·아팠던 순간·스무 살의 나에게) · 실제 순간 기록(45세 대종상·38세 부부의 위기) · 동반자 이름 '지훈'",
+          rf["beatN"] == 2 and "가장 빛났던 순간" in rf["beats"][0]["h"] and "45세" in rf["beats"][0]["a"] and "대종상 · 칸 초청" in rf["beats"][0]["a"] and len(rf["beats"][0]["l"]) > 8
+          and "가장 아팠던 순간" in rf["beats"][1]["h"] and "38세" in rf["beats"][1]["a"] and "부부의 위기" in rf["beats"][1]["a"] and len(rf["beats"][1]["l"]) > 8
+          and "88세의 내가, 스무 살의 나에게" in rf["letterHead"] and "끝까지 놓지 않았어" in rf["letter"] and "첫사랑 지훈과" in rf["letter"]
+          and "평생 곁을 지킨 지훈의 손을" in rf["partner"] and "한 사람" not in rf["memoir"],
+          {"beatN": rf["beatN"], "b0": rf["beats"][0] if rf["beats"] else None, "partner": rf["partner"], "letter": rf["letter"][:80]})
+    check("v15 회고록 모먼트 데이터: moments.best/hard/partner/letter · smooth=False · 요약(summary)에도 '한 사람' 0건",
+          rf["moments"]["best"]["age"] == 45 and rf["moments"]["hard"]["age"] == 38 and rf["moments"]["partner"] == "지훈"
+          and rf["moments"]["smooth"] is False and len(rf["moments"]["letter"]) > 30 and all("한 사람" not in x for x in rf["summary"]),
+          rf["moments"]["partner"])
+    check("v15 하단 요약 스트립(390×844): 자산 '24억 6,410만원' 단위 붙음 · 연대 '…장면' 한 줄 · 세 칸 모두 줄바꿈 0",
+          meta_ok(rf) and rf["rm"][0]["v"].endswith("만원") and "만 원" not in rf["rm"][0]["v"] and rf["rm"][2]["v"].endswith("장면")
+          and rf["rm"][1]["k"] == "여자 · 30세부터" and rf["rm"][1]["v"] == "전생 기억 ✦0",
+          {"rm": [(x["k"], x["v"], x["vLines"], x["kLines"], x["sw"], x["vw"]) for x in rf["rm"]], "metaOverflow": rf["metaOverflow"]})
+
+    # 390 스크린샷 + 히어로 픽셀 대비 실측
+    pg.evaluate("document.getElementById('toast').innerHTML = ''"); pg.wait_for_timeout(120)
+    snap(pg, "life-v15-report-female.png")
+    pg.evaluate("document.querySelector('.rep-meta').scrollIntoView({block: 'end'})"); pg.wait_for_timeout(250)
+    snap(pg, "life-v15-report-female-meta.png")
+    hero_png = os.path.join(OUT, "v15-female-hero.png")
+    pg.locator("#repClip").screenshot(path=hero_png)
+    him = Image.open(hero_png).convert("RGB"); HW, HH = him.size
+    top_px = [lum(p) for p in him.crop((0, 0, HW, int(HH * 0.22))).resize((60, 21)).getdata()]
+    bot_px = [lum(p) for p in him.crop((0, int(HH * 0.80), HW, int(HH * 0.98))).resize((60, 21)).getdata()]
+    top_l = sum(top_px) / len(top_px); bot_l = sum(bot_px) / len(bot_px)
+    t_l = lum((255, 249, 236)); ratio = (t_l + 0.05) / (bot_l + 0.05)
+    check("v15 스크림 대비 실측: 캡션 뒤 하단 밴드 휘도가 상단 밴드보다 확실히 어둡고, 크림빛 글자 대비 ≥ 4.5:1",
+          bot_l < top_l * 0.72 and bot_l < 0.36 and ratio >= 4.5, {"top": round(top_l, 3), "bottom": round(bot_l, 3), "contrast": round(ratio, 2)})
+
+    # 360×780 좁은 화면 재검증
+    pg.set_viewport_size({"width": 360, "height": 780}); pg.wait_for_timeout(350)
+    pg.evaluate("document.getElementById('repScroll').scrollTop = 0"); pg.wait_for_timeout(150)
+    rf360 = pg.evaluate(probe_js)
+    check("v15 하단 요약 스트립(360×780): 세 칸 모두 한 줄 · 넘침 0 · 고아 글자 0(자산 …만원 · 전생 기억 ✦0 · …장면)",
+          meta_ok(rf360) and rf360["rm"][0]["v"].endswith("만원") and rf360["rm"][2]["v"].endswith("장면") and rf360["overflow"] <= 1,
+          {"rm": [(x["k"], x["v"], x["vLines"], x["kLines"], x["sw"], x["vw"]) for x in rf360["rm"]], "overflow": rf360["overflow"]})
+    snap(pg, "life-v15-report-female-360.png")
+    pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(300)
+
+    # ── M7) 남자 톱배우 86세 엔딩 — actor.mp4 영상 히어로 + '서연' 회고록 ──
+    pg.evaluate("""() => { const L = window.__LIFE;
+      L.newLife({ gender: 'm', startAge: 30, tier: 'normal', goal: 'star' });
+      const s = L.state; s.goalStage = 5; s.gateCursor = 5; s.age = 86; s.deathAge = 86;
+      s.rel.spouse = { name: '서연', memo: '배우자' }; s.love.stage = 'married'; s.love.ending = null;
+      s.money = 90000; s.stats.iq = 90; s.stats.charm = 96; s.stats.body = 60; s.stats.happy = 92;
+      s.bestMoment = { age: 45, title: '대종상 · 칸 초청', line: '올해의 주연상 — 이름이 울렸다. 수상 소감을 말하다 목이 메었다.', score: 26 };
+      s.hardestMoment = { age: 22, title: '오디션 합격', line: '연락은 오지 않았다. 다른 오디션 공고를 다시 찾는다.', score: 14 };
+      L.debug.noRev(true); L.debug.fastDeath(true); L.debug.killNow();
+    }""")
+    pg.wait_for_timeout(1400)
+    pg.evaluate("document.getElementById('repScroll').scrollTop = 0"); pg.wait_for_timeout(150)
+    rmv = pg.evaluate(probe_js)
+    mvid = pg.evaluate("""() => { const v = document.getElementById('repClipVideo'); if (!v) return null;
+      return { src: v.getAttribute('src'), poster: v.getAttribute('poster'), paused: v.paused, t: +v.currentTime.toFixed(2), muted: v.muted, loop: v.loop, vw: v.videoWidth }; }""")
+    check("v15 남자 톱배우 86세 성적표: 히어로가 actor.mp4 영상 그대로 재생(남성 뒷모습) · 「건너뛰기」 버튼 0",
+          rmv["screen"] == "report" and rmv["key"] == "actor" and (rmv["still"] in (None, "")) and rmv["video"] and (not rmv["skip"]) and rmv["anySkip"] == 0
+          and mvid and mvid["src"] == "assets/clips/actor.mp4" and mvid["poster"] == "assets/clips/actor.jpg" and mvid["paused"] is False and mvid["t"] > 0.1 and mvid["muted"] and mvid["loop"] and mvid["vw"] == 720,
+          {"rmv": {k: rmv[k] for k in ("key", "still", "video", "skip", "anySkip")}, "vid": mvid})
+    check("v15 남자 회고록: 동반자 이름 '서연' — 편지 '서연과 밥상을 같이 차린 세월' · 곁을 지킨 사람 '서연' · '한 사람' 0",
+          "86세의 내가, 스무 살의 나에게" in rmv["letterHead"] and "서연과 밥상을 같이 차린 세월" in rmv["letter"]
+          and "평생 곁을 지킨 서연의 손을" in rmv["partner"] and "한 사람" not in rmv["memoir"]
+          and rmv["partnerName"] in ["서연", "수진", "지은", "은지", "민지"] and rmv["beatN"] == 2 and "22세" in rmv["beats"][1]["a"],
+          {"partnerName": rmv["partnerName"], "partner": rmv["partner"], "letter": rmv["letter"][:90]})
+    check("v15 하단 요약 스트립(남자 390×844): 세 칸 한 줄 · 자산 단위 붙음 · 연대 '…장면'", meta_ok(rmv), {"rm": [(x["k"], x["v"], x["vLines"]) for x in rmv["rm"]]})
+    pg.evaluate("document.getElementById('toast').innerHTML = ''"); pg.wait_for_timeout(120)
+    snap(pg, "life-v15-report-male.png")
+
+    # ── M8) 조기 사망 · 구버전 세이브(moments·partnerName 없음) 폴백 ──
+    pg.evaluate("""() => { const L = window.__LIFE; L.newLife({ gender: 'f', startAge: 30, tier: 'normal', goal: 'free' });
+      const s = L.state; delete s.partnerName; s.bestMoment = null; s.hardestMoment = null; s.age = 31; s.deathAge = 31;
+      L.debug.fastDeath(true); L.debug.noRev(true); L.debug.killNow(); }""")
+    pg.wait_for_timeout(700)
+    fb = pg.evaluate("""() => { const m = window.__LIFE.result.moments, mem = document.querySelector('.rep-memoir');
+      return { screen: window.__LIFE.screen, smooth: m && m.smooth, best: m && m.best, hard: m && m.hard, letter: m && m.letter, partner: m && m.partner, partnerLine: m && m.partnerLine,
+        text: mem ? mem.innerText : '', beats: [...document.querySelectorAll('.mem-beat')].map(e => e.innerText), letterHead: document.querySelector('.ml-h') ? document.querySelector('.ml-h').innerText : '' }; }""")
+    check("v15 조기 사망·구버전 세이브(모먼트·partnerName 없음) 폴백: 빈칸 0 · 잔잔한 삶의 문장 · 기본 동반자 이름 '지훈'",
+          fb["screen"] == "report" and fb["smooth"] is True and fb["best"]["title"] == "잔잔한 웃음" and fb["hard"]["title"] == "잔잔한 세월"
+          and len(fb["best"]["line"]) > 8 and len(fb["hard"]["line"]) > 8 and len(fb["letter"]) > 20 and fb["partner"] == "지훈"
+          and all(len(b.strip()) > 10 for b in fb["beats"]) and "31세의 내가, 스무 살의 나에게" in fb["letterHead"] and "한 사람" not in fb["text"]
+          and "세 · 잔잔한" not in fb["text"] and fb["best"]["age"] is None and fb["hard"]["age"] is None, fb)
+
+    check("v15 콘솔 에러 0 · 외부 요청 0 · HTTP 4xx/5xx 0", len(errs) == 0 and len(ext) == 0 and len(R.get("http_errors", [])) == 0,
+          (errs[:2], ext[:2], R.get("http_errors", [])[:3]))
+    ctx.close()
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     serve()
@@ -2812,6 +3120,7 @@ def main():
             if want("film"): run_v12_film(br)
             if want("v13"): run_v13(br)
             if want("v14"): run_v14(br)
+            if want("v15"): run_v15(br)
         finally:
             br.close()
         if want("gesture"): run_bgm_gesture(p)
