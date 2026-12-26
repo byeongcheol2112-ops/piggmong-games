@@ -11,7 +11,7 @@
   C. 감정별 터치음(Web Audio) — SFX 모듈 표면(또로롱·띠링·하강음·틱·종이·컷신·엔딩)
      · 데이터 전체 감정 매핑 자동 검증(EV 120·LOVE 15·SPECIAL·관문·전환) · 알려진 선택지 기대값 대조
      · 음소거 토글(SFX.isMuted·meta.sound) → 소리 미생성 · 실제 플레이에서 선택 탭 → 재생 로그가 기대 감정과 일치
-     · 관문 합격 → 또로롱 / 불합격 → 하강음 · 서비스워커 캐시 life-2nd-v9 · js ?v=9 캐시 우회
+     · 관문 합격 → 또로롱 / 불합격 → 하강음 · 서비스워커 캐시 life-2nd-v10 · js ?v=10 캐시 우회
      · 효과음 10종 모두 0.45초 이하로 짧고 또렷(또로롱·띠링·하강음 0.42~0.43초)
   D. ↩ 되돌리기(직전 선택으로) — 상단 홈 옆 버튼 · 빈 스택 비활성 · 결과/다음 이벤트 화면에서 복구 · 연속 2회 · 관문(목표 단계)·사랑 상태 복구 · 20턴 상한 · 새 인생 초기화
      · 스탯·자산·나이·연대기·사랑·인연·초상·삽화·선택지 전부 직전 화면과 일치 · 터치음 page
@@ -22,14 +22,25 @@
      · 빠른 두 번째 선택: 앞 프레이즈 0.12초 취소 후 교체 — 활성 버스는 언제나 최대 1개(겹침 0)
      · 기록부 복귀: calm 배경음 부드럽게 재개 · ♪ 토글 = 음소거(타이틀 배경음 정지 / 플레이에선 늘 무음) · 탭 숨김 일시정지→복귀 재개
      · 실제 플레이: 선택 프레이즈 무드·길이 일치 · 관문 합격 bright/불합격 tense · 희망 컷신 bright · 회상 필름 nostalgia(겹침 없이 이어짐) · 성적표 nostalgia
-결과: downloads/life-qa/ 스크린샷 + report.json
+  F. 시네마틱 영상 클립 v10 (Kling 10종 · 720p 무음 mp4 · 온디맨드 로드)
+     · assets/clips/{10종}.mp4 존재·압축(200~600KB/개 · 합계 4.5MB 이하) · h264 Main 3.1 720x406 yuv420p 24fps 4.04s
+       · 오디오 트랙 0(무음 → v9 Web Audio 규칙과 충돌 없음) · faststart(moov<mdat) · 포스터 jpg 10장 · HTTP 200
+     · 타이틀 화면: 클립 요청 0바이트(preload=none · src 없음 · 레이어 숨김)
+     · 트리거: 시작 꿈(의사→doctor) · 관문(의사 국가고시 통과→doctor) · 진로 전환(→ceo) · 학창 진로 상담(m22→school)
+       · 사랑 갈림길(화해 lv7a→reconcile · 재혼 lv7b→remarriage · 첫사랑 재회 lv8/lv3b→first_love) · 성적표 히어로(5/5→직업 클립)
+     · 재생: muted playsinline autoplay · currentTime 진행 · videoWidth 720 · 카드·선택지 가리지 않음
+     · 건너뛰기: 「건너뛰기」·레이어 탭 → 즉시 닫힘 · 자동 종료 ~3.9초 · 일반 이벤트·비해당 관문에는 안 뜸
+     · 폴백: mp4 차단 시 조용히 정적 삽화 유지 · 같은 클립 재시도 안 함 · 콘솔 에러 0 · 외부 요청 0
+결과: downloads/life-qa/ 스크린샷 + report.json · 대표 클립 스크린샷 downloads/life-v10-clip-overlay-1.png · -2.png
 """
 import functools
 import json
 import os
 import shutil
+import subprocess
 import sys
 import threading
+import urllib.request
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
 from playwright.sync_api import sync_playwright
@@ -551,7 +562,7 @@ def run_onestore(br):
     check("onestore: 훅 스크립트 <script>로 실행(OS.hooks) · 코드가 화면 텍스트로 노출되지 않음", pg.evaluate("!!(window.__onestore && window.__onestore.hooks && typeof window.__onestore.hooks.pause === 'function') && !document.body.innerText.includes('ONE store Web 상품 연동')"), pg.evaluate("document.body.innerText.slice(0,60)"))
     check("onestore: 감정별 터치음 모듈 로드(또로롱·띠링·하강음·틱)", pg.evaluate("!!(window.__LIFE.sfx && ['joy','ponder','sad','tap','page','stamp','ding','bell','hope','heartbeat','choice'].every(function(k){return typeof window.__LIFE.sfx[k]==='function';}))"))
     check("onestore: BGM 모듈 로드(4무드 적응형 배경음악)", pg.evaluate("!!(window.__LIFE.bgm && ['setMood','getMood','getState','setMuted','pause','resume','unlock'].every(function(k){return typeof window.__LIFE.bgm[k]==='function';}) && ['calm','bright','tense','nostalgia'].every(function(k){return !!window.__LIFE.bgm.MOODS[k];}))"))
-    check("onestore: 캐시 우회 ?v=9 스크립트(game.js·data_core) + 소프트 리미터", pg.evaluate("!!document.querySelector('script[src=\"js/game.js?v=9\"]') && !!document.querySelector('script[src=\"js/data_core.js?v=9\"]') && window.__LIFE.bgm.BASE >= 0.85 && !!window.__LIFE.bgm.LIMITER"))
+    check("onestore: 캐시 우회 ?v=10 스크립트(game.js·data_core) + 소프트 리미터", pg.evaluate("!!document.querySelector('script[src=\"js/game.js?v=10\"]') && !!document.querySelector('script[src=\"js/data_core.js?v=10\"]') && window.__LIFE.bgm.BASE >= 0.85 && !!window.__LIFE.bgm.LIMITER"))
     check("onestore: 또로롱 재생 호출 정상(true)", pg.evaluate("window.__LIFE.sfx.joy() === true && window.__LIFE.sfx.getLog().indexOf('joy') >= 0"))
     check("onestore: 타이틀 이미지 로드", not imgs_ok(pg), imgs_ok(pg))
     check("onestore: 가로 넘침 0", not overflow(pg), overflow(pg))
@@ -604,16 +615,16 @@ def run_audio(br):
       return names.filter(n => typeof S[n] !== 'function'); }""")
     check("SFX 모듈 노출(또로롱·띠링·하강음·틱·종이·컷신·엔딩 11종 함수)", missing == [], missing)
     # ── 2) 서비스워커 캐시 버전 ──
-    sw = pg.evaluate("""async () => { const r = await fetch('sw.js'); const t = await r.text(); return {status: r.status, v9: t.indexOf('life-2nd-v9') >= 0, v8: t.indexOf('life-2nd-v8') >= 0, skip: t.indexOf('skipWaiting') >= 0, claim: t.indexOf('clients.claim') >= 0}; }""")
-    check("서비스워커 캐시 버전 life-2nd-v9(v8 없음) · skipWaiting·clients.claim 포함", sw["status"] == 200 and sw["v9"] and not sw["v8"] and sw["skip"] and sw["claim"], sw)
+    sw = pg.evaluate("""async () => { const r = await fetch('sw.js'); const t = await r.text(); return {status: r.status, v10: t.indexOf('life-2nd-v10') >= 0, v9: t.indexOf('life-2nd-v9') >= 0, skip: t.indexOf('skipWaiting') >= 0, claim: t.indexOf('clients.claim') >= 0, precacheClip: /CORE\s*=\s*\[[^\]]*clips/.test(t)}; }""")
+    check("서비스워커 캐시 버전 life-2nd-v10(v9 없음) · skipWaiting·clients.claim 포함 · 설치 프리캐시에 클립 없음", sw["status"] == 200 and sw["v10"] and not sw["v9"] and sw["skip"] and sw["claim"] and not sw["precacheClip"], sw)
     cache = pg.evaluate("""async () => {
       const r = await fetch('index.html?qa=' + Date.now()); const t = await r.text();
       const js = [...document.scripts].map(s => s.getAttribute('src') || '').filter(x => x.indexOf('js/') === 0);
-      return { status: r.status, game: t.indexOf('js/game.js?v=9') >= 0, data: t.indexOf('js/data_core.js?v=9') >= 0, swreg: t.indexOf('sw.js?v=9') >= 0,
-        n: js.length, allv9: js.length >= 11 && js.every(x => /\\?v=9$/.test(x)), missing: js.filter(x => !/\\?v=9$/.test(x)) };
+      return { status: r.status, game: t.indexOf('js/game.js?v=10') >= 0, data: t.indexOf('js/data_core.js?v=10') >= 0, swreg: t.indexOf('sw.js?v=10') >= 0,
+        n: js.length, allv10: js.length >= 11 && js.every(x => /\\?v=10$/.test(x)), missing: js.filter(x => !/\\?v=10$/.test(x)) };
     }""")
-    check("캐시 우회: index.html의 모든 js 스크립트 ?v=9 · sw.js?v=9 등록(삼성브라우저 옛 game.js 캐시 무시)",
-          cache["status"] == 200 and cache["game"] and cache["data"] and cache["swreg"] and cache["allv9"], cache)
+    check("캐시 우회: index.html의 모든 js 스크립트 ?v=10 · sw.js?v=10 등록(삼성브라우저 옛 game.js 캐시 무시)",
+          cache["status"] == 200 and cache["game"] and cache["data"] and cache["swreg"] and cache["allv10"], cache)
     # ── 3) 데이터 전체 감정 매핑(자동 검증) ──
     mapres = pg.evaluate("""() => {
       const L = window.__LIFE;
@@ -1438,6 +1449,327 @@ def run_bgm_gesture(p):
         br2.close()
 
 
+CLIP_KEYS = ["school", "doctor", "lawyer", "president", "actor", "police", "ceo", "reconcile", "remarriage", "first_love"]
+CLIP_GOAL = {"doc": "doctor", "law": "lawyer", "pres": "president", "star": "actor", "pol": "police", "ceo": "ceo"}
+CLIP_GATE_GI = {"doc": [2, 4], "law": [3, 4], "pres": [2, 4], "pol": [2, 4], "star": [1, 4], "ceo": [2, 4]}
+CLIP_DIR = os.path.join(WS, "work/piggmong-games/life/assets/clips")
+CLIP_BASE_URL = f"http://127.0.0.1:{PORT}/work/piggmong-games/life/"
+
+CLIP_STATE_JS = """() => { const v = document.getElementById('clipVideo'), l = document.getElementById('clipLayer'), c = window.__LIFE.clip;
+  return { hidden: l.classList.contains('hidden'), key: l.dataset.clip, label: document.getElementById('clipLabel').textContent, line: document.getElementById('clipLine').textContent,
+    src: v.getAttribute('src'), poster: v.getAttribute('poster'), paused: v.paused, t: +v.currentTime.toFixed(2), vw: v.videoWidth, vh: v.videoHeight,
+    muted: v.muted, ended: v.ended, state: c.state ? { key: c.state.key, done: c.state.done, reason: c.state.reason, played: c.state.played, failed: c.state.failed } : null,
+    last: c.last, phase: window.__LIFE.phase, screen: window.__LIFE.screen }; }"""
+
+
+def _ffprobe_json(path):
+    try:
+        out = subprocess.run(["ffprobe", "-v", "error", "-print_format", "json", "-show_entries",
+                              "stream=codec_type,codec_name,profile,level,width,height,pix_fmt,r_frame_rate,nb_frames,duration:format=duration,size",
+                              path], capture_output=True, text=True, timeout=30)
+        return json.loads(out.stdout or "{}")
+    except Exception:
+        return {}
+
+
+def run_clips(br):
+    print("\n═══ F. 시네마틱 영상 클립 v10 — Kling 10종 720p 무음 mp4 QA ═══")
+    # ── 1) 파일 존재 · 압축 크기 ──
+    sizes = {}
+    missing = []
+    for k in CLIP_KEYS:
+        mp4 = os.path.join(CLIP_DIR, k + ".mp4")
+        jpg = os.path.join(CLIP_DIR, k + ".jpg")
+        if not os.path.exists(mp4):
+            missing.append(k + ".mp4")
+        if not os.path.exists(jpg):
+            missing.append(k + ".jpg")
+        sizes[k] = os.path.getsize(mp4) if os.path.exists(mp4) else 0
+    check("클립 10종: assets/clips/{mp4,jpg} 20개 파일 모두 존재", not missing, missing)
+    total = sum(sizes.values())
+    kb = {k: round(v / 1024) for k, v in sizes.items()}
+    check(f"클립 10종 압축 크기: 개당 200~600KB · 합계 {total / 1048576:.2f}MB(≤4.5MB) — 모바일 즉시 로드",
+          all(200 * 1024 <= v <= 600 * 1024 for v in sizes.values()) and total <= int(4.5 * 1048576), kb)
+
+    # ── 2) 포맷 · 무음 · faststart · 포스터 ──
+    fmt_bad, audio_bad, fast_bad, post_bad = [], [], [], []
+    for k in CLIP_KEYS:
+        mp4 = os.path.join(CLIP_DIR, k + ".mp4")
+        j = _ffprobe_json(mp4)
+        vs = [s for s in j.get("streams", []) if s.get("codec_type") == "video"]
+        aus = [s for s in j.get("streams", []) if s.get("codec_type") == "audio"]
+        v = vs[0] if vs else {}
+        ok = (len(vs) == 1 and v.get("codec_name") == "h264" and v.get("profile") == "Main" and int(v.get("level") or 0) == 31
+              and v.get("width") == 720 and v.get("height") == 406 and v.get("pix_fmt") == "yuv420p"
+              and v.get("r_frame_rate") == "24/1" and int(v.get("nb_frames") or 0) == 97
+              and abs(float(v.get("duration") or 0) - 4.041667) < 0.06)
+        if not ok:
+            fmt_bad.append((k, v))
+        if aus:
+            audio_bad.append(k)
+        try:
+            head = open(mp4, "rb").read(65536)
+            mo, md = head.find(b"moov"), head.find(b"mdat")
+            if not (0 <= mo < md):
+                fast_bad.append((k, mo, md))
+        except OSError as e:
+            fast_bad.append((k, str(e)))
+        pj = _ffprobe_json(os.path.join(CLIP_DIR, k + ".jpg"))
+        ps = [s for s in pj.get("streams", []) if s.get("codec_type") == "video"]
+        if not (ps and ps[0].get("width") == 720 and ps[0].get("height") == 406):
+            post_bad.append(k)
+    check("클립 10종 포맷: h264 Main level 3.1 · 720x406 · yuv420p · 24fps · 97프레임 · 4.04초", not fmt_bad, fmt_bad[:2])
+    check("클립 10종 무음: 오디오 트랙 0개(-an) → v9 Web Audio 배경음·효과음과 충돌 없음", not audio_bad, audio_bad)
+    check("클립 10종 faststart: moov(moov atom)가 mdat 앞 → 첫 프레임 즉시 재생", not fast_bad, fast_bad[:2])
+    check("포스터 jpg 10장 720x406 → 영상 로드 전에도 제로 플래시", not post_bad, post_bad)
+
+    # ── 3) HTTP 200 ──
+    http_bad = []
+    for u in ["index.html", "js/game.js?v=10", "sw.js?v=10"] + [f"assets/clips/{k}.{e}" for k in CLIP_KEYS for e in ("mp4", "jpg")]:
+        try:
+            with urllib.request.urlopen(CLIP_BASE_URL + u, timeout=15) as r:
+                body = r.read()
+                if r.status != 200 or len(body) == 0:
+                    http_bad.append((u, r.status, len(body)))
+        except Exception as e:
+            http_bad.append((u, str(e)[:60]))
+    check("클립 mp4·jpg 20개 + index.html · js/game.js?v=10 · sw.js?v=10 모두 HTTP 200(로컬 서버)",
+          not http_bad, http_bad[:3])
+
+    # ── 4) 브라우저: 타이틀 경량 로드 · 매핑 ──
+    ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+    pg = ctx.new_page()
+    errs, ext = wake(pg, MAIN)
+    http_mark = len(R.get("http_errors", []))
+    reqs = []
+    pg.on("request", lambda r: reqs.append(r.url))
+    pg.wait_for_timeout(300)
+    info = pg.evaluate("""() => { const v = document.getElementById('clipVideo'), l = document.getElementById('clipLayer'); const C = window.__LIFE.clip;
+      return { layer: !!l, hidden: !!l && l.classList.contains('hidden'), preload: v && v.getAttribute('preload'), src: v && v.getAttribute('src'),
+        muted: !!(v && v.muted), autoplay: !!(v && v.autoplay), inline: !!(v && v.playsInline), keys: C && C.KEYS.length, ms: C && C.MS,
+        dir: C && C.DIR, meta: C && Object.keys(C.META).length }; }""")
+    check("타이틀 화면: 클립 레이어 숨김 · video preload=none · src 없음 · muted·playsinline·autoplay 속성(정적)",
+          info["layer"] and info["hidden"] and info["preload"] == "none" and info["src"] is None
+          and info["muted"] and info["autoplay"] and info["inline"], info)
+    check("클립 모듈: 10종 키 · 메타 10종 · 최대 재생 3.5~4.0초 · 경로 assets/clips/",
+          info["keys"] == 10 and info["meta"] == 10 and 3500 <= (info["ms"] or 0) <= 4000 and info["dir"] == "assets/clips/", info)
+    clip_reqs0 = [u for u in reqs if "/assets/clips/" in u]
+    check("타이틀 화면: 클립 요청 0건(첫 로드에 영상 바이트 0 — 필요할 때만 로드)", not clip_reqs0, clip_reqs0[:3])
+
+    mp = pg.evaluate("""() => { const C = window.__LIFE.clip, out = {};
+      out.goal = ['doc', 'law', 'pres', 'star', 'pol', 'ceo', 'free'].map(g => C.GOAL[g] || '-').join(',');
+      out.lv7a = [0, 1].map(i => { const x = C.forLove('lv7a', i); return x && x.key; });
+      out.lv7c = [0, 1].map(i => { const x = C.forLove('lv7c', i); return x && x.key; });
+      out.lv7b = [0, 1, 2].map(i => { const x = C.forLove('lv7b', i); return x && x.key; });
+      out.lv3b = [0, 1].map(i => { const x = C.forLove('lv3b', i); return x && x.key; });
+      out.lv8 = [0, 1].map(i => { const x = C.forLove('lv8', i); return x && x.key; });
+      out.lv4 = [0, 1, 2].map(i => { const x = C.forLove('lv4', i); return x && x.key; });
+      out.lv6 = [0, 1, 2].map(i => { const x = C.forLove('lv6', i); return x && x.key; });
+      out.gate = {}; ['doc', 'law', 'pres', 'pol', 'star', 'ceo', 'free'].forEach(g => { out.gate[g] = [0, 1, 2, 3, 4].map(i => C.forGate(g, i) || ''); });
+      out.ev = C.EVENTS;
+      out.rep = [C.forReport({ goal: 'doc', goalStage: 5, result: { loveEnding: 'none' } }), C.forReport({ goal: 'free', goalStage: 5, result: { loveEnding: 'reunion' } }),
+        C.forReport({ goal: 'free', goalStage: 1, result: { loveEnding: 'remarried' } }), C.forReport({ goal: 'free', goalStage: 1, result: { loveEnding: 'haero' } }),
+        C.forReport({ goal: 'free', goalStage: 1, result: { loveEnding: 'none' } })];
+      return out; }""")
+    check("트리거 매핑(직업): doc→doctor · law→lawyer · pres→president · star→actor · pol→police · ceo→ceo · free→없음",
+          mp["goal"] == "doctor,lawyer,president,actor,police,ceo,-", mp["goal"])
+    gate_ok = all([i for i, v in enumerate(mp["gate"][g]) if v] == CLIP_GATE_GI[g] and all(v == CLIP_GOAL[g] for v in mp["gate"][g] if v) for g in CLIP_GATE_GI) \
+        and all(v == "" for v in mp["gate"]["free"])
+    check("트리거 매핑(관문): 직업인이 되는 순간 + 정점(gi4)에서만 — doc[2,4] law[3,4] pres[2,4] pol[2,4] star[1,4] ceo[2,4] · free 없음",
+          gate_ok, mp["gate"])
+    check("트리거 매핑(사랑): 화해 lv7a[0,1]·lv7c[0]→reconcile · 재혼 lv7b[0]→remarriage · lv7b[2]·lv3b[0]·lv8[0]→first_love · 결혼·이혼·냉전 선택은 없음",
+          mp["lv7a"] == ["reconcile", "reconcile"] and mp["lv7c"] == ["reconcile", None] and mp["lv7b"] == ["remarriage", None, "first_love"]
+          and mp["lv3b"] == ["first_love", None] and mp["lv8"] == ["first_love", None]
+          and mp["lv4"] == [None, None, None] and mp["lv6"] == [None, None, None],
+          {k: mp[k] for k in ("lv7a", "lv7c", "lv7b", "lv3b", "lv8", "lv4", "lv6")})
+    check("트리거 매핑(일반 이벤트): 학창 진로 상담 m12·m22 → school (평범한 이벤트는 클립 없음)",
+          mp["ev"] == {"m12": "school", "m22": "school"}, mp["ev"])
+    check("트리거 매핑(성적표 히어로): 5/5 직업→직업 클립 · reunion→first_love · remarried→remarriage · haero→reconcile · 없음→빈값",
+          mp["rep"] == ["doctor", "first_love", "remarriage", "reconcile", ""], mp["rep"])
+
+    # ── 5) 시작 꿈 클립: 의사 선택 → doctor 클립이 장면 프레임 안에서 실제 재생 ──
+    pg.click("#btnNewLife"); pg.wait_for_timeout(280)
+    pg.click('#goalGrid .goal[data-v="doc"]'); pg.wait_for_timeout(120)
+    pg.click("#btnStartLife"); pg.wait_for_timeout(110)
+    d1 = pg.evaluate(CLIP_STATE_JS)
+    rect = pg.evaluate("""() => { const l = document.getElementById('clipLayer').getBoundingClientRect(), vp = document.getElementById('viewport').getBoundingClientRect();
+      const b = document.querySelector('#eventCard .choice'); const r = b.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      const card = document.getElementById('eventCard').getBoundingClientRect();
+      return { same: Math.abs(l.left - vp.left) < 1 && Math.abs(l.top - vp.top) < 1 && Math.abs(l.width - vp.width) < 1 && Math.abs(l.height - vp.height) < 1,
+        hitChoice: hit === b || b.contains(hit), cardBelow: card.top >= vp.bottom - 0.5 }; }""")
+    pg.wait_for_timeout(950)
+    d2 = pg.evaluate(CLIP_STATE_JS)
+    check("시작 꿈 클립: 의사 목표로 시작 → 장면 프레임(#viewport) 안에 doctor 클립 표시 · 라벨 '이번 생의 꿈' · mp4/jpg 경로",
+          (not d1["hidden"]) and d1["key"] == "doctor" and d1["label"] == "이번 생의 꿈" and d1["src"] == "assets/clips/doctor.mp4"
+          and d1["poster"] == "assets/clips/doctor.jpg" and d1["muted"] is True and rect["same"], {k: d1[k] for k in ("hidden", "key", "label", "src", "poster")})
+    check("클립 재생: muted · currentTime 진행(>0.3초) · videoWidth 720x406 · paused=false",
+          (not d2["paused"]) and d2["t"] > 0.3 and d2["vw"] == 720 and d2["vh"] == 406 and d2["state"] and d2["state"]["key"] == "doctor", {k: d2[k] for k in ("paused", "t", "vw", "vh")})
+    check("클립 재생 중에도 카드·선택지 그대로(선택지 히트 테스트 통과 · 카드가 프레임 아래 유지 · 가로 넘침 0)",
+          rect["hitChoice"] and rect["cardBelow"] and not overflow(pg), rect)
+    shot(pg, "24-clip-dream-doctor.png")
+    bgm0 = pg.evaluate("window.__LIFE.bgm.getState()")
+    check("클립 재생 중 v9 오디오 규칙 유지: 플레이 깔리는 배경음 0(버스 0 · loop 0 · playing=false · wantBed=false)",
+          bgm0["buses"] == [] and bgm0["loopBuses"] == 0 and bgm0["playing"] is False and bgm0["wantBed"] is False, {k: bgm0[k] for k in ("playing", "loopBuses", "mood")})
+
+    # ── 6) 「건너뛰기」 즉시 스킵 ──
+    pg.click("#clipSkip"); pg.wait_for_timeout(130)
+    sk = pg.evaluate(CLIP_STATE_JS)
+    check("「건너뛰기」 탭 → 0.13초 안에 즉시 닫힘(skip · 정지 · elapsed < 2초) · 정적 삽화·선택지 화면 그대로",
+          sk["hidden"] and sk["last"] and sk["last"]["reason"] == "skip" and sk["last"]["elapsed"] < 2500 and sk["paused"] is True
+          and sk["phase"] == "event" and sk["screen"] == "play", {k: sk[k] for k in ("hidden", "paused", "phase", "last")})
+
+    # ── 7) 관문(의사 국가고시) 합격 → 희망 컷신 뒤 '그날의 장면' 클립 ──
+    pg.evaluate("window.__LIFE.debug.setStats({iq:96,charm:96,body:92,happy:88}); window.__LIFE.debug.setMoney(3000); window.__LIFE.debug.noRev(true)")
+    pg.evaluate("window.__LIFE.debug.openGate('doc', 2); window.__LIFE.debug.winNextGate()"); pg.wait_for_timeout(260)
+    gcur = pg.evaluate("({title: window.__LIFE.cur.title, kind: window.__LIFE.cur.extra.kind, gi: window.__LIFE.cur.extra.gi})")
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(280)
+    hope_vis = pg.evaluate("!document.getElementById('csHope').classList.contains('hidden')")
+    pg.evaluate("window.__LIFE.skipCut()"); pg.wait_for_timeout(800)
+    g1 = pg.evaluate(CLIP_STATE_JS)
+    check("관문(의사 국가고시=gi2) 합격 → 희망 컷신 뒤 「그날의 장면」 doctor 클립 재생(결과 카드와 함께)",
+          gcur["gi"] == 2 and gcur["kind"] == "gate" and hope_vis and (not g1["hidden"]) and g1["key"] == "doctor"
+          and g1["label"] == "그날의 장면" and g1["paused"] is False and g1["t"] > 0.2 and g1["phase"] == "result", {k: g1[k] for k in ("hidden", "key", "label", "paused", "t", "phase")})
+    box = pg.locator("#clipLayer").bounding_box()
+    pg.mouse.click(box["x"] + box["width"] * 0.35, box["y"] + box["height"] * 0.45); pg.wait_for_timeout(150)
+    sk2 = pg.evaluate(CLIP_STATE_JS)
+    check("클립 레이어 아무 곳이나 탭 → 즉시 건너뛰기(skip) · 정지", sk2["hidden"] and sk2["last"]["reason"] == "skip" and sk2["paused"] is True, sk2["last"])
+    pg.click("#btnUndo"); pg.wait_for_timeout(320)
+    und = pg.evaluate("({phase: window.__LIFE.phase, title: window.__LIFE.cur && window.__LIFE.cur.title, hidden: document.getElementById('clipLayer').classList.contains('hidden'), goalStage: window.__LIFE.state.goalStage})")
+    check("클립 뒤 ↩ 되돌리기 → 직전 관문 선택지 복구 · 클립 닫힘 · 목표 단계 원복",
+          und["phase"] == "event" and und["title"] == gcur["title"] and und["hidden"] and und["goalStage"] == 2, und)
+
+    # ── 8) 클립 없는 관문(본과 진입 gi1) · 일반 이벤트는 안 뜸 ──
+    last_before = pg.evaluate("JSON.stringify(window.__LIFE.clip.last)")
+    pg.evaluate("window.__LIFE.debug.openGate('doc', 1); window.__LIFE.debug.winNextGate()"); pg.wait_for_timeout(260)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(280)
+    pg.evaluate("window.__LIFE.skipCut()"); pg.wait_for_timeout(700)
+    g2 = pg.evaluate(CLIP_STATE_JS)
+    check("비해당 관문(의대 본과 진입 gi1) 통과 뒤에는 클립 없음(정적 삽화 유지)",
+          g2["hidden"] and pg.evaluate("JSON.stringify(window.__LIFE.clip.last)") == last_before and g2["phase"] == "result", {k: g2[k] for k in ("hidden", "phase")})
+    if pg.is_visible("#btnNext"):
+        pg.click("#btnNext"); pg.wait_for_timeout(260)
+
+    # ── 9) 학창 진로 상담(m22) → school 클립 · 자동 종료 ~3.9초 ──
+    pg.evaluate("window.__LIFE.debug.openEvent('m22')"); pg.wait_for_timeout(260)
+    m22 = pg.evaluate("({title: window.__LIFE.cur && window.__LIFE.cur.title, kind: window.__LIFE.cur && window.__LIFE.cur.extra.kind})")
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(900)
+    s1 = pg.evaluate(CLIP_STATE_JS)
+    check("학창 진로 상담(m22) 선택 → 「학창 시절의 미래」 school 클립 재생",
+          m22["title"] == "아버지와의 마지막 진로 상담" and (not s1["hidden"]) and s1["key"] == "school" and s1["paused"] is False and s1["t"] > 0.2, {k: s1[k] for k in ("hidden", "key", "label", "paused", "t")})
+    try:
+        pg.wait_for_function("document.getElementById('clipLayer').classList.contains('hidden')", timeout=6000)
+        auto_ok = True
+    except Exception:
+        auto_ok = False
+    au = pg.evaluate(CLIP_STATE_JS)
+    check("클립 자동 종료: 약 3.9초 재생 뒤 스스로 닫힘(timer/ended · 3.3~4.6초 · 정지)",
+          auto_ok and au["hidden"] and au["last"] and au["last"]["key"] == "school" and au["last"]["reason"] in ("timer", "ended")
+          and 3300 <= au["last"]["elapsed"] <= 4600 and au["paused"] is True, au["last"])
+    if pg.is_visible("#btnNext"):
+        pg.click("#btnNext"); pg.wait_for_timeout(260)
+
+    # ── 10) 진로 전환(tr_doc1 → ceo) → 새 직업 클립 ──
+    pg.evaluate("window.__LIFE.debug.openTrans('tr_doc1')"); pg.wait_for_timeout(260)
+    trc = pg.evaluate("({title: window.__LIFE.cur && window.__LIFE.cur.title, kind: window.__LIFE.cur && window.__LIFE.cur.extra.kind, to: window.__LIFE.cur && window.__LIFE.cur.extra.ev.to})")
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(900)
+    t1 = pg.evaluate(CLIP_STATE_JS)
+    check("진로 전환(해부실을 나와서 → ceo) 선택 → 새 꿈 클립(ceo) 재생 · 라벨 '진로 전환 · 재벌 총수'",
+          trc["kind"] == "trans" and trc["to"] == "ceo" and pg.evaluate("window.__LIFE.state.goal") == "ceo"
+          and (not t1["hidden"]) and t1["key"] == "ceo" and t1["label"].startswith("진로 전환") and t1["paused"] is False, {k: t1[k] for k in ("hidden", "key", "label", "paused", "t")})
+    pg.click("#clipSkip"); pg.wait_for_timeout(120)
+    if pg.is_visible("#btnNext"):
+        pg.click("#btnNext"); pg.wait_for_timeout(260)
+
+    # ── 11) 사랑 갈림길: 화해(lv7a) → reconcile ──
+    pg.evaluate("window.__LIFE.state.love.crisis='effort'; window.__LIFE.state.love.crisisDone=0; window.__LIFE.state.love.stage='married'; window.__LIFE.debug.openLove('lv7a')"); pg.wait_for_timeout(300)
+    lv = pg.evaluate("({title: window.__LIFE.cur && window.__LIFE.cur.title, kind: window.__LIFE.cur && window.__LIFE.cur.extra.kind})")
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(1050)
+    r1 = pg.evaluate(CLIP_STATE_JS)
+    check("사랑 갈림길 '다시 식탁에 마주 앉아'(lv7a) → 화해 클립 reconcile 재생(라벨 '화해')",
+          lv["title"] == "다시 식탁에 마주 앉아" and lv["kind"] == "love" and (not r1["hidden"]) and r1["key"] == "reconcile"
+          and r1["label"] == "화해" and r1["paused"] is False and r1["t"] > 0.2, {k: r1[k] for k in ("hidden", "key", "label", "paused", "t")})
+    shot(pg, "25-clip-reconcile.png")
+    pg.click("#clipSkip"); pg.wait_for_timeout(120)
+
+    # ── 12) 이혼 후 재혼(lv7b[0]) → 회상 필름 뒤 remarriage ──
+    if pg.is_visible("#btnNext"):
+        pg.click("#btnNext"); pg.wait_for_timeout(260)
+    pg.evaluate("window.__LIFE.state.love.stage='divorced'; window.__LIFE.state.love.crisis='divorce'; window.__LIFE.state.love.crisisDone=0; window.__LIFE.debug.openLove('lv7b')"); pg.wait_for_timeout(300)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(520)
+    film_vis = pg.evaluate("!document.getElementById('csFilm').classList.contains('hidden')")
+    pg.evaluate("document.getElementById('csFilm').click()"); pg.wait_for_timeout(130)
+    pg.evaluate("document.getElementById('fmBtn').click()"); pg.wait_for_timeout(900)
+    m1 = pg.evaluate(CLIP_STATE_JS)
+    check("이혼 후 재혼(lv7b[0]) → 35mm 회상 필름 뒤 재혼 클립 remarriage 재생(라벨 '재혼')",
+          film_vis and (not m1["hidden"]) and m1["key"] == "remarriage" and m1["label"] == "재혼" and m1["paused"] is False and m1["t"] > 0.2, {k: m1[k] for k in ("hidden", "key", "label", "paused", "t")})
+    pg.click("#clipSkip"); pg.wait_for_timeout(120)
+
+    # ── 13) 오십 년 만의 재회(lv8[0]) → first_love ──
+    if pg.is_visible("#btnNext"):
+        pg.click("#btnNext"); pg.wait_for_timeout(260)
+    pg.evaluate("window.__LIFE.state.love.stage='alone_ok'; window.__LIFE.state.love.crisis=null; window.__LIFE.state.love.crisisDone=1; window.__LIFE.state.love.ending=null; window.__LIFE.debug.openLove('lv8')"); pg.wait_for_timeout(300)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(900)
+    f1 = pg.evaluate(CLIP_STATE_JS)
+    check("오십 년 만의 연락(lv8[0]) → 첫사랑 재회 클립 first_love 재생(라벨 '오십 년 만의 재회')",
+          (not f1["hidden"]) and f1["key"] == "first_love" and f1["label"] == "오십 년 만의 재회" and f1["paused"] is False and f1["t"] > 0.2, {k: f1[k] for k in ("hidden", "key", "label", "paused", "t")})
+    pg.click("#clipSkip"); pg.wait_for_timeout(120)
+
+    # ── 14) 평범한 일반 이벤트에는 클립이 안 뜬다 ──
+    if pg.is_visible("#btnNext"):
+        pg.click("#btnNext"); pg.wait_for_timeout(260)
+    last2 = pg.evaluate("JSON.stringify(window.__LIFE.clip.last)")
+    pg.evaluate("window.__LIFE.debug.openEvent('m01')"); pg.wait_for_timeout(260)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(600)
+    o1 = pg.evaluate(CLIP_STATE_JS)
+    check("일반 이벤트(m01 새 교복) 선택 뒤에는 클립 없음 · 정적 삽화 그대로",
+          o1["hidden"] and pg.evaluate("JSON.stringify(window.__LIFE.clip.last)") == last2 and o1["phase"] == "result", {k: o1[k] for k in ("hidden", "phase")})
+    if pg.is_visible("#btnNext"):
+        pg.click("#btnNext"); pg.wait_for_timeout(260)
+
+    # ── 15) 성적표 「이번 생의 한 장면」 히어로 클립 ──
+    pg.evaluate("window.__LIFE.state.goal='doc'; window.__LIFE.state.goalStage=5; window.__LIFE.state.stats.body=90; window.__LIFE.debug.fastDeath(true); window.__LIFE.debug.killNow()"); pg.wait_for_timeout(1100)
+    rep = pg.evaluate("""() => { const c = document.getElementById('repClip'), v = document.getElementById('repClipVideo'); const rs = document.getElementById('repScroll');
+      return { screen: window.__LIFE.screen, clip: !!c, key: c && c.dataset.clip, src: v && v.getAttribute('src'), poster: v && v.getAttribute('poster'),
+        muted: !!(v && v.muted), loop: !!(v && v.loop), inline: !!(v && v.playsInline), paused: v ? v.paused : null, t: v ? +v.currentTime.toFixed(2) : null,
+        vw: v ? v.videoWidth : 0, scrollTop: rs.scrollTop, vh: innerHeight, docH: document.documentElement.scrollHeight }; }""")
+    check("성적표: 5/5 완주(의사) → 「이번 생의 한 장면」 doctor 히어로 클립 자동 재생(무음·반복·playsinline)",
+          rep["screen"] == "report" and rep["clip"] and rep["key"] == "doctor" and rep["src"] == "assets/clips/doctor.mp4" and rep["poster"] == "assets/clips/doctor.jpg"
+          and rep["muted"] and rep["loop"] and rep["inline"] and rep["paused"] is False and rep["t"] > 0.2 and rep["vw"] == 720,
+          {k: rep[k] for k in ("screen", "clip", "key", "paused", "t", "vw", "loop", "muted")})
+    check("성적표 히어로 클립: 스크롤 맨 위 · 가로 넘침 0 · 문서 세로 넘침 없음(repScroll 안에서만 스크롤)",
+          rep["scrollTop"] == 0 and not overflow(pg) and rep["docH"] <= rep["vh"] + 1, {k: rep[k] for k in ("scrollTop", "docH", "vh")})
+    shot(pg, "26-report-clip-hero.png")
+    if pg.is_visible("#repClipSkip"):
+        pg.click("#repClipSkip"); pg.wait_for_timeout(150)
+    check("성적표 클립 「건너뛰기」 → 히어로 클립만 제거되고 성적표 그대로", pg.evaluate("!document.getElementById('repClip') && !!document.querySelector('.rep-title')"))
+    check("콘솔 에러 0 (클립 구간)", len(errs) == 0, errs[:3])
+    check("외부 요청 0 (클립 구간 — 영상·포스터 모두 로컬)", len(ext) == 0, ext[:3])
+    check("HTTP 4xx/5xx 0건 (클립 구간 · mp4/jpg 전부 200)",
+          len(R.get("http_errors", [])) == http_mark, R.get("http_errors", [])[http_mark:http_mark + 3])
+    ctx.close()
+
+    # ── 16) 폴백: mp4를 못 받으면 조용히 정적 삽화(오프라인) ──
+    ctx2 = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, service_workers="block")
+    pg2 = ctx2.new_page()
+    perrs = []
+    pg2.on("pageerror", lambda e: perrs.append("PAGEERROR: " + str(e)))
+    pg2.goto(MAIN, wait_until="load"); pg2.wait_for_timeout(500)
+    pg2.route("**/assets/clips/*.mp4", lambda route: route.abort())
+    pg2.click("#btnNewLife"); pg2.wait_for_timeout(280)
+    pg2.click('#goalGrid .goal[data-v="doc"]'); pg2.wait_for_timeout(120)
+    pg2.click("#btnStartLife"); pg2.wait_for_timeout(1300)
+    fb = pg2.evaluate("""() => ({ hidden: document.getElementById('clipLayer').classList.contains('hidden'), last: window.__LIFE.clip.last, fail: window.__LIFE.clip.fail,
+      phase: window.__LIFE.phase, screen: window.__LIFE.screen, sceneA: document.getElementById('sceneA').getAttribute('src'),
+      sceneOk: document.getElementById('sceneA').naturalWidth > 0, choice: !!document.querySelector('#eventCard .choice') })""")
+    check("폴백(오프라인·로드 실패): 클립 레이어 즉시 닫힘(fallback) · 기존 정적 삽화·선택지 그대로 · 실패 클립 기록",
+          fb["hidden"] and fb["last"] and fb["last"]["reason"] == "fallback" and fb["last"]["failed"] is True and fb["fail"].get("doctor") == 1
+          and fb["phase"] == "event" and fb["screen"] == "play" and fb["sceneOk"] and fb["choice"], fb)
+    retry = pg2.evaluate("({r: window.__LIFE.clip.show('doctor'), hidden: document.getElementById('clipLayer').classList.contains('hidden'), reason: window.__LIFE.clip.last && window.__LIFE.clip.last.reason})")
+    check("폴백 뒤 같은 클립은 재시도하지 않음(깜빡임 없음)", retry["r"] is False and retry["hidden"] and retry["reason"] == "fallback", retry)
+    check("폴백 구간 페이지 에러 0", len(perrs) == 0, perrs[:3])
+    ctx2.close()
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     serve()
@@ -1449,6 +1781,7 @@ def main():
             run_audio(br)
             run_undo(br)
             run_bgm(br)
+            run_clips(br)
         finally:
             br.close()
         run_bgm_gesture(p)
@@ -1457,6 +1790,11 @@ def main():
     R["summary"] = {"total": total, "passed": passed}
     json.dump(R, open(os.path.join(OUT, "report.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     # 사용자 보고용 대표 스크린샷 2장(식은 찌개 교정 화면 · 평행세계 비교 화면)
+    try:
+        shutil.copyfile(os.path.join(OUT, "24-clip-dream-doctor.png"), os.path.join(WS, "downloads", "life-v10-clip-overlay-1.png"))
+        shutil.copyfile(os.path.join(OUT, "25-clip-reconcile.png"), os.path.join(WS, "downloads", "life-v10-clip-overlay-2.png"))
+    except OSError as e:
+        print("  ⚠ v10 클립 대표 스크린샷 복사 실패:", e)
     try:
         shutil.copyfile(os.path.join(OUT, "04-play-love-crossroad.png"), os.path.join(WS, "downloads", "life-fix-jjigae.png"))
         shutil.copyfile(os.path.join(OUT, "07-parallel-compare.png"), os.path.join(WS, "downloads", "life-fix-parallel.png"))

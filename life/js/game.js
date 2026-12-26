@@ -767,7 +767,8 @@ var S = {
   screen: 'title',
   setup: { gender: meta.gender, startAge: 0, tier: 'random', goal: null },
   cur: null, phase: 'event', result: null, debugGate: null, softHint: false,
-  filmBusy: false, hopeSkip: null, filmSkip: null
+  filmBusy: false, hopeSkip: null, filmSkip: null,
+  clip: null, lastClip: null, clipFail: {}
 };
 var st = null;
 
@@ -826,6 +827,7 @@ function goto(name) {
   //  · 기록부·출생증명서·전생 기억: calm 잔잔한 배경음(연속 루프)
   //  · 플레이: 진입 즉시 배경음 0.5초 페이드아웃 후 완전 정지(플레이 중 깔리는 음악 없음 · 선택 순간만 짧은 프레이즈)
   //  · 성적표: renderReport의 nostalgia 짧은 프레이즈
+  if (name !== 'play') hideClip('goto:' + name);   // 다른 화면으로 나가면 재생 중인 클립도 닫는다
   if (name === 'title' || name === 'birth' || name === 'memory') BGM.setMood('calm', { reason: 'screen:' + name });
   else if (name === 'play') BGM.stop(0.5, 'screen:play');
 }
@@ -975,6 +977,7 @@ function startLife() {
   renderPlayShell(); updatePlayMeta();
   if (st.startAge === 30) { openSpecial(SPECIAL.start30, 'bm'); }
   else { nextStep(); }
+  clipDream();   // v10: 이번 생의 꿈 — 목표가 직업 클립으로 이어지면 첫 장면 위에 짧게 띄운다
 }
 function log(s, title, text) { s.log.push({ age: s.age, t: title, c: text || '' }); }
 function mark(s, scene, title) { if (scene) { s.marks.push({ scene: scene, title: title, age: s.age }); if (s.marks.length > 24) s.marks.shift(); } }
@@ -1124,6 +1127,136 @@ function setScene(sceneKey) {
   requestAnimationFrame(function () { back.style.opacity = 1; front.style.opacity = 0; });
   lastScene = sceneKey; spawnParticles($('particles'), sceneKey, 16);
 }
+/* ───────── 시네마틱 영상 클립 (v10 · Kling 10종 · 720p 무음 mp4) ─────────
+   꿈·관문·사랑 갈림길처럼 인생이 갈리는 순간에만 장면 프레임(#viewport) 안에 겹쳐 약 3.9초 재생한다.
+   평범한 선택·일반 이벤트에는 띄우지 않는다.
+   · muted playsinline autoplay · preload="none"(src는 보여 줄 때만 지정 → 첫 로드 때 클립 0바이트)
+   · 레이어 아무 곳이나 탭 / 「건너뛰기」 → 즉시 닫힘(카드·선택지는 가리지 않아 그대로 조작 가능)
+   · 로드 실패·오프라인·모션 최소화 설정 → 조용히 정적 삽화로 폴백(같은 클립 재시도 안 함) */
+var CLIP_KEYS = ['school', 'doctor', 'lawyer', 'president', 'actor', 'police', 'ceo', 'reconcile', 'remarriage', 'first_love'];
+var CLIP_DIR = 'assets/clips/';
+var CLIP_MS = 3950;
+var CLIP_META = {
+  school: { title: '교실의 미래', line: '교실 창가, 그때 우리는 무엇이든 될 수 있었다.' },
+  doctor: { title: '새벽의 흰 가운', line: '새벽 복도, 흰 가운의 뒷모습이 되어 병원의 불을 끈다.' },
+  lawyer: { title: '법정의 빛줄기', line: '목조 법정, 빛줄기 아래에서 사람의 말을 무기로 삼는다.' },
+  president: { title: '국회의사당', line: '국회 단상, 스포트라이트 아래에서 이 나라의 꼭대기에.' },
+  actor: { title: '레드카펫', line: '레드카펫의 불빛이 쏟아진다. 카메라가 나를 부른다.' },
+  police: { title: '새벽 순찰차', line: '새벽 거리, 파란 불빛이 잠든 골목을 지킨다.' },
+  ceo: { title: '서울의 스카이라인', line: '창밖 서울의 스카이라인이 펼쳐진다. 저 위가 내 자리다.' },
+  reconcile: { title: '비 갠 식탁', line: '비가 그친 창가, 식탁 위에 두 그릇의 찌개가 나란히 놓였다.' },
+  remarriage: { title: '가을 공원의 벤치', line: '가을 공원 벤치, 늦게 찾아온 황혼의 손을 잡았다.' },
+  first_love: { title: '노을빛 골목', line: '노을빛 골목길, 그 시절 그대로의 얼굴이 서 있다.' }
+};
+/* 목표(직업) → 클립: 시작할 때 '이번 생의 꿈' · 진로 전환 · 관문 통과 · 성적표 하이라이트 */
+var GOAL_CLIP = { doc: 'doctor', law: 'lawyer', pres: 'president', star: 'actor', pol: 'police', ceo: 'ceo' };
+/* 관문(0부터) 통과 뒤 클립을 띄우는 단계 — 직업인이 되는 순간과 정점(5단계) */
+var GATE_CLIP_GI = { doc: [2, 4], law: [3, 4], pres: [2, 4], pol: [2, 4], star: [1, 4], ceo: [2, 4] };
+/* 일반 이벤트 id → 클립: 학창 시절의 진로 상담(문·이과 갈림길 · 아버지와의 마지막 진로 상담) = 교실의 미래 */
+var EVENT_CLIP = { m12: 'school', m22: 'school' };
+function clipReduced() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+/* 사랑 갈림길 → 클립 (사랑 이벤트 id · 선택 index 기준으로만 명시) */
+function loveClipFor(lv, idx) {
+  var id = lv ? lv.id : '';
+  if (id === 'lv7a') return { key: 'reconcile', label: '화해' };                    // 다시 식탁에 마주 앉아
+  if (id === 'lv7c' && idx === 0) return { key: 'reconcile', label: '늦은 화해' };  // 냉전 끝, 문을 두드린 밤
+  if (id === 'lv7b' && idx === 0) return { key: 'remarriage', label: '재혼' };      // 이혼 후 새로운 사람과 재혼
+  if (id === 'lv7b' && idx === 2) return { key: 'first_love', label: '첫사랑' };    // 이혼 후 첫사랑에게 연락
+  if (id === 'lv3b' && idx === 0) return { key: 'first_love', label: '우연한 재회' };      // 서점 앞 재회 → 연락처 교환
+  if (id === 'lv8' && idx === 0) return { key: 'first_love', label: '오십 년 만의 재회' };  // 편지를 들고 만나러 간다
+  return null;
+}
+function clipForGate(goal, gi) {
+  var list = GATE_CLIP_GI[goal];
+  if (!list || !GOAL_CLIP[goal] || list.indexOf(gi) < 0) return '';
+  return GOAL_CLIP[goal];
+}
+/* 성적표 「이번 생의 한 장면」 — 5/5 완주한 직업 클립, 또는 남은 사랑 결말 클립 */
+function clipForReport(s) {
+  if (!s || !s.result) return '';
+  if (s.goalStage >= 5 && GOAL_CLIP[s.goal]) return GOAL_CLIP[s.goal];
+  var le = s.result.loveEnding;
+  if (le === 'reunion') return 'first_love';
+  if (le === 'remarried') return 'remarriage';
+  if (le === 'haero' || le === 'late') return 'reconcile';
+  return '';
+}
+function hideClip(reason) {
+  var layer = $('clipLayer'), v = $('clipVideo');
+  if (S.clip && !S.clip.done) {
+    S.clip.done = true; S.clip.reason = reason || 'hide';
+    if (S.clip.timer) { clearTimeout(S.clip.timer); S.clip.timer = null; }
+    S.lastClip = { key: S.clip.key, reason: S.clip.reason, at: Date.now(), elapsed: Date.now() - S.clip.at, played: !!S.clip.played, failed: !!S.clip.failed };
+    var cb = S.clip.onDone; S.clip.onDone = null;
+    if (layer) { layer.classList.add('hidden'); layer.setAttribute('aria-hidden', 'true'); }
+    if (v) { v.onended = null; v.onerror = null; try { v.pause(); } catch (e) { } }
+    if (cb) { try { cb(); } catch (e) { } }
+    return true;
+  }
+  if (layer && !layer.classList.contains('hidden')) { layer.classList.add('hidden'); layer.setAttribute('aria-hidden', 'true'); }
+  if (v) { try { v.pause(); } catch (e) { } }
+  return false;
+}
+function clipFallback(key) {
+  S.clipFail[key] = 1;   // 오프라인·미지원: 이번 실행에서는 같은 클립을 다시 시도하지 않고 정적 삽화 유지
+  if (S.clip && S.clip.key === key && !S.clip.done) { S.clip.failed = true; hideClip('fallback'); }
+}
+function showClip(key, opts) {
+  opts = opts || {};
+  if (!key || CLIP_KEYS.indexOf(key) < 0) return false;
+  var layer = $('clipLayer'), v = $('clipVideo');
+  if (!layer || !v) return false;
+  hideClip('replace');
+  if (clipReduced() || S.clipFail[key]) {
+    S.lastClip = { key: key, reason: clipReduced() ? 'reduced-motion' : 'fallback', at: Date.now(), elapsed: 0, played: false, failed: true };
+    return false;
+  }
+  var meta = CLIP_META[key] || {};
+  layer.dataset.clip = key;
+  $('clipLabel').textContent = opts.label || meta.title || '';
+  $('clipLine').textContent = opts.line || meta.line || '';
+  layer.classList.remove('hidden'); layer.setAttribute('aria-hidden', 'false');
+  S.clip = { key: key, at: Date.now(), done: false, reason: '', played: false, failed: false, timer: null, onDone: opts.onDone || null };
+  // 다시 나타날 때마다 페이드 인 재생
+  layer.style.animation = 'none'; void layer.offsetWidth; layer.style.animation = '';
+  v.onended = function () { if (S.clip && S.clip.key === key) hideClip('ended'); };
+  v.onerror = function () { if (S.clip && S.clip.key === key && !S.clip.done) clipFallback(key); };
+  v.poster = CLIP_DIR + key + '.jpg';
+  if (v.getAttribute('src') !== CLIP_DIR + key + '.mp4') v.src = CLIP_DIR + key + '.mp4';
+  try { v.currentTime = 0; } catch (e) { }
+  try {
+    v.muted = true;
+    var pr = v.play();
+    if (pr && pr.then) pr.then(function () { if (S.clip && S.clip.key === key && !S.clip.done) S.clip.played = true; },
+      function () { if (S.clip && S.clip.key === key && !S.clip.done) clipFallback(key); });
+  } catch (e) { clipFallback(key); }
+  if (S.clip && !S.clip.done) { S.clip.timer = setTimeout(function () { if (S.clip && S.clip.key === key && !S.clip.done) hideClip('timer'); }, opts.ms || CLIP_MS); }
+  return true;
+}
+/* 트리거 도우미 — 각 갈림길에서 한 줄로 호출 */
+function clipDream() {
+  var key = GOAL_CLIP[st && st.goal];
+  if (key) showClip(key, { label: '이번 생의 꿈', line: GOALS[st.goal].line });
+}
+function clipTrans() {
+  var key = GOAL_CLIP[st && st.goal];
+  if (key) showClip(key, { label: '진로 전환 · ' + GOALS[st.goal].name, line: GOALS[st.goal].line });
+}
+function clipGatePassed(gi, g) {
+  var key = clipForGate(st && st.goal, gi);
+  if (!key) return;
+  if (gi === 4) { showClip(key, { label: '정점 · ' + GOALS[st.goal].name, line: GOALS[st.goal].line }); return; }
+  var ms = GOALS[st.goal].ms[gi];
+  showClip(key, { label: '그날의 장면', line: ms ? ms.n + ' — ' + g.title : g.title });
+}
+function clipLoveChoice(lv, idx) {
+  var c = loveClipFor(lv, idx);
+  if (c) showClip(c.key, { label: c.label, line: (CLIP_META[c.key] || {}).line });
+}
+function clipEvent(ev) {
+  var key = ev ? EVENT_CLIP[ev.id] : '';
+  if (key) showClip(key, { label: '학창 시절의 미래', line: (CLIP_META[key] || {}).line });
+}
 function faceTagFor(kind, good) {
   if (kind === 'gate') return good ? '성취' : '절망';
   if (kind === 'love') return '설렘';
@@ -1208,6 +1341,7 @@ function showCur(scene, stamp, stampCls, title, text, choices, extra) {
   S.cur = { scene: scene, stamp: stamp, stampCls: stampCls, title: title, text: tok(text), choices: choices, extra: extra || {} };
   S.faceTag = extra && extra.kind === 'love' ? loveFaceTag(extra.ev) : extra && extra.kind === 'bm' ? '갈림길' : (extra && extra.kind === 'gate' ? '관문' : '');
   S.phase = 'event'; S.result = null;
+  if (S.clip && !S.clip.done) hideClip('nav');   // 새 장면을 열면 앞 장면의 클립은 닫는다
   setScene(scene);
   updatePlayMeta();
   $('vpCap').innerHTML = '<b>' + st.age + '세</b>' + (S.cur.extra.cap || title);
@@ -1309,6 +1443,7 @@ function showAdvInline(id) {
 function onChoose(i) {
   if (!S.cur || S.phase !== 'event') return;
   var cur = S.cur, ch = cur.choices[i];
+  if (S.clip && !S.clip.done) hideClip('choose');   // 다음 선택을 누르면 앞 클립은 즉시 종료
   // ↩ 되돌리기용 스냅샷 (선택 적용 직전 상태·선택지 화면 통째로)
   undoPush();
   // 타임머신 되감기(생당 1회)용 부분 스냅샷
@@ -1355,6 +1490,7 @@ function chooseGeneral(i, ch) {
   S.result = { kind: 'event', good: true, title: ev.title, text: ch.res, deltas: deltas };
   reversalRoll(S.result);
   S.phase = 'result'; updatePlayMeta(); renderCard();
+  clipEvent(ev);   // v10: 학창 시절의 진로 상담(문·이과 갈림길 · 마지막 진로 상담) → 교실의 미래 클립
 }
 function chooseLove(i, ch) {
   var lv = S.cur.extra.ev, c = ch.raw;
@@ -1376,9 +1512,10 @@ function chooseLove(i, ch) {
   var hope = (lv.id === 'lv4' || lv.id === 'lv5b') && st.love.stage === 'married';
   var film = (lv.id === 'lv6' && st.love.crisis === 'divorce') || (lv.id === 'lv7b') || (lv.id === 'lv6' && st.love.crisis === 'cold');
   S.phase = 'result'; updatePlayMeta();
-  if (hope) { setTimeout(function () { SFX.hope(); }, 420); playHope(lv.scene, '결혼', '두 사람이 한 가족이 됐다.', '결혼', function () { renderCard(); }); return; }
-  if (film) { setTimeout(function () { SFX.heartbeat(); }, 560); playFilm(st, lv.id === 'lv6' ? '식탁 위에 남은 두 그릇, 그리고 오래된 침묵.' : '아픈 기억도 지나가면 한 장면이 된다.', '그래도 그날의 너는 최선을 다했어.', function () { renderCard(); }); return; }
+  if (hope) { setTimeout(function () { SFX.hope(); }, 420); playHope(lv.scene, '결혼', '두 사람이 한 가족이 됐다.', '결혼', function () { renderCard(); clipLoveChoice(lv, i); }); return; }
+  if (film) { setTimeout(function () { SFX.heartbeat(); }, 560); playFilm(st, lv.id === 'lv6' ? '식탁 위에 남은 두 그릇, 그리고 오래된 침묵.' : '아픈 기억도 지나가면 한 장면이 된다.', '그래도 그날의 너는 최선을 다했어.', function () { renderCard(); clipLoveChoice(lv, i); }); return; }
   renderCard();
+  clipLoveChoice(lv, i);   // v10: 화해·재혼·첫사랑 재회 갈림길에서만 짧은 클립
 }
 function chooseSpecial(i, ch) {
   var ev = S.cur.extra.ev, c = ch.raw;
@@ -1407,6 +1544,7 @@ function chooseTrans(i, ch) {
     S.result = { kind: 'trans', good: true, title: tr.title, text: '흔들리는 마음을 접어 두었다. 원래 가던 길이 여전히 내 길이다.', deltas: d2 };
   }
   S.phase = 'result'; updatePlayMeta(); renderCard();
+  if (i === 0) clipTrans();   // v10: 진로 전환으로 새 목표가 되면 그 직업의 클립을 띄운다
 }
 function switchGoal(newKey) {
   st.goal = newKey;
@@ -1439,7 +1577,7 @@ function chooseGate(i, ch) {
     SFX.joy();
     BGM.setMood('bright', { reason: 'gate-pass', restart: true });
     setTimeout(function () { SFX.hope(); }, 520);
-    playHope(g.scene, 'HOPE ' + (gi + 1), g.win, GOALS[st.goal].msTag[gi], function () { updatePlayMeta(); renderCard(); });
+    playHope(g.scene, 'HOPE ' + (gi + 1), g.win, GOALS[st.goal].msTag[gi], function () { updatePlayMeta(); renderCard(); clipGatePassed(gi, g); });
   } else {
     S.result = { kind: 'gate', good: false, title: g.title, text: g.lose, deltas: deltas, gi: gi };
     S.phase = 'result'; updatePlayMeta();
@@ -1564,6 +1702,7 @@ function die() {
   st.alive = false;
   S.cur = null;
   undoReset();
+  if (S.clip && !S.clip.done) hideClip('death');
   SFX.bell();
   BGM.setMood('nostalgia', { reason: 'death' });
   var lastCap = st.age >= st.deathAge && st.stats.body > 0 ? '강에 해가 진다. 지나온 봄들이 한꺼번에 떠오르고, 찻잔에서 김이 오른다.' : '숨이 멎는 순간, 인생이 한 편의 영화처럼 스쳐 지나간다.';
@@ -1772,6 +1911,16 @@ function renderReport() {
   BGM.setMood('nostalgia', { reason: 'report' });   // 성적표(엔딩) — 아련한 무드
   var gcls = /^(S|A)/.test(r.grade) ? '' : /^B/.test(r.grade) ? 'g2' : /^[CD]/.test(r.grade) ? 'g3' : 'g4';
   var html = '';
+  // v10: 성적표 히어로 클립 — 5/5 완주 직업 또는 사랑 결말 클립 한 장면(실패·오프라인이면 아예 그리지 않는다)
+  var rclip = clipReduced() ? '' : clipForReport(st);
+  if (rclip) {
+    var rcm = CLIP_META[rclip] || {};
+    html += '<div class="rep-clip" id="repClip" data-clip="' + rclip + '">' +
+      '<video id="repClipVideo" src="' + CLIP_DIR + rclip + '.mp4" poster="' + CLIP_DIR + rclip + '.jpg" muted loop playsinline autoplay preload="none" disablepictureinpicture></video>' +
+      '<div class="clip-vig"></div>' +
+      '<div class="rc-cap"><b>이번 생의 한 장면</b><span>' + (rcm.line || '') + '</span></div>' +
+      '<button class="clip-skip" id="repClipSkip" type="button" aria-label="영상 건너뛰기">건너뛰기 ›</button></div>';
+  }
   html += '<div class="rep-head"><div class="rep-death">' + (r.cause === '건강' ? '건강이 멎어' : '긴 생을 마치고') + ' · ' + (st.gender === 'm' ? '남자' : '여자') + '</div><div class="rep-age">향년 ' + r.deathAge + '세</div><span class="stamp st-ink rep-stamp">사망</span></div>';
   html += '<div class="rep-main"><div class="grade-box ' + gcls + '">' + r.grade + '</div><div class="rep-title"><div class="lb">TITLE · 칭호</div><h2>' + r.title + '</h2><div class="sc">인생 점수 ' + r.score + ' · ' + g.emoji + ' ' + g.name + ' ' + st.goalStage + '/5 · ' + TIERS[st.tier].emoji + ' ' + TIERS[st.tier].name + ' 출신' + (st.switched ? ' · 진로 전환' : '') + '</div></div></div>';
   html += '<div class="rep-sum">' + r.summary.map(function (l) { return '<p>' + l + '</p>'; }).join('') + '</div>';
@@ -1825,6 +1974,19 @@ function renderReport() {
   html += '<div class="fine-note">현실 제도·수치는 2026년 12월 기준이며 대학별 입결·요강은 해마다 달라질 수 있습니다.<br>인생 2회차 — 이번 생엔 다르게 · 피그몽 게임즈</div>';
   box.innerHTML = html;
   box.scrollTop = 0;
+
+  // v10 성적표 히어로 클립 — 자동 재생(무음 반복) · 로드 실패 시 조용히 제거 · 「건너뛰기」는 카드만 접는다
+  if ($('repClip')) {
+    (function () {
+      var box = $('repClip'), rv = $('repClipVideo'), rsk = $('repClipSkip');
+      var drop = function () { if (box && box.parentNode) box.parentNode.removeChild(box); };
+      if (rv) {
+        rv.onerror = function () { S.clipFail[rclip] = 1; drop(); };
+        try { rv.muted = true; var rp = rv.play(); if (rp && rp.catch) rp.catch(function () { }); } catch (e) { }
+      }
+      if (rsk) rsk.addEventListener('click', drop);
+    })();
+  }
 
   // 이벤트 바인딩
   $('roadToggle').addEventListener('click', function () { var b = $('roadBody'); b.classList.toggle('hidden'); $('roadArrow').textContent = b.classList.contains('hidden') ? '펼치기 ▾' : '접기 ▴'; });
@@ -2045,6 +2207,8 @@ function bind() {
   $('btnMemGo').addEventListener('click', function () { S.setup.startAge = 0; S.setup.tier = 'random'; S.setup.goal = null; renderSetup(); goto('birth'); });
   $('cmpModal').addEventListener('click', function (e) { if (e.target === $('cmpModal')) $('cmpModal').classList.add('hidden'); });
   $('confirmModal').addEventListener('click', function (e) { if (e.target === $('confirmModal')) $('confirmModal').classList.add('hidden'); });
+  // v10 시네마틱 클립 — 레이어(또는 「건너뛰기」 버튼) 아무 곳이나 탭하면 즉시 닫힘
+  if ($('clipLayer')) $('clipLayer').addEventListener('click', function () { hideClip('skip'); });
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) BGM.pause();
     else BGM.resume();
@@ -2093,6 +2257,13 @@ function init() {
     setup: S.setup, meta: meta, EV: EV, GATES: LIFE_GATES, LOVE: LIFE_LOVE, ADVICE: LIFE_ADVICE, TITLES: TITLES, GOALS: GOALS, TIERS: TIERS, SPECIAL: SPECIAL, STARTS: STARTS, ageBand: ageBandLabel, fmtMoney: fmtMoney, STATS: { EV: EV.length, GATES: TOTAL_GATES, LOVE: LIFE_LOVE.length, ADVICE: LIFE_ADVICE.length, TITLES: TITLES.length },
     newLife: function (o) { Object.assign(S.setup, o || {}); if (S.setup.goal === 'press') S.setup.goal = 'pres'; startLife(); },
     skipCut: function () { if (S.hopeSkip) S.hopeSkip(); },
+    clip: {
+      KEYS: CLIP_KEYS, META: CLIP_META, GOAL: GOAL_CLIP, GATE: GATE_CLIP_GI, EVENTS: EVENT_CLIP, MS: CLIP_MS, DIR: CLIP_DIR,
+      show: showClip, hide: hideClip,
+      forLove: function (id, idx) { return loveClipFor(LIFE_LOVE.filter(function (x) { return x.id === id; })[0], idx); },
+      forGate: clipForGate, forReport: clipForReport,
+      get state() { return S.clip; }, get last() { return S.lastClip; }, get fail() { return S.clipFail; }, get reduced() { return clipReduced(); }
+    },
     pause: function () { try { BGM.pause(); } catch (e) { } },
     resume: function () { try { BGM.resume(); } catch (e) { } },
     save: function () { try { saveMeta(); } catch (e) { } },
@@ -2114,6 +2285,10 @@ function init() {
       killNow: function () { if (st) { st.deathAge = st.age; if (S.screen === 'play') die(); } },
       fastDeath: function (v) { S.fastDeath = !!v; },
       noRev: function (v) { S.debugNoRev = !!v; },
+      openLove: function (id) { var lv = LIFE_LOVE.filter(function (x) { return x.id === id; })[0]; if (lv && st && S.screen === 'play') { S.phase = 'event'; openLove(lv); } },
+      openTrans: function (id) { var tr = SPECIAL.trans.filter(function (x) { return x.id === id; })[0]; if (tr && st && S.screen === 'play') { S.phase = 'event'; openTrans(tr); } },
+      openEvent: function (id) { var ev = EV.filter(function (x) { return x.id === id; })[0]; if (ev && st && S.screen === 'play') { S.phase = 'event'; openGeneral(ev); } },
+      openGate: function (goal, gi) { if (!st || S.screen !== 'play') return; var gs = LIFE_GATES[goal]; if (!gs || !gs[gi]) return; st.goal = goal; st.goalStage = gi; st.gateCursor = gi; st.retryBonus = 0; S.phase = 'event'; openGate(gs[gi]); },
       jumpToBm: function () { /* noop */ }
     }
   };

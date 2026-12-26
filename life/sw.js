@@ -1,6 +1,8 @@
 /* 인생 2회차 — 이번 생엔 다르게 · 오프라인 캐시 서비스워커 (life/ 스코프) */
-const CACHE = 'life-2nd-v9';
+const CACHE = 'life-2nd-v10';
 const CORE = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
+/* v10: 영상 클립 10종(assets/clips/*.mp4·*.jpg)은 설치 때 프리캐시하지 않는다 — SW 설치는 그대로 즉시,
+   클립은 실제로 보여 줄 때만 온디맨드로 캐시한다(안 본 클립은 내려받지 않음). */
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));
@@ -18,6 +20,18 @@ self.addEventListener('fetch', (event) => {
       if (res && res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put('./index.html', copy)); }
       return res;
     }).catch(() => caches.match('./index.html')));
+    return;
+  }
+  /* v10 영상 클립(온디맨드 캐시): 영상의 Range 요청에 206을 그대로 주면 Cache API가 거부하므로
+     첫 재생은 Range 없이 전체(→200, ≤0.5MB)를 받아 캐시에 넣고, 그 뒤로는 캐시에서 바로 준다. */
+  if (url.pathname.indexOf('/assets/clips/') >= 0) {
+    event.respondWith(caches.match(req.url, { ignoreVary: true }).then((hit) => {
+      if (hit) return hit;
+      return fetch(url.href, { cache: 'no-store' }).then((res) => {
+        if (res && res.status === 200) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req.url, copy)).catch(() => {}); }
+        return res;
+      });
+    }));
     return;
   }
   event.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => {
