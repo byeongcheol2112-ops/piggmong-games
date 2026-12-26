@@ -142,8 +142,14 @@ img{display:block;max-width:100%}
 
 /* ─────────── ③ 플레이 ─────────── */
 #scPlay{padding:0 12px}
-.play-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:calc(8px + env(safe-area-inset-top,0px));flex:0 0 auto}
+.play-top{display:flex;align-items:center;justify-content:space-between;gap:6px;padding-top:calc(8px + env(safe-area-inset-top,0px));flex:0 0 auto}
 .play-top .age-pill{flex:1;text-align:center;font-family:var(--serif);font-size:13.5px;font-weight:800;letter-spacing:.04em;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* ↩ 되돌리기 — 홈 버튼 옆 보조 버튼. 되돌릴 선택이 없을 때(빈 스택)는 흐리게 비활성 */
+.undo-btn{flex:0 0 auto;height:32px;padding:0 10px 0 7px;border-radius:999px;border:1px solid var(--line);display:flex;align-items:center;gap:3px;
+  background:rgba(255,252,246,.85);box-shadow:0 1px 0 rgba(255,255,255,.8) inset;font-size:11.5px;font-weight:800;color:var(--ink2);letter-spacing:-.01em;white-space:nowrap;transition:opacity .15s,transform .08s}
+.undo-btn .uic{font-size:15px;line-height:1;display:block}
+.undo-btn:active{transform:scale(.95)}
+.undo-btn.off,.undo-btn[disabled]{opacity:.32;cursor:default;box-shadow:none}
 .age-bar{position:relative;height:16px;margin:4px 2px 5px;flex:0 0 auto}
 .age-track{position:absolute;left:0;right:0;top:6px;height:4px;border-radius:999px;background:rgba(22,35,56,.1);overflow:hidden}
 .age-fill{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,var(--gold),#e0b64e);transition:width .5s ease}
@@ -605,6 +611,7 @@ img{display:block;max-width:100%}
   <section id="scPlay" class="screen">
     <div class="play-top">
       <button class="icon-btn" id="btnPlayHome" aria-label="기록부로">‹</button>
+      <button class="undo-btn off" id="btnUndo" aria-label="되돌리기" title="되돌릴 선택이 없어요" disabled><span class="uic">↩</span><span>되돌리기</span></button>
       <div class="age-pill" id="playAgePill">6세 · 유년</div>
       <button class="icon-btn" id="btnPlaySound" aria-label="소리">♪</button>
     </div>

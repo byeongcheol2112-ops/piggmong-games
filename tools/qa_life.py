@@ -11,7 +11,9 @@
   C. 감정별 터치음(Web Audio) — SFX 모듈 표면(또로롱·띠링·하강음·틱·종이·컷신·엔딩)
      · 데이터 전체 감정 매핑 자동 검증(EV 120·LOVE 15·SPECIAL·관문·전환) · 알려진 선택지 기대값 대조
      · 음소거 토글(SFX.isMuted·meta.sound) → 소리 미생성 · 실제 플레이에서 선택 탭 → 재생 로그가 기대 감정과 일치
-     · 관문 합격 → 또로롱 / 불합격 → 하강음 · 서비스워커 캐시 life-2nd-v5
+     · 관문 합격 → 또로롱 / 불합격 → 하강음 · 서비스워커 캐시 life-2nd-v6
+  D. ↩ 되돌리기(직전 선택으로) — 상단 홈 옆 버튼 · 빈 스택 비활성 · 결과/다음 이벤트 화면에서 복구 · 연속 2회 · 관문(목표 단계)·사랑 상태 복구 · 20턴 상한 · 새 인생 초기화
+     · 스탯·자산·나이·연대기·사랑·인연·초상·삽화·선택지 전부 직전 화면과 일치 · 터치음 page
 결과: downloads/life-qa/ 스크린샷 + report.json
 """
 import functools
@@ -584,8 +586,8 @@ def run_audio(br):
       return names.filter(n => typeof S[n] !== 'function'); }""")
     check("SFX 모듈 노출(또로롱·띠링·하강음·틱·종이·컷신·엔딩 11종 함수)", missing == [], missing)
     # ── 2) 서비스워커 캐시 버전 ──
-    sw = pg.evaluate("""async () => { const r = await fetch('sw.js'); const t = await r.text(); return {status: r.status, v5: t.indexOf('life-2nd-v5') >= 0, v4: t.indexOf('life-2nd-v4') >= 0}; }""")
-    check("서비스워커 캐시 버전 life-2nd-v5(v4 없음)", sw["status"] == 200 and sw["v5"] and not sw["v4"], sw)
+    sw = pg.evaluate("""async () => { const r = await fetch('sw.js'); const t = await r.text(); return {status: r.status, v6: t.indexOf('life-2nd-v6') >= 0, v5: t.indexOf('life-2nd-v5') >= 0}; }""")
+    check("서비스워커 캐시 버전 life-2nd-v6(v5 없음)", sw["status"] == 200 and sw["v6"] and not sw["v5"], sw)
     # ── 3) 데이터 전체 감정 매핑(자동 검증) ──
     mapres = pg.evaluate("""() => {
       const L = window.__LIFE;
@@ -735,6 +737,231 @@ def run_audio(br):
     ctx.close()
 
 
+UNDO_STATE_JS = """() => {
+  const L = window.__LIFE, s = L.state, c = L.cur;
+  const a = document.getElementById('sceneA'), b = document.getElementById('sceneB');
+  const vis = [a, b].filter(e => parseFloat(getComputedStyle(e).opacity) > 0.5 && e.getAttribute('src'));
+  return {
+    age: s.age, stats: Object.assign({}, s.stats), money: s.money, goalStage: s.goalStage, gateCursor: s.gateCursor,
+    logLen: s.log.length, marks: s.marks.length,
+    love: JSON.stringify(s.love), rel: JSON.stringify(s.rel), flags: JSON.stringify(s.flags), used: JSON.stringify(s.used),
+    goal: s.goal, switched: !!s.switched, alive: s.alive,
+    curTitle: c ? c.title : null, kind: c && c.extra ? c.extra.kind : null, curScene: c ? c.scene : null,
+    choices: c ? c.choices.map(x => x.t) : [],
+    phase: L.phase, hasResult: !!L.result, depth: L.undoDepth,
+    scene: vis.length ? vis[vis.length - 1].getAttribute('src') : null,
+    portrait: document.getElementById('portraitImg').getAttribute('src'),
+    faceTag: document.getElementById('faceTag').textContent,
+    vpCap: document.getElementById('vpCap').textContent,
+    cardTitle: (document.querySelector('#eventCard .card-title') || {}).textContent || null,
+    undoDisabled: document.getElementById('btnUndo').disabled
+  };
+}"""
+
+
+def undo_capture(pg):
+    return pg.evaluate(UNDO_STATE_JS)
+
+
+def undo_diff(a, b):
+    return {k: [a.get(k), b.get(k)] for k in a if a.get(k) != b.get(k)}
+
+
+def _undo_skip_cuts(pg):
+    if pg.evaluate("!document.getElementById('csHope').classList.contains('hidden')"):
+        pg.wait_for_timeout(180)
+        pg.evaluate("window.__LIFE.skipCut && window.__LIFE.skipCut()")
+        pg.wait_for_timeout(240)
+        return True
+    if pg.evaluate("!document.getElementById('csFilm').classList.contains('hidden')"):
+        pg.wait_for_timeout(120)
+        pg.evaluate("document.getElementById('csFilm').click()")
+        pg.wait_for_timeout(120)
+        pg.evaluate("document.getElementById('fmBtn').click()")
+        pg.wait_for_timeout(260)
+        return True
+    return False
+
+
+def _undo_to_result(pg, max_steps=40):
+    """선택 직후: 컷신이 끝나 결과 카드(phase=result)가 보일 때까지."""
+    for _ in range(max_steps):
+        if _undo_skip_cuts(pg):
+            continue
+        if pg.evaluate("window.__LIFE.screen") == "play" and pg.evaluate("window.__LIFE.phase") == "result":
+            pg.wait_for_timeout(120)
+            return True
+        pg.wait_for_timeout(120)
+    return False
+
+
+def _undo_drive(pg, max_steps=50):
+    """컷신 스킵·결과 '계속' 클릭으로 다음 선택지 화면까지 진행. 'event' | 'report' | 'timeout'."""
+    for _ in range(max_steps):
+        scr = pg.evaluate("window.__LIFE.screen")
+        if scr != "play":
+            return scr
+        if _undo_skip_cuts(pg):
+            continue
+        ph = pg.evaluate("window.__LIFE.phase")
+        if ph == "event":
+            return "event"
+        if ph == "result":
+            if pg.is_visible("#btnNext"):
+                pg.click("#btnNext"); pg.wait_for_timeout(200); continue
+            if pg.is_visible("#btnRetryAd"):
+                pg.click("#btnRetryAd"); pg.wait_for_timeout(250); continue
+            if pg.is_visible("#btnGiveUp"):
+                pg.click("#btnGiveUp"); pg.wait_for_timeout(250); continue
+        pg.wait_for_timeout(150)
+    return "timeout"
+
+
+def run_undo(br):
+    print("\n═══ D. ↩ 되돌리기(직전 선택으로) QA ═══")
+    ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+    pg = ctx.new_page()
+    errs, ext = wake(pg, MAIN)
+    pg.click("#btnNewLife"); pg.wait_for_timeout(280)
+    pg.click('#chipsTier .chip[data-v="normal"]'); pg.wait_for_timeout(100)
+    pg.click('#goalGrid .goal[data-v="doc"]'); pg.wait_for_timeout(120)
+    pg.click("#btnStartLife"); pg.wait_for_timeout(450)
+    pg.evaluate("window.__LIFE.debug.setStats({iq:96,charm:96,body:92,happy:88}); window.__LIFE.debug.setMoney(3000); window.__LIFE.debug.noRev(true)")
+    # ── 버튼 배치·빈 스택 비활성 ──
+    btn = pg.evaluate("""() => {
+      const b = document.getElementById('btnUndo'), h = document.getElementById('btnPlayHome'), s = document.getElementById('btnPlaySound'), p = document.getElementById('playAgePill');
+      const R = e => { const r = e.getBoundingClientRect(); return {l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height}; };
+      return { undo: R(b), home: R(h), sound: R(s), pill: R(p), text: b.textContent, label: b.getAttribute('aria-label'), disabled: b.disabled, depth: window.__LIFE.undoDepth, max: window.__LIFE.undoMax, vw: innerWidth };
+    }""")
+    check("↩ 되돌리기 버튼: 플레이 상단 홈(‹) 옆 · 같은 줄 · 겹침 없음(390px)",
+          btn["text"].strip().replace("↩", "").strip() == "되돌리기" and btn["undo"]["l"] >= btn["home"]["r"] - 0.5
+          and abs(btn["undo"]["t"] - btn["home"]["t"]) <= 6 and btn["undo"]["r"] <= btn["pill"]["l"] + 0.5
+          and btn["pill"]["r"] <= btn["sound"]["l"] + 0.5 and btn["undo"]["w"] >= 40 and btn["undo"]["h"] >= 28, btn)
+    check("↩ 되돌리기: 새 인생 첫 화면(빈 스택) → 비활성(disabled·흐림)", btn["disabled"] is True and btn["depth"] == 0 and btn["max"] == 20
+          and pg.evaluate("parseFloat(getComputedStyle(document.getElementById('btnUndo')).opacity)") < 0.5, btn)
+    check("되돌리기 스택 상한 20턴", btn["max"] == 20, btn["max"])
+    check("스냅샷에 되돌리기 스택 중첩 없음(st에 undoStack 없음)",
+          pg.evaluate("Object.keys(window.__LIFE.state).indexOf('undoStack') < 0 && JSON.stringify(window.__LIFE.state).indexOf('undoStack') < 0"))
+    shot(pg, "15-undo-idle.png")
+    # ── 1) 결과 화면에서 되돌리기 ──
+    a0 = undo_capture(pg)
+    check("되돌리기 전: 첫 선택지 화면(이벤트)", a0["phase"] == "event" and bool(a0["curTitle"]) and a0["kind"] == "event", a0["curTitle"])
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(180)
+    ra = undo_capture(pg)
+    check("선택 직후: 결과 화면 · 스택 1 · 버튼 활성", ra["phase"] == "result" and ra["depth"] == 1 and ra["undoDisabled"] is False and ra["hasResult"], {"depth": ra["depth"], "phase": ra["phase"]})
+    shot(pg, "16-undo-result.png")
+    pg.click("#btnUndo"); pg.wait_for_timeout(1100)
+    u1 = undo_capture(pg)
+    d1 = undo_diff(a0, u1)
+    check("결과 화면에서 ↩ → 직전 선택지 화면 복구(스탯·자산·나이·목표단계·연대기·사랑·초상·삽화·선택지 전부 일치)", not d1, d1)
+    check("되돌리기 직후: 결과 사라짐 · 스택 0 · 버튼 다시 비활성", u1["phase"] == "event" and u1["hasResult"] is False and u1["depth"] == 0 and u1["undoDisabled"] is True)
+    check("되돌리기 터치음 = 종이 넘김(page)", pg.evaluate("window.__LIFE.sfx.getLog().slice(-1)[0]") == "page", pg.evaluate("window.__LIFE.sfx.getLog().slice(-3)"))
+    # ── 2) 다음 이벤트 화면에서 되돌리기 ──
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(180)
+    pg.click("#btnNext"); pg.wait_for_timeout(220)
+    b0 = undo_capture(pg)
+    check("계속 → 다음 이벤트 화면(선택 반영 상태) · 스택 1 유지", b0["phase"] == "event" and b0["depth"] == 1 and b0["logLen"] == a0["logLen"] + 1, {"cur": b0["curTitle"], "log": b0["logLen"]})
+    pg.click("#btnUndo"); pg.wait_for_timeout(1100)
+    u2 = undo_capture(pg)
+    d2 = undo_diff(a0, u2)
+    check("다음 이벤트 화면에서 ↩ → 직전 선택지 화면으로 복구(전 상태 일치)", not d2, d2)
+    # ── 3) 연속 2회 되돌리기 ──
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(180)
+    pg.click("#btnNext"); pg.wait_for_timeout(220)
+    b1 = undo_capture(pg)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(180)
+    r3 = undo_capture(pg)
+    check("연속 2턴 선택 후 스택 2 · 결과 화면", r3["depth"] == 2 and r3["phase"] == "result", {"depth": r3["depth"]})
+    pg.click("#btnUndo"); pg.wait_for_timeout(1100)
+    u3a = undo_capture(pg)
+    d3a = undo_diff(b1, u3a)
+    check("연속 되돌리기 1회: 바로 전 선택지(B) 화면·상태로 복구 · 스택 1 · 버튼 활성", not d3a and u3a["depth"] == 1 and u3a["undoDisabled"] is False, d3a)
+    pg.click("#btnUndo"); pg.wait_for_timeout(1100)
+    u3b = undo_capture(pg)
+    d3b = undo_diff(a0, u3b)
+    check("연속 되돌리기 2회: 그 전 선택지(A) 화면·상태로 복구 · 스택 0 · 버튼 비활성", not d3b and u3b["depth"] == 0 and u3b["undoDisabled"] is True, d3b)
+    # ── 4) 대표 스크린샷: 되돌리기 직후(스택 1 → 버튼 활성) ──
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(180)
+    pg.click("#btnNext"); pg.wait_for_timeout(220)
+    c0 = undo_capture(pg)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(180)
+    pg.click("#btnUndo"); pg.wait_for_timeout(4500)  # 안내 토스트 사라질 때까지
+    c1 = undo_capture(pg)
+    dc = undo_diff(c0, c1)
+    check("대표 스크린샷 직전: 되돌리기 후 선택지 화면 · 스택 1 · 버튼 활성 · 상태 일치", not dc and c1["depth"] == 1 and c1["undoDisabled"] is False and c1["phase"] == "event", dc)
+    shot(pg, "17-undo-after.png")
+    shutil.copyfile(os.path.join(OUT, "17-undo-after.png"), os.path.join(WS, "downloads", "life-undo-after.png"))
+    # ── 5) 관문(목표 단계·나이) · 사랑 상태 복구 · 스택 20턴 상한 ──
+    gate_done = False; love_done = False; commits = 0
+    for _ in range(45):
+        r = _undo_drive(pg)
+        if r != "event":
+            break
+        info = pg.evaluate("({kind: window.__LIFE.cur.extra.kind, title: window.__LIFE.cur.title, age: window.__LIFE.state.age})")
+        if info["kind"] == "gate" and not gate_done:
+            gate_done = True
+            pg.wait_for_timeout(1000)  # 삽화 크로스페이드가 끝난 뒤 기준 상태 캡처
+            pg.evaluate("window.__LIFE.debug.winNextGate()")
+            pre = undo_capture(pg)
+            pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(140)
+            ok = _undo_to_result(pg)
+            rr = undo_capture(pg)
+            check("관문 합격 결과: 목표 단계 +1 · 스택 +1", ok and rr["phase"] == "result" and rr["goalStage"] == pre["goalStage"] + 1 and rr["gateCursor"] == pre["gateCursor"] + 1 and rr["depth"] == pre["depth"] + 1,
+                  {"pre": pre["goalStage"], "res": rr["goalStage"], "depth": rr["depth"]})
+            pg.click("#btnUndo"); pg.wait_for_timeout(1100)
+            ug = undo_capture(pg)
+            dg = undo_diff(pre, ug)
+            check("관문 결과에서 ↩ → 관문 선택지 화면 복구(목표 단계·관문 커서·스탯·연대기·나이 일치)", not dg and ug["kind"] == "gate", dg)
+            pg.evaluate("window.__LIFE.debug.winNextGate()")
+            pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(140)
+            _undo_to_result(pg)
+            commits += 1
+            continue
+        if info["kind"] == "love" and not love_done:
+            love_done = True
+            pg.wait_for_timeout(1000)  # 삽화 크로스페이드가 끝난 뒤 기준 상태 캡처
+            pre = undo_capture(pg)
+            pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(140)
+            ok = _undo_to_result(pg)
+            rr = undo_capture(pg)
+            check(f"사랑 이벤트({info['title']}) 선택 → 결과 · 스택 +1", ok and rr["phase"] == "result" and rr["depth"] == pre["depth"] + 1, {"depth": rr["depth"]})
+            pg.click("#btnUndo"); pg.wait_for_timeout(1100)
+            ul = undo_capture(pg)
+            dl = undo_diff(pre, ul)
+            check(f"사랑 결과에서 ↩ → 선택지 화면 복구(사랑 상태·인연·연대기 일치 · {info['title']})", not dl and ul["kind"] == "love", dl)
+            pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(140)
+            _undo_to_result(pg)
+            commits += 1
+            continue
+        pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(140)
+        _undo_to_result(pg)
+        commits += 1
+        if gate_done and love_done and pg.evaluate("window.__LIFE.undoDepth") >= 20:
+            break
+    dep = pg.evaluate("window.__LIFE.undoDepth")
+    check("관문·사랑 이벤트 되돌리기 모두 검증됨", gate_done and love_done, {"gate": gate_done, "love": love_done})
+    check("되돌리기 스택: 20턴 넘게 쌓여도 최근 20턴만 보관(상한 20)", dep == 20 and pg.evaluate("window.__LIFE.undoMax") == 20, {"depth": dep, "commits": commits})
+    # ── 6) 새 인생 시작 시 스택 초기화 · 빈 스택 비활성 ──
+    pg.click("#btnPlayHome"); pg.wait_for_timeout(250)
+    check("홈(‹) → 기록부 확인 모달", pg.is_visible("#confirmModal"))
+    pg.click("#cfYes"); pg.wait_for_timeout(300)
+    check("기록부로 복귀", pg.evaluate("window.__LIFE.screen") == "title")
+    pg.click("#btnNewLife"); pg.wait_for_timeout(280)
+    pg.click('#chipsTier .chip[data-v="normal"]'); pg.wait_for_timeout(100)
+    pg.click('#goalGrid .goal[data-v="star"]'); pg.wait_for_timeout(120)
+    pg.click("#btnStartLife"); pg.wait_for_timeout(500)
+    nl = undo_capture(pg)
+    check("새 인생 시작 → 되돌리기 스택 초기화(0) · 버튼 비활성", nl["depth"] == 0 and nl["undoDisabled"] is True, {"depth": nl["depth"], "cur": nl["curTitle"]})
+    before = undo_capture(pg)
+    pg.evaluate("document.getElementById('btnUndo').click(); window.__LIFE.undo();")
+    pg.wait_for_timeout(200)
+    after = undo_capture(pg)
+    check("빈 스택에서 ↩ 탭/API 호출 → 화면·상태 변화 없음", undo_diff(before, after) == {}, undo_diff(before, after))
+    check("콘솔 에러 0 (되돌리기 구간)", len(errs) == 0, errs[:3])
+    check("외부 요청 0 (되돌리기 구간)", len(ext) == 0, ext[:3])
+    ctx.close()
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     serve()
@@ -744,6 +971,7 @@ def main():
             run_main(br)
             run_onestore(br)
             run_audio(br)
+            run_undo(br)
         finally:
             br.close()
     total = len(R["checks"])

@@ -258,6 +258,48 @@ var S = {
 };
 var st = null;
 
+/* ───────── ↩ 되돌리기 (직전 선택으로 돌아가기) ─────────
+   선택을 적용하기 직전 상태(st 전체)와 그때 보던 선택지 화면(S.cur)을 스택(최근 20턴)에 쌓아 두고,
+   결과 화면·다음 이벤트 화면 어디서든 누르면 직전 선택지 화면으로 되돌린다.
+   스택은 st 바깥(모듈 변수)에 두어 스냅샷·북마크에 중첩 저장되지 않는다. */
+var UNDO_MAX = 20, undoStack = [];
+function updateUndoBtn() {
+  var b = $('btnUndo'); if (!b) return;
+  var empty = !undoStack.length;
+  b.disabled = empty;
+  b.classList.toggle('off', empty);
+  b.setAttribute('aria-disabled', empty ? 'true' : 'false');
+  b.setAttribute('title', empty ? '되돌릴 선택이 없어요' : '직전 선택으로 돌아가기');
+}
+function undoReset() { undoStack = []; updateUndoBtn(); }
+function undoPush() {
+  if (!st || !S.cur || S.phase !== 'event') return;
+  var snap = clone(st);
+  delete snap._pre; delete snap._preChoice;
+  undoStack.push({ snap: snap, cur: S.cur });
+  if (undoStack.length > UNDO_MAX) undoStack.shift();
+  updateUndoBtn();
+}
+function undoReopen(cur) {
+  var ex = (cur && cur.extra) || {};
+  if (ex.kind === 'gate') return openGate(ex.ev);
+  if (ex.kind === 'love') return openLove(ex.ev);
+  if (ex.kind === 'bm') return openSpecial(ex.ev, 'bm');
+  if (ex.kind === 'trans') return openTrans(ex.ev);
+  return openGeneral(ex.ev);
+}
+function doUndo() {
+  if (!st || !undoStack.length || S.screen !== 'play') return;
+  if (!$('csHope').classList.contains('hidden') || !$('csFilm').classList.contains('hidden')) return;
+  var e = undoStack.pop();
+  st = clone(e.snap);
+  S.result = null; S.phase = 'event';
+  SFX.page();
+  undoReopen(e.cur);
+  updateUndoBtn();
+  toast('↩', '직전 선택으로 되돌렸어요.');
+}
+
 /* ───────── 화면 전환 ───────── */
 var SCREENS = ['scTitle', 'scBirth', 'scPlay', 'scReport', 'scMemory'];
 function show(name) {
@@ -404,6 +446,7 @@ function newLifeState() {
 function startLife() {
   if (!S.setup.goal) { toast('🎯', '이번 생의 목표를 하나 고르세요.'); return; }
   st = newLifeState();
+  undoReset();
   meta.lives = (meta.lives || 0) + 1; meta.gender = S.setup.gender; saveMeta();
   S.softHint = !!meta.owned.hint;
   S.cur = null; S.result = null; S.phase = 'event';
@@ -608,6 +651,7 @@ function updatePlayMeta() {
   var pi = $('portraitImg'), src = portraitSrc(pk);
   if (pi.getAttribute('data-k') !== src) { pi.src = src; pi.setAttribute('data-k', src); }
   $('faceTag').textContent = faceTagOf(st).text || '';
+  updateUndoBtn();
 }
 function faceTagOf(s) { return { text: S.faceTag || '' }; }
 function loveChipText() {
@@ -740,7 +784,9 @@ function showAdvInline(id) {
 function onChoose(i) {
   if (!S.cur || S.phase !== 'event') return;
   var cur = S.cur, ch = cur.choices[i];
-  // 되돌리기용 스냅샷
+  // ↩ 되돌리기용 스냅샷 (선택 적용 직전 상태·선택지 화면 통째로)
+  undoPush();
+  // 타임머신 되감기(생당 1회)용 부분 스냅샷
   st._pre = { stats: clone(st.stats), money: st.money, happyLog: st.log.length, loved: clone(st.love), flags: clone(st.flags), goalStage: st.goalStage, gateCursor: st.gateCursor };
   st._preChoice = i;
   // 감정별 선택음 — 누르는 순간 바로 (관문은 합격/불합격 판정 때 따로 재생)
@@ -976,6 +1022,7 @@ function die() {
   if (!st.alive) return;
   st.alive = false;
   S.cur = null;
+  undoReset();
   SFX.bell();
   var lastCap = st.age >= st.deathAge && st.stats.body > 0 ? '강에 해가 진다. 지나온 봄들이 한꺼번에 떠오르고, 찻잔에서 김이 오른다.' : '숨이 멎는 순간, 인생이 한 편의 영화처럼 스쳐 지나간다.';
   updatePlayMeta();
@@ -1276,6 +1323,7 @@ function doReturn(bm) {
   if (st.bookmarks && st.bookmarks[bm]) st.bookmarks[bm].returned = true;
   // 앞서 만든 다른 북마크 선택은 스냅샷에 그대로 남아 있음
   st = snap;
+  undoReset();
   S.result = null; S.phase = 'event';
   goto('play');
   toast('🔀', b.age + '세 · ' + b.title + '로 돌아왔습니다. 다른 선택으로 살아보세요.');
@@ -1354,6 +1402,7 @@ function wrapText(ctx, text, x, y, maxW, lh) {
 
 /* ───────── 환생 · 전생 기억 상점 ───────── */
 function doRebirth() {
+  undoReset();
   osInterstitial('rebirth');
   renderMemory(); goto('memory');
 }
@@ -1419,6 +1468,7 @@ function bind() {
     if (!el || el.tagName !== 'BUTTON') return;
     if (el.classList && (el.classList.contains('choice') || el.classList.contains('mb'))) return;   // 선택지는 감정별 소리(onChoose) · 전생 기억 해금은 ding
     if (el.id === 'btnTitleSound' || el.id === 'btnBirthSound' || el.id === 'btnPlaySound') return; // 토글: 켤 때만 ding
+    if (el.id === 'btnUndo') return; // 되돌리기: doUndo에서 종이 넘김(page) 직접 재생
     if (PAGE_BTNS[el.id]) SFX.page(); else SFX.tap();
   }, true);
   $('btnNewLife').addEventListener('click', function () { SFX.unlock && SFX.unlock(); S.setup.gender = meta.gender || 'm'; S.setup.startAge = 0; S.setup.tier = 'random'; S.setup.goal = null; renderSetup(); goto('birth'); });
@@ -1435,6 +1485,7 @@ function bind() {
     confirmLeave();
   });
   $('btnChronicle').addEventListener('click', openChronicle);
+  $('btnUndo').addEventListener('click', doUndo);
   $('btnRelation').addEventListener('click', openRelation);
   $('btnAdvice').addEventListener('click', openAdvice);
   $('sheetClose').addEventListener('click', function () { $('sheet').classList.add('hidden'); });
@@ -1452,7 +1503,7 @@ function confirmLeave() {
   var yes = $('cfYes'), no = $('cfNo');
   function close() { $('confirmModal').classList.add('hidden'); yes.onclick = null; no.onclick = null; }
   no.onclick = close;
-  yes.onclick = function () { close(); st = null; renderTitle(); goto('title'); };
+  yes.onclick = function () { close(); st = null; undoReset(); renderTitle(); goto('title'); };
 }
 function toggleSound() {
   meta.sound = !meta.sound; SFX.setMuted(!meta.sound); saveMeta();
@@ -1471,6 +1522,7 @@ function init() {
   window.__LIFE = {
     sfx: SFX, moodOfChoice: moodOfChoice, moodFromEff: moodFromEff, choiceScore: choiceScore,
     get state() { return st; }, get screen() { return S.screen; }, get cur() { return S.cur; }, get phase() { return S.phase; }, get result() { return S.result || (st && st.result); },
+    get undoDepth() { return undoStack.length; }, undo: doUndo, undoMax: UNDO_MAX,
     setup: S.setup, meta: meta, EV: EV, GATES: LIFE_GATES, LOVE: LIFE_LOVE, ADVICE: LIFE_ADVICE, TITLES: TITLES, GOALS: GOALS, TIERS: TIERS, SPECIAL: SPECIAL, STARTS: STARTS, ageBand: ageBandLabel, fmtMoney: fmtMoney, STATS: { EV: EV.length, GATES: TOTAL_GATES, LOVE: LIFE_LOVE.length, ADVICE: LIFE_ADVICE.length, TITLES: TITLES.length },
     newLife: function (o) { Object.assign(S.setup, o || {}); if (S.setup.goal === 'press') S.setup.goal = 'pres'; startLife(); },
     skipCut: function () { if (S.hopeSkip) S.hopeSkip(); },
