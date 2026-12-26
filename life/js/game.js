@@ -46,15 +46,20 @@ var TOTAL_GATES = 0; Object.keys(LIFE_GATES).forEach(function (k) { TOTAL_GATES 
    음소거(muted) 상태에서는 어떤 소리도 만들지 않는다. */
 var SFX = (function () {
   var ctx = null, muted = false, out = null;
-  var log = [], stats = { played: 0, notes: 0 };
+  var log = [], stats = { played: 0, notes: 0 }, muteHooks = [];
   var BELL = [{ ratio: 2, g: 0.22, d: 0.5, type: 'triangle' }, { ratio: 3.01, g: 0.06, d: 0.3 }];
-  function ac() {
-    if (muted) return null;
+  /* BGM과 같은 AudioContext를 공유한다(음소거 상태여도 컨텍스트 자체는 만들어 둘 수 있음). */
+  function ensureCtx() {
     try {
       if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); out = ctx.destination; }
-      if (ctx.state === 'suspended') ctx.resume();
       return ctx;
     } catch (e) { return null; }
+  }
+  function ac() {
+    if (muted) return null;
+    var c = ensureCtx(); if (!c) return null;
+    try { if (c.state === 'suspended') c.resume(); } catch (e) { }
+    return c;
   }
   function record(name) { log.push(name); if (log.length > 120) log.shift(); stats.played++; }
   /* 한 음: 부드러운 어택(linear) → 지수 감쇠. partials로 종·마림바 배음을 얹는다. */
@@ -176,13 +181,426 @@ var SFX = (function () {
     },
     brass: function () { return api.hope(); },
     unlock: function () { return !!ac(); },
-    setMuted: function (m) { muted = !!m; },
+    setMuted: function (m) {
+      var mm = !!m; if (mm === muted) return;
+      muted = mm;
+      for (var i = 0; i < muteHooks.length; i++) { try { muteHooks[i](muted); } catch (e) { } }
+    },
+    onMuteChange: function (fn) { if (typeof fn === 'function') muteHooks.push(fn); return muted; },
+    getCtx: function () { return ensureCtx(); },
     isMuted: function () { return muted; },
     suspend: function () { try { if (ctx && ctx.state === 'running') ctx.suspend(); } catch (e) { } },
     resume: function () { try { if (ctx && ctx.state === 'suspended' && !muted) ctx.resume(); } catch (e) { } },
     getLog: function () { return log.slice(); },
     getStats: function () { return { played: stats.played, notes: stats.notes }; },
     resetLog: function () { log.length = 0; }
+  };
+  return api;
+})();
+
+/* ───────── 감성 적응형 배경음악 (Web Audio API · 외부 MP3 0 · 다운로드 0) ─────────
+   ① calm      (기본·유년·평범·회상)      잔잔한 펠트 피아노 아르페지오 64 BPM · Fmaj7→Dm7→Bbmaj7→C7
+   ② bright    (기쁜 선택·사랑 설렘·관문 합격) 경쾌한 뮤직박스 멜로디 88 BPM · 4마디(약 11초) 뒤 calm 자동 복귀
+   ③ tense     (위기·이혼·냉전·이별)       먹먹한 단조 앰비언트 패드 54 BPM · Am→F→Dm→E7sus4
+   ④ nostalgia (노년·성적표·평행세계 비교·엔딩·회상 필름) 아련한 느린 피아노 56 BPM
+   · 무드 전환은 1.2초 크로스페이드(옛 버스 페이드아웃 ↔ 새 버스 페이드인)
+   · 볼륨은 효과음보다 한 단계 낮고 은은하게(마스터 0.28 · 로우패스 2400Hz · 옅은 딜레이로 공간감)
+   · ♪ 토글 = SFX.setMuted와 자동 연결(음소거 → 0.25초 페이드아웃, 해제 → 현재 무드로 0.7초 페이드인)
+   · 탭 숨김(visibilitychange)·pause → 0.2초 페이드아웃 후 정지, 복귀 시 부드럽게 재개
+   · 첫 터치(pointerdown)에서 자동 잠금 해제(AudioContext resume) */
+var BGM = (function () {
+  var BASE = 0.28;          // 마스터 볼륨 — 효과음(0.10~0.12)보다 한 단계 낮고 은은하게, 오래 들어도 피로 0
+  var FADE = 1.2;           // 무드 전환 크로스페이드(초)
+  var MASTER_CUT = 2400;    // 따뜻한 로우패스 — 기계음·삐삐음·쨍한 배음 제거
+  var LOOK = 0.45;          // 스케줄 선행 시간(초)
+  var TICK_MS = 120;
+
+  /* [비트, MIDI음, 길이(비트), 세기, 악기('p'=펠트 피아노 · 'b'=뮤직박스)] */
+  var MOODS = {
+    calm: {
+      name: 'calm', label: '잔잔한 일상', bpm: 64, beats: 4, trim: 1.0, padVel: 0.55, bassVel: 0.45, prog: 'Fmaj7→Dm7→Bbmaj7→C7',
+      bars: [
+        { chord: [53, 57, 60, 64], bass: 41, notes: [
+          [0, 53, 1.6, 0.62, 'p'], [0.5, 60, 1.4, 0.45, 'p'], [1, 57, 1.4, 0.50, 'p'], [1.5, 64, 1.4, 0.50, 'p'],
+          [2, 69, 1.8, 0.62, 'p'], [2.5, 64, 1.2, 0.42, 'p'], [3, 60, 1.5, 0.42, 'p'], [3.5, 67, 1.4, 0.40, 'b']
+        ] },
+        { chord: [50, 53, 57, 60], bass: 38, notes: [
+          [0, 50, 1.6, 0.60, 'p'], [0.5, 57, 1.4, 0.45, 'p'], [1, 53, 1.4, 0.50, 'p'], [1.5, 60, 1.4, 0.50, 'p'],
+          [2, 65, 1.8, 0.60, 'p'], [2.5, 62, 1.2, 0.42, 'p'], [3, 57, 1.5, 0.42, 'p'], [3.5, 69, 1.4, 0.40, 'b']
+        ] },
+        { chord: [46, 50, 53, 57], bass: 46, notes: [
+          [0, 46, 1.6, 0.60, 'p'], [0.5, 53, 1.4, 0.45, 'p'], [1, 57, 1.4, 0.50, 'p'], [1.5, 62, 1.4, 0.50, 'p'],
+          [2, 69, 1.8, 0.62, 'p'], [2.5, 65, 1.2, 0.42, 'p'], [3, 62, 1.5, 0.42, 'p'], [3.5, 74, 1.3, 0.40, 'b']
+        ] },
+        { chord: [48, 52, 55, 58], bass: 48, notes: [
+          [0, 48, 1.6, 0.60, 'p'], [0.5, 55, 1.4, 0.45, 'p'], [1, 58, 1.4, 0.50, 'p'], [1.5, 64, 1.4, 0.50, 'p'],
+          [2, 67, 1.8, 0.60, 'p'], [2.5, 64, 1.2, 0.42, 'p'], [3, 60, 1.5, 0.42, 'p'], [3.5, 67, 1.4, 0.40, 'b']
+        ] }
+      ]
+    },
+    bright: {
+      name: 'bright', label: '설레는 순간', bpm: 88, beats: 4, trim: 0.95, maxBars: 4, padVel: 0.42, bassVel: 0.45, prog: 'F→C→Dm→Bb',
+      bars: [
+        { chord: [53, 57, 60, 64], bass: 41, notes: [
+          [0, 53, 0.9, 0.55, 'p'], [0.5, 60, 0.8, 0.42, 'p'], [1, 65, 0.9, 0.50, 'p'], [1.5, 69, 0.8, 0.45, 'p'],
+          [2, 65, 0.9, 0.46, 'p'], [2.5, 69, 0.7, 0.42, 'p'], [3, 65, 0.8, 0.40, 'p'], [3.5, 60, 0.7, 0.38, 'p'],
+          [0, 77, 1.2, 0.55, 'b'], [1, 81, 0.9, 0.42, 'b'], [2, 84, 1.3, 0.58, 'b'], [2.5, 81, 0.8, 0.40, 'b'], [3, 79, 1.0, 0.45, 'b'], [3.5, 77, 0.9, 0.40, 'b']
+        ] },
+        { chord: [48, 52, 55, 64], bass: 48, notes: [
+          [0, 48, 0.9, 0.55, 'p'], [0.5, 55, 0.8, 0.42, 'p'], [1, 60, 0.9, 0.50, 'p'], [1.5, 64, 0.8, 0.45, 'p'],
+          [2, 67, 0.9, 0.50, 'p'], [2.5, 64, 0.7, 0.40, 'p'], [3, 60, 0.8, 0.40, 'p'], [3.5, 55, 0.7, 0.38, 'p'],
+          [0, 76, 1.2, 0.55, 'b'], [1, 79, 0.9, 0.45, 'b'], [2, 84, 1.3, 0.58, 'b'], [2.5, 79, 0.8, 0.40, 'b'], [3, 76, 1.0, 0.45, 'b'], [3.5, 79, 0.9, 0.42, 'b']
+        ] },
+        { chord: [50, 53, 57, 62], bass: 50, notes: [
+          [0, 50, 0.9, 0.55, 'p'], [0.5, 57, 0.8, 0.42, 'p'], [1, 62, 0.9, 0.50, 'p'], [1.5, 65, 0.8, 0.45, 'p'],
+          [2, 69, 0.9, 0.50, 'p'], [2.5, 65, 0.7, 0.40, 'p'], [3, 62, 0.8, 0.40, 'p'], [3.5, 57, 0.7, 0.38, 'p'],
+          [0, 74, 1.2, 0.55, 'b'], [1, 77, 0.9, 0.45, 'b'], [2, 81, 1.3, 0.58, 'b'], [2.5, 77, 0.8, 0.40, 'b'], [3, 74, 1.0, 0.45, 'b'], [3.5, 72, 0.9, 0.42, 'b']
+        ] },
+        { chord: [46, 50, 53, 58], bass: 46, notes: [
+          [0, 46, 0.9, 0.55, 'p'], [0.5, 53, 0.8, 0.42, 'p'], [1, 58, 0.9, 0.50, 'p'], [1.5, 62, 0.8, 0.45, 'p'],
+          [2, 65, 0.9, 0.50, 'p'], [2.5, 62, 0.7, 0.40, 'p'], [3, 58, 0.8, 0.40, 'p'], [3.5, 62, 0.7, 0.38, 'p'],
+          [0, 74, 1.0, 0.52, 'b'], [1, 77, 0.9, 0.45, 'b'], [2, 81, 1.4, 0.58, 'b'], [2.5, 79, 0.8, 0.42, 'b'], [3, 77, 1.2, 0.50, 'b']
+        ] }
+      ]
+    },
+    tense: {
+      name: 'tense', label: '먹먹한 위기', bpm: 54, beats: 4, trim: 0.92, padVel: 1.0, bassVel: 0.6, prog: 'Am→F→Dm→E7sus4',
+      bars: [
+        { chord: [45, 52, 57, 60, 64], bass: 45, notes: [
+          [0, 45, 3.6, 0.50, 'p'], [1.5, 52, 2.6, 0.34, 'p'], [2.5, 60, 2.2, 0.32, 'p'], [3, 76, 1.6, 0.30, 'b']
+        ] },
+        { chord: [41, 48, 53, 57, 60], bass: 41, notes: [
+          [0, 41, 3.6, 0.50, 'p'], [1.5, 48, 2.6, 0.34, 'p'], [2.5, 57, 2.2, 0.32, 'p'], [2, 72, 1.6, 0.28, 'b']
+        ] },
+        { chord: [38, 45, 50, 53, 57], bass: 38, notes: [
+          [0, 38, 3.6, 0.50, 'p'], [1.5, 45, 2.6, 0.34, 'p'], [2.5, 53, 2.2, 0.32, 'p'], [3, 74, 1.6, 0.30, 'b']
+        ] },
+        { chord: [40, 47, 52, 57, 62], bass: 40, notes: [
+          [0, 40, 3.6, 0.50, 'p'], [1.5, 47, 2.6, 0.34, 'p'], [2.5, 57, 2.2, 0.32, 'p'], [2, 71, 1.6, 0.28, 'b'], [3, 69, 1.5, 0.26, 'b']
+        ] }
+      ]
+    },
+    nostalgia: {
+      name: 'nostalgia', label: '아련한 회상', bpm: 56, beats: 4, trim: 0.95, padVel: 0.6, bassVel: 0.45, prog: 'Cmaj7→Am7→Fmaj7→G→Cmaj7→Am7→Dm7→Gsus4',
+      bars: [
+        { chord: [48, 55, 59, 64], bass: 48, notes: [
+          [0, 48, 2.5, 0.55, 'p'], [0.75, 55, 2.0, 0.42, 'p'], [1.5, 59, 1.8, 0.42, 'p'], [2, 64, 1.8, 0.45, 'p'],
+          [0.5, 76, 1.6, 0.50, 'b'], [1.5, 79, 1.2, 0.42, 'b'], [2.5, 76, 1.8, 0.45, 'b']
+        ] },
+        { chord: [45, 52, 55, 60], bass: 45, notes: [
+          [0, 45, 2.5, 0.52, 'p'], [0.75, 52, 2.0, 0.42, 'p'], [1.5, 55, 1.8, 0.38, 'p'], [2, 60, 1.8, 0.42, 'p'],
+          [0.5, 72, 1.5, 0.46, 'b'], [1.5, 76, 1.2, 0.42, 'b'], [2.5, 74, 1.8, 0.44, 'b']
+        ] },
+        { chord: [41, 48, 52, 57, 60], bass: 41, notes: [
+          [0, 41, 2.5, 0.52, 'p'], [0.75, 48, 2.0, 0.42, 'p'], [1.5, 52, 1.8, 0.40, 'p'], [2, 57, 1.8, 0.42, 'p'],
+          [0.5, 76, 1.6, 0.46, 'b'], [1.5, 72, 1.2, 0.42, 'b'], [2.5, 69, 1.8, 0.42, 'b']
+        ] },
+        { chord: [43, 50, 55, 59], bass: 43, notes: [
+          [0, 43, 2.5, 0.52, 'p'], [0.75, 50, 2.0, 0.42, 'p'], [1.5, 55, 1.8, 0.40, 'p'], [2, 59, 1.8, 0.42, 'p'],
+          [0.5, 74, 1.5, 0.46, 'b'], [1.5, 71, 1.2, 0.40, 'b'], [2.5, 67, 1.8, 0.44, 'b']
+        ] },
+        { chord: [48, 55, 59, 64], bass: 48, notes: [
+          [0, 48, 2.5, 0.55, 'p'], [0.75, 55, 2.0, 0.42, 'p'], [1.5, 59, 1.8, 0.42, 'p'], [2, 64, 1.8, 0.45, 'p'],
+          [0.5, 79, 1.6, 0.50, 'b'], [1.5, 76, 1.2, 0.42, 'b'], [2.5, 79, 1.4, 0.42, 'b'], [3.25, 81, 1.4, 0.38, 'b']
+        ] },
+        { chord: [45, 52, 55, 60], bass: 45, notes: [
+          [0, 45, 2.5, 0.50, 'p'], [0.75, 52, 2.0, 0.42, 'p'], [1.5, 55, 1.8, 0.38, 'p'], [2, 60, 1.8, 0.42, 'p'],
+          [0.5, 76, 1.5, 0.46, 'b'], [1.5, 72, 1.2, 0.40, 'b'], [2.5, 74, 1.8, 0.42, 'b']
+        ] },
+        { chord: [38, 45, 53, 57, 60], bass: 38, notes: [
+          [0, 38, 2.5, 0.50, 'p'], [0.75, 45, 2.0, 0.40, 'p'], [1.5, 53, 1.8, 0.40, 'p'], [2, 57, 1.8, 0.42, 'p'],
+          [0.5, 77, 1.6, 0.48, 'b'], [1.5, 74, 1.2, 0.42, 'b'], [2.5, 72, 1.8, 0.42, 'b']
+        ] },
+        { chord: [43, 50, 55, 60], bass: 43, notes: [
+          [0, 43, 2.5, 0.52, 'p'], [0.75, 50, 2.0, 0.42, 'p'], [1.5, 55, 1.8, 0.40, 'p'], [2, 60, 1.8, 0.42, 'p'],
+          [0.5, 72, 1.5, 0.46, 'b'], [1.5, 71, 1.2, 0.40, 'b'], [2.5, 67, 1.8, 0.44, 'b'], [3.25, 74, 1.5, 0.42, 'b']
+        ] }
+      ]
+    }
+  };
+  for (var mk in MOODS) MOODS[mk].barSec = (60 / MOODS[mk].bpm) * MOODS[mk].beats;
+
+  var ctx = null, master = null, tone = null, delay = null, wet = null, fb = null, analyser = null;
+  var muted = SFX.onMuteChange(function (m) { setMutedInternal(m); });
+  var hidden = false, unlocked = false;
+  var curMood = 'calm', def = MOODS.calm, curBus = null, busList = [];
+  var nextBarTime = 0, barIdx = 0, timer = null, autoTimer = null, suspendTimer = null, gen = 0;
+  var log = [], stats = { notes: 0, bars: 0, switches: 0, autoReturns: 0 };
+  var meterBuf = null;
+
+  function toHz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+  function ensureGraph() {
+    var c = SFX.getCtx(); if (!c) return false;
+    if (ctx === c) return true;
+    ctx = c;
+    master = ctx.createGain(); master.gain.value = muted ? 0.0001 : BASE;
+    tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = MASTER_CUT; tone.Q.value = 0.4;
+    delay = ctx.createDelay(0.6); delay.delayTime.value = 0.31;
+    fb = ctx.createGain(); fb.gain.value = 0.24;
+    wet = ctx.createGain(); wet.gain.value = 0.15;
+    tone.connect(master); master.connect(ctx.destination);
+    tone.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(master);
+    try { analyser = ctx.createAnalyser(); analyser.fftSize = 1024; master.connect(analyser); meterBuf = new Float32Array(analyser.fftSize); } catch (e) { analyser = null; }
+    return true;
+  }
+
+  /* 펠트 피아노 — 부드러운 어택, 지수 감쇠, 낮은 로우패스로 둥근 질감 */
+  function pianoNote(bus, t, midi, dur, vel) {
+    var f = toHz(midi), peak = 0.15 * vel, end = t + dur + 0.08;
+    var out = ctx.createGain();
+    out.gain.setValueAtTime(0.0001, t);
+    out.gain.linearRampToValueAtTime(peak, t + 0.022);
+    out.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak * 0.42), t + Math.min(0.55, dur * 0.4));
+    out.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = clamp(850 + f * 2.6, 900, 3200); lp.Q.value = 0.4;
+    out.connect(lp); lp.connect(bus);
+    var o1 = ctx.createOscillator(); o1.type = 'sine'; o1.frequency.value = f;
+    var o2 = ctx.createOscillator(); o2.type = 'triangle'; o2.frequency.value = f; o2.detune.value = 4;
+    var g2 = ctx.createGain(); g2.gain.value = 0.26;
+    var o3 = ctx.createOscillator(); o3.type = 'sine'; o3.frequency.value = f * 2;
+    var g3 = ctx.createGain();
+    g3.gain.setValueAtTime(0.0001, t); g3.gain.linearRampToValueAtTime(peak * 0.14, t + 0.012);
+    g3.gain.exponentialRampToValueAtTime(0.0001, t + Math.min(dur * 0.55, 1.5));
+    o1.connect(out); o2.connect(g2); g2.connect(out); o3.connect(g3); g3.connect(lp);
+    o1.start(t); o2.start(t); o3.start(t); o1.stop(end); o2.stop(end); o3.stop(end);
+    stats.notes++;
+  }
+  /* 뮤직박스 — 맑은 사인 + 옅은 2·3배음, 짧은 어택 */
+  function boxNote(bus, t, midi, dur, vel) {
+    var f = toHz(midi), peak = 0.10 * vel, end = t + dur + 0.08;
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(peak, t + 0.007);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak * 0.3), t + Math.min(0.3, dur * 0.3));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200; lp.Q.value = 0.35;
+    g.connect(lp); lp.connect(bus);
+    var parts = [[1, 1, 'sine'], [2, 0.2, 'sine'], [3.01, 0.05, 'sine']];
+    for (var i = 0; i < parts.length; i++) {
+      var o = ctx.createOscillator(); o.type = parts[i][2]; o.frequency.value = f * parts[i][0];
+      var pg = ctx.createGain(); pg.gain.value = parts[i][1];
+      o.connect(pg); pg.connect(g); o.start(t); o.stop(end);
+    }
+    stats.notes++;
+  }
+  /* 은은한 패드 — 살짝 어긋난 두 삼각파 + 사인, 느린 어택과 긴 릴리즈 */
+  function padNote(bus, t, midi, durSec, vel) {
+    var f = toHz(midi), peak = 0.028 * vel, atk = Math.min(1.1, durSec * 0.45), rel = 1.8, end = t + durSec + rel;
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(peak, t + atk);
+    g.gain.setValueAtTime(peak, t + Math.max(atk, durSec * 0.9));
+    g.gain.exponentialRampToValueAtTime(0.0001, end);
+    var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 950; lp.Q.value = 0.3;
+    g.connect(lp); lp.connect(bus);
+    var o1 = ctx.createOscillator(); o1.type = 'triangle'; o1.frequency.value = f; o1.detune.value = -5;
+    var o2 = ctx.createOscillator(); o2.type = 'triangle'; o2.frequency.value = f; o2.detune.value = 6;
+    var o3 = ctx.createOscillator(); o3.type = 'sine'; o3.frequency.value = f;
+    var ga = ctx.createGain(); ga.gain.value = 0.5;
+    var gb = ctx.createGain(); gb.gain.value = 0.5;
+    var gc = ctx.createGain(); gc.gain.value = 0.25;
+    o1.connect(ga); ga.connect(g); o2.connect(gb); gb.connect(g); o3.connect(gc); gc.connect(g);
+    o1.start(t); o2.start(t); o3.start(t); o1.stop(end + 0.05); o2.stop(end + 0.05); o3.stop(end + 0.05);
+    stats.notes++;
+  }
+  function bassNote(bus, t, midi, durSec, vel) {
+    var f = toHz(midi), peak = 0.09 * vel, end = t + durSec + 0.05;
+    var g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(peak, t + 0.12);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + durSec);
+    var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 430; lp.Q.value = 0.4;
+    g.connect(lp); lp.connect(bus);
+    var o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+    o.connect(g); o.start(t); o.stop(end);
+    stats.notes++;
+  }
+
+  function scheduleBar(m, bus, t0, idx) {
+    var spb = 60 / m.bpm, bar = m.bars[idx % m.bars.length], i;
+    var pv = m.padVel != null ? m.padVel : 0.55;
+    if (bar.chord) for (i = 0; i < bar.chord.length; i++) padNote(bus, t0, bar.chord[i], m.barSec, pv);
+    if (bar.bass != null) bassNote(bus, t0, bar.bass, Math.min(m.barSec * 1.05, 4.6), m.bassVel != null ? m.bassVel : 0.5);
+    var ns = bar.notes || [];
+    for (i = 0; i < ns.length; i++) {
+      var n = ns[i], bt = t0 + n[0] * spb, dur = n[2] * spb;
+      if (n[4] === 'b') boxNote(bus, bt, n[1], Math.min(Math.max(dur, 0.9), 2.4), n[3]);
+      else pianoNote(bus, bt, n[1], Math.min(Math.max(dur, 0.6), 4.2), n[3]);
+    }
+  }
+
+  function clearAuto() { if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; } }
+  function autoReturn() {
+    if (curMood !== 'bright') return;
+    clearAuto();
+    stats.autoReturns++;
+    api.setMood('calm', { auto: true, reason: 'bright-return' });
+  }
+  function scheduleAutoReturn() {
+    clearAuto();
+    if (!ctx || !def || !def.maxBars) return;
+    var remain = Math.max(0, def.maxBars - barIdx) * def.barSec + Math.max(0, nextBarTime - ctx.currentTime) + 0.05;
+    var g = gen;
+    autoTimer = setTimeout(function () {
+      autoTimer = null;
+      if (g !== gen) return;
+      autoReturn();
+    }, Math.max(300, remain * 1000));
+  }
+  function fadeMasterTo(v, sec) {
+    if (!master) return;
+    var now = ctx.currentTime, cur = master.gain.value;
+    try {
+      master.gain.cancelScheduledValues(now);
+      master.gain.setValueAtTime(Math.max(0.0001, cur), now);
+      master.gain.linearRampToValueAtTime(Math.max(0.0001, v), now + sec);
+    } catch (e) { }
+  }
+  function makeBus(name, fadeSec) {
+    var m = MOODS[name], b = ctx.createGain(), now = ctx.currentTime;
+    b.gain.setValueAtTime(0.0001, now);
+    b.gain.linearRampToValueAtTime(m.trim || 1, now + fadeSec);
+    b.connect(tone);
+    return { mood: name, gain: b, trim: m.trim || 1, at: Date.now() };
+  }
+  function tick() {
+    if (!ctx || !curBus || !def || muted || hidden) return;
+    if (ctx.state !== 'running') return;
+    var now = ctx.currentTime;
+    if (nextBarTime < now - 0.05) nextBarTime = now + 0.05;
+    var guard = 0;
+    while (nextBarTime < now + LOOK && guard++ < 4) {
+      if (def.maxBars && barIdx >= def.maxBars) { autoReturn(); return; }
+      scheduleBar(def, curBus.gain, nextBarTime, barIdx);
+      nextBarTime += def.barSec; barIdx++; stats.bars++;
+    }
+  }
+  function ensureTimer() { if (!timer) timer = setInterval(tick, TICK_MS); }
+
+  /* 무드 전환: 새 버스 0→trim 페이드인(1.2초), 옛 버스 →0 페이드아웃 뒤 연결 해제 */
+  function startMood(name, opts) {
+    opts = opts || {};
+    var fadeSec = opts.fade != null ? opts.fade : FADE;
+    var now = ctx.currentTime, old = curBus;
+    var nb = makeBus(name, fadeSec);
+    busList.push(nb);
+    if (old) {
+      try {
+        old.gain.gain.cancelScheduledValues(now);
+        old.gain.gain.setValueAtTime(Math.max(0.0001, old.gain.gain.value), now);
+        old.gain.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+      } catch (e) { }
+      setTimeout(function () {
+        try { old.gain.disconnect(); } catch (e) { }
+        var k = busList.indexOf(old); if (k >= 0) busList.splice(k, 1);
+      }, (fadeSec + 2.4) * 1000);
+    }
+    curBus = nb; def = MOODS[name]; curMood = name; barIdx = 0; nextBarTime = now + 0.08;
+    stats.switches++;
+    fadeMasterTo(BASE, 0.35);
+    tick();
+    clearAuto();
+    if (def.maxBars) scheduleAutoReturn();
+    ensureTimer();
+  }
+  function reconcile(fadeInSec) {
+    if (!ensureGraph()) return false;
+    if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e) { } }
+    if (muted || hidden || !unlocked) return false;
+    if (!curBus || curBus.mood !== curMood) {
+      startMood(curMood, { fade: fadeInSec || 0.6 });
+    } else {
+      var now = ctx.currentTime;
+      if (nextBarTime < now - 0.05) nextBarTime = now + 0.1;
+      fadeMasterTo(BASE, fadeInSec || 0.6);
+      clearAuto();
+      if (def && def.maxBars) scheduleAutoReturn();
+      tick(); ensureTimer();
+    }
+    return true;
+  }
+  function setMutedInternal(m) {
+    muted = !!m;
+    if (muted) {
+      clearAuto();
+      if (master && ctx) fadeMasterTo(0.0001, 0.25);
+    } else if (!hidden) {
+      if (!ensureGraph()) return;
+      reconcile(0.7);
+    }
+  }
+  function unlock() {
+    if (!ensureGraph()) return false;
+    unlocked = true;
+    if (muted || hidden) return true;
+    if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e) { } }
+    if (!curBus) startMood(curMood, { fade: 0.9 });
+    else if (nextBarTime < ctx.currentTime - 0.05) { nextBarTime = ctx.currentTime + 0.1; tick(); ensureTimer(); }
+    return true;
+  }
+  /* 탭 숨김: 0.18초 페이드아웃 → 0.24초 뒤 컨텍스트 정지(AudioContext suspend) → 복귀 시 0.6초 페이드인 */
+  function pause() {
+    hidden = true;
+    clearAuto();
+    if (master && ctx) fadeMasterTo(0.0001, 0.18);
+    if (suspendTimer) clearTimeout(suspendTimer);
+    suspendTimer = setTimeout(function () {
+      suspendTimer = null;
+      if (hidden) { try { SFX.suspend(); } catch (e) { } }
+    }, 240);
+  }
+  function resume() {
+    hidden = false;
+    if (suspendTimer) { clearTimeout(suspendTimer); suspendTimer = null; }
+    try { SFX.resume(); } catch (e) { }
+    if (muted || !unlocked) return;
+    reconcile(0.6);
+  }
+  function getLevel() {
+    if (!analyser || !meterBuf) return 0;
+    try {
+      analyser.getFloatTimeDomainData(meterBuf);
+      var pk = 0;
+      for (var i = 0; i < meterBuf.length; i++) { var a = Math.abs(meterBuf[i]); if (a > pk) pk = a; }
+      return +pk.toFixed(4);
+    } catch (e) { return 0; }
+  }
+
+  var api = {
+    MOODS: MOODS, BASE: BASE, CROSSFADE_MS: FADE * 1000,
+    setMood: function (name, opts) {
+      if (!MOODS[name]) return false;
+      opts = opts || {};
+      if (name === curMood && !opts.restart) return false;
+      var from = curMood;
+      gen++;
+      clearAuto();
+      if (ctx && unlocked && !muted && !hidden && ctx.state === 'running') startMood(name, opts);
+      else { curMood = name; def = MOODS[name]; }
+      log.push({ mood: name, from: from, at: Date.now(), auto: !!opts.auto, reason: opts.reason || '' });
+      if (log.length > 100) log.shift();
+      return true;
+    },
+    getMood: function () { return curMood; },
+    getState: function () {
+      return {
+        mood: curMood, muted: muted, hidden: hidden, unlocked: unlocked,
+        ctxState: ctx ? ctx.state : 'none',
+        playing: !!(ctx && curBus && unlocked && !muted && !hidden && ctx.state === 'running'),
+        masterGain: master ? +master.gain.value.toFixed(5) : 0,
+        baseGain: BASE, crossfadeMs: FADE * 1000, bpm: def ? def.bpm : null, maxBars: def && def.maxBars ? def.maxBars : null,
+        barIdx: barIdx, bars: stats.bars, notes: stats.notes, switches: stats.switches, autoReturns: stats.autoReturns,
+        buses: busList.map(function (b) { return { mood: b.mood, gain: +b.gain.gain.value.toFixed(4), trim: b.trim }; }),
+        autoPending: !!autoTimer
+      };
+    },
+    getLog: function () { return log.slice(); },
+    resetLog: function () { log.length = 0; },
+    getLevel: getLevel,
+    setMuted: setMutedInternal,
+    isMuted: function () { return muted; },
+    pause: pause, resume: resume, unlock: unlock
   };
   return api;
 })();
@@ -222,6 +640,19 @@ function moodOfChoice(cur, ch) {
     return m;
   }
   return moodFromEff(eff);
+}
+
+/* ───────── 장면 감정별 BGM 무드 매핑 ─────────
+   calm: 기본·유년·평범 / bright: 사랑 설렘 / tense: 위기·이별 / nostalgia: 노년 */
+function bgmMoodFor(cur, age) {
+  var ex = (cur && cur.extra) || {}, kind = ex.kind || 'event', ev = ex.ev || {};
+  if (kind === 'love') return loveIsCrisis(ev) ? 'tense' : 'bright';
+  if (kind === 'event') {
+    if (cur.scene === 'senior' || (age != null && age >= 60)) return 'nostalgia';
+    if (cur.scene === 'fall') return 'tense';
+    if (cur.scene === 'love') return 'bright';
+  }
+  return 'calm';
 }
 
 /* ───────── 메타(전생 기억·최고 기록·스트릭) ───────── */
@@ -307,7 +738,12 @@ function show(name) {
   SCREENS.forEach(function (id) { $(id).classList.toggle('active', id === 'sc' + name.charAt(0).toUpperCase() + name.slice(1)); });
 }
 function screenId(n) { return 'sc' + n.charAt(0).toUpperCase() + n.slice(1); }
-function goto(name) { S.screen = name; SCREENS.forEach(function (id) { $(id).classList.toggle('active', id === screenId(name)); }); }
+function goto(name) {
+  S.screen = name; SCREENS.forEach(function (id) { $(id).classList.toggle('active', id === screenId(name)); });
+  // 화면별 BGM 무드 — 기록부·출생증명서·전생 기억 = calm · 성적표(엔딩) = nostalgia
+  if (name === 'title' || name === 'birth' || name === 'memory') BGM.setMood('calm', { reason: 'screen:' + name });
+  else if (name === 'report') BGM.setMood('nostalgia', { reason: 'screen:report' });
+}
 
 /* ───────── 토스트 ───────── */
 function toast(title, text) {
@@ -692,6 +1128,8 @@ function showCur(scene, stamp, stampCls, title, text, choices, extra) {
   $('vpCap').innerHTML = '<b>' + st.age + '세</b>' + (S.cur.extra.cap || title);
   renderCard();
   var card = $('eventCard'); card.scrollTop = 0;
+  // 장면 감정에 맞는 BGM 무드(사랑 설렘 bright · 위기 tense · 노년 nostalgia · 기본 calm)
+  BGM.setMood(bgmMoodFor(S.cur, st.age), { reason: 'event' });
 }
 function openGeneral(ev) {
   var chs = ev.choices.map(function (c, i) { return { t: c.t, tip: optTip(c), eff: c.eff, res: c.res, raw: c }; });
@@ -790,7 +1228,14 @@ function onChoose(i) {
   st._pre = { stats: clone(st.stats), money: st.money, happyLog: st.log.length, loved: clone(st.love), flags: clone(st.flags), goalStage: st.goalStage, gateCursor: st.gateCursor };
   st._preChoice = i;
   // 감정별 선택음 — 누르는 순간 바로 (관문은 합격/불합격 판정 때 따로 재생)
-  if (cur.extra.kind !== 'gate') { var mood = moodOfChoice(cur, ch); if (mood) SFX.choice(mood); }
+  if (cur.extra.kind !== 'gate') {
+    var mood = moodOfChoice(cur, ch);
+    if (mood) {
+      SFX.choice(mood);
+      // 기쁜 선택 → bright(약 11초 뒤 calm 자동 복귀) · 아쉬운 선택 → tense · 고민 → calm
+      BGM.setMood(mood === 'joy' ? 'bright' : mood === 'sad' ? 'tense' : 'calm', { reason: 'choice:' + mood });
+    }
+  }
   if (cur.extra.kind === 'gate') return chooseGate(i, ch);
   if (cur.extra.kind === 'trans') return chooseTrans(i, ch);
   if (cur.extra.kind === 'love') return chooseLove(i, ch);
@@ -842,8 +1287,8 @@ function chooseLove(i, ch) {
   var hope = (lv.id === 'lv4' || lv.id === 'lv5b') && st.love.stage === 'married';
   var film = (lv.id === 'lv6' && st.love.crisis === 'divorce') || (lv.id === 'lv7b') || (lv.id === 'lv6' && st.love.crisis === 'cold');
   S.phase = 'result'; updatePlayMeta();
-  if (hope) { setTimeout(function () { SFX.hope(); }, 420); playHope(lv.scene, '결혼', '두 사람이 한 가족이 됐다.', '결혼', function () { renderCard(); }); return; }
-  if (film) { setTimeout(function () { SFX.heartbeat(); }, 560); playFilm(st, lv.id === 'lv6' ? '식탁 위에 남은 두 그릇, 그리고 오래된 침묵.' : '아픈 기억도 지나가면 한 장면이 된다.', '그래도 그날의 너는 최선을 다했어.', function () { renderCard(); }); return; }
+  if (hope) { setTimeout(function () { SFX.hope(); }, 420); playHope(lv.scene, '결혼', '두 사람이 한 가족이 됐다.', '결혼', function () { BGM.setMood('bright', { reason: 'after-hope' }); renderCard(); }); return; }
+  if (film) { setTimeout(function () { SFX.heartbeat(); }, 560); playFilm(st, lv.id === 'lv6' ? '식탁 위에 남은 두 그릇, 그리고 오래된 침묵.' : '아픈 기억도 지나가면 한 장면이 된다.', '그래도 그날의 너는 최선을 다했어.', function () { BGM.setMood('tense', { reason: 'love-crisis' }); renderCard(); }); return; }
   renderCard();
 }
 function chooseSpecial(i, ch) {
@@ -903,14 +1348,16 @@ function chooseGate(i, ch) {
     S.result = { kind: 'gate', good: true, title: g.title, text: g.win, deltas: deltas, gi: gi };
     S.phase = 'result'; updatePlayMeta();
     SFX.joy();
+    BGM.setMood('bright', { reason: 'gate-pass' });
     setTimeout(function () { SFX.hope(); }, 520);
     playHope(g.scene, 'HOPE ' + (gi + 1), g.win, GOALS[st.goal].msTag[gi], function () { updatePlayMeta(); renderCard(); });
   } else {
     S.result = { kind: 'gate', good: false, title: g.title, text: g.lose, deltas: deltas, gi: gi };
     S.phase = 'result'; updatePlayMeta();
     SFX.sad();
+    BGM.setMood('tense', { reason: 'gate-fail' });
     setTimeout(function () { SFX.heartbeat(); }, 600);
-    playFilm(st, '그 문은 이번엔 열리지 않았다. 그래도 달려온 길은 사라지지 않는다.', '열여덟의 너는 꽤 괜찮았어.', function () { renderCard(); });
+    playFilm(st, '그 문은 이번엔 열리지 않았다. 그래도 달려온 길은 사라지지 않는다.', '열여덟의 너는 꽤 괜찮았어.', function () { BGM.setMood('tense', { reason: 'gate-fail' }); renderCard(); });
   }
 }
 function doRetryGate(bonus) {
@@ -940,6 +1387,7 @@ function doRewind() {
   S.result = null; S.phase = 'event';
   log(st, '⏳ 타임머신', '방금 선택을 되돌렸다');
   updatePlayMeta(); renderCard();
+  BGM.setMood(bgmMoodFor(S.cur, st.age), { reason: 'rewind' });
   toast('⏳', '타임머신의 기억 — 방금 선택을 되돌렸습니다.');
 }
 
@@ -964,6 +1412,7 @@ function playHope(sceneKey, label, text, stampText, done) {
   });
   var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   el.classList.remove('hidden');
+  BGM.setMood('bright', { reason: 'hope' });   // 합격·결혼의 희망 컷신 — 설레는 무드
   var finished = false;
   function finish() {
     if (finished) return; finished = true;
@@ -999,6 +1448,7 @@ function playFilm(s, capText, subText, done) {
   var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   el.classList.remove('hidden');
   btn.classList.add('hidden');
+  BGM.setMood('nostalgia', { reason: 'film' });   // 35mm 회상 필름 — 아련한 무드
   // 애니메이션 재시작
   var row2 = row; row2.style.animation = 'none'; void row2.offsetWidth; row2.style.animation = '';
   var finished = false, btnShown = false;
@@ -1024,6 +1474,7 @@ function die() {
   S.cur = null;
   undoReset();
   SFX.bell();
+  BGM.setMood('nostalgia', { reason: 'death' });
   var lastCap = st.age >= st.deathAge && st.stats.body > 0 ? '강에 해가 진다. 지나온 봄들이 한꺼번에 떠오르고, 찻잔에서 김이 오른다.' : '숨이 멎는 순간, 인생이 한 편의 영화처럼 스쳐 지나간다.';
   updatePlayMeta();
   var go = function () { computeResult(); renderReport(); goto('report'); var rs = $('repScroll'); rs.scrollTop = 0; setTimeout(function () { rs.scrollTop = 0; }, 60); SFX.stamp(); };
@@ -1227,6 +1678,7 @@ function compareHTML(A, B, full) {
 function renderReport() {
   var r = st.result, box = $('repScroll');
   var g = GOALS[st.goal];
+  BGM.setMood('nostalgia', { reason: 'report' });   // 성적표(엔딩) — 아련한 무드
   var gcls = /^(S|A)/.test(r.grade) ? '' : /^B/.test(r.grade) ? 'g2' : /^[CD]/.test(r.grade) ? 'g3' : 'g4';
   var html = '';
   html += '<div class="rep-head"><div class="rep-death">' + (r.cause === '건강' ? '건강이 멎어' : '긴 생을 마치고') + ' · ' + (st.gender === 'm' ? '남자' : '여자') + '</div><div class="rep-age">향년 ' + r.deathAge + '세</div><span class="stamp st-ink rep-stamp">사망</span></div>';
@@ -1293,6 +1745,7 @@ function renderReport() {
 }
 function openCompare() {
   var arr = meta.branches[st.id] || []; if (arr.length < 2) return;
+  BGM.setMood('nostalgia', { reason: 'compare' });   // 평행세계 비교 — 회상 무드
   var A = arr[arr.length - 2], B = arr[arr.length - 1];
   $('cmpPanel').innerHTML = '<h3>🔀 평행세계 비교</h3><div class="mh-sub">' + (B.bmTitle || A.bmTitle || '갈림길') + ' — 같은 순간, 다른 선택</div>' +
     compareHTML(A, B, true) +
@@ -1471,7 +1924,12 @@ function bind() {
     if (el.id === 'btnUndo') return; // 되돌리기: doUndo에서 종이 넘김(page) 직접 재생
     if (PAGE_BTNS[el.id]) SFX.page(); else SFX.tap();
   }, true);
-  $('btnNewLife').addEventListener('click', function () { SFX.unlock && SFX.unlock(); S.setup.gender = meta.gender || 'm'; S.setup.startAge = 0; S.setup.tier = 'random'; S.setup.goal = null; renderSetup(); goto('birth'); });
+  // 첫 터치(모바일)에서 오디오 잠금 해제 — BGM은 calm으로 조용히 시작된다
+  var gestureUnlock = function () { BGM.unlock(); };
+  document.addEventListener('pointerdown', gestureUnlock, { passive: true });
+  document.addEventListener('touchstart', gestureUnlock, { passive: true });
+  document.addEventListener('keydown', gestureUnlock);
+  $('btnNewLife').addEventListener('click', function () { SFX.unlock && SFX.unlock(); BGM.unlock(); S.setup.gender = meta.gender || 'm'; S.setup.startAge = 0; S.setup.tier = 'random'; S.setup.goal = null; renderSetup(); goto('birth'); });
   $('btnMemory').addEventListener('click', function () { renderMemory(); goto('memory'); });
   $('btnTitleSound').addEventListener('click', toggleSound);
   $('btnBirthSound').addEventListener('click', toggleSound);
@@ -1494,7 +1952,10 @@ function bind() {
   $('btnMemGo').addEventListener('click', function () { S.setup.startAge = 0; S.setup.tier = 'random'; S.setup.goal = null; renderSetup(); goto('birth'); });
   $('cmpModal').addEventListener('click', function (e) { if (e.target === $('cmpModal')) $('cmpModal').classList.add('hidden'); });
   $('confirmModal').addEventListener('click', function (e) { if (e.target === $('confirmModal')) $('confirmModal').classList.add('hidden'); });
-  document.addEventListener('visibilitychange', function () { if (document.hidden) SFX.suspend(); else SFX.resume(); });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) BGM.pause();
+    else BGM.resume();
+  });
 }
 function confirmLeave() {
   $('cfTitle').textContent = '기록부로 돌아갈까요?';
@@ -1520,14 +1981,14 @@ function init() {
   // 커버·배경 미리 로드
   ['scene_birth', 'scene_child', 'scene_teen', 'scene_love', 'scene_work', 'scene_fall', 'scene_senior'].forEach(function (k) { var i = new Image(); i.src = 'assets/' + k + '.jpg'; });
   window.__LIFE = {
-    sfx: SFX, moodOfChoice: moodOfChoice, moodFromEff: moodFromEff, choiceScore: choiceScore,
+    sfx: SFX, bgm: BGM, bgmMoodFor: bgmMoodFor, moodOfChoice: moodOfChoice, moodFromEff: moodFromEff, choiceScore: choiceScore,
     get state() { return st; }, get screen() { return S.screen; }, get cur() { return S.cur; }, get phase() { return S.phase; }, get result() { return S.result || (st && st.result); },
     get undoDepth() { return undoStack.length; }, undo: doUndo, undoMax: UNDO_MAX,
     setup: S.setup, meta: meta, EV: EV, GATES: LIFE_GATES, LOVE: LIFE_LOVE, ADVICE: LIFE_ADVICE, TITLES: TITLES, GOALS: GOALS, TIERS: TIERS, SPECIAL: SPECIAL, STARTS: STARTS, ageBand: ageBandLabel, fmtMoney: fmtMoney, STATS: { EV: EV.length, GATES: TOTAL_GATES, LOVE: LIFE_LOVE.length, ADVICE: LIFE_ADVICE.length, TITLES: TITLES.length },
     newLife: function (o) { Object.assign(S.setup, o || {}); if (S.setup.goal === 'press') S.setup.goal = 'pres'; startLife(); },
     skipCut: function () { if (S.hopeSkip) S.hopeSkip(); },
-    pause: function () { try { SFX.suspend(); } catch (e) { } },
-    resume: function () { try { SFX.resume(); } catch (e) { } },
+    pause: function () { try { BGM.pause(); } catch (e) { } },
+    resume: function () { try { BGM.resume(); } catch (e) { } },
     save: function () { try { saveMeta(); } catch (e) { } },
     back: function () {
       try {

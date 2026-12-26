@@ -1,5 +1,5 @@
 /* 인생 2회차 — 이번 생엔 다르게 · 오프라인 캐시 서비스워커 (life/ 스코프) */
-const CACHE = 'life-2nd-v6';
+const CACHE = 'life-2nd-v7';
 const CORE = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (event) => {
