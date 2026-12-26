@@ -7,6 +7,10 @@
      · 모든 <img> naturalWidth > 0 · 62개 에셋 파일 전수 로드 · 콘솔 에러 0 · 외부 요청 0 · 가로 넘침 0
      · 희망 컷신 · 회상 필름 컷신 · PNG 성적표(Canvas) 생성 확인
   B. 원스토어 /life/onestore/ — SDK 래퍼·광고 설정(빈 ID → 요청 안 함)·이용등급·safeArea 변수·플레이 가능·콘솔 에러 0·외부 요청 0
+  C. 감정별 터치음(Web Audio) — SFX 모듈 표면(또로롱·띠링·하강음·틱·종이·컷신·엔딩)
+     · 데이터 전체 감정 매핑 자동 검증(EV 120·LOVE 15·SPECIAL·관문·전환) · 알려진 선택지 기대값 대조
+     · 음소거 토글(SFX.isMuted·meta.sound) → 소리 미생성 · 실제 플레이에서 선택 탭 → 재생 로그가 기대 감정과 일치
+     · 관문 합격 → 또로롱 / 불합격 → 하강음 · 서비스워커 캐시 life-2nd-v4
 결과: downloads/life-qa/ 스크린샷 + report.json
 """
 import functools
@@ -495,6 +499,8 @@ def run_onestore(br):
     check("onestore: 광고 설정 로드(빈 ID = 요청 안 함)", cfg and cfg["interstitialId"] == "" and cfg["rewardedId"] == "" and cfg["minIntervalSec"] == 90 and cfg["maxPerSession"] == 6, cfg)
     check("onestore: SDK 미로드 상태에서 광고 호출 조용히 false", pg.evaluate("window.__onestore.showInterstitial('rebirth') === false && window.__onestore.canShowInterstitial() === false && window.__onestore.canShowRewarded() === false"))
     check("onestore: 훅 스크립트 <script>로 실행(OS.hooks) · 코드가 화면 텍스트로 노출되지 않음", pg.evaluate("!!(window.__onestore && window.__onestore.hooks && typeof window.__onestore.hooks.pause === 'function') && !document.body.innerText.includes('ONE store Web 상품 연동')"), pg.evaluate("document.body.innerText.slice(0,60)"))
+    check("onestore: 감정별 터치음 모듈 로드(또로롱·띠링·하강음·틱)", pg.evaluate("!!(window.__LIFE.sfx && ['joy','ponder','sad','tap','page','stamp','ding','bell','hope','heartbeat','choice'].every(function(k){return typeof window.__LIFE.sfx[k]==='function';}))"))
+    check("onestore: 또로롱 재생 호출 정상(true)", pg.evaluate("window.__LIFE.sfx.joy() === true && window.__LIFE.sfx.getLog().indexOf('joy') >= 0"))
     check("onestore: 타이틀 이미지 로드", not imgs_ok(pg), imgs_ok(pg))
     check("onestore: 가로 넘침 0", not overflow(pg), overflow(pg))
     shot(pg, "13-onestore-home.png")
@@ -533,6 +539,168 @@ def run_onestore(br):
     ctx.close()
 
 
+def run_audio(br):
+    print("\n═══ C. 감정별 터치음(Web Audio) QA ═══")
+    ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
+    pg = ctx.new_page()
+    errs, ext = wake(pg, MAIN)
+    # ── 1) SFX 모듈 표면 ──
+    missing = pg.evaluate("""() => { const S = window.__LIFE && window.__LIFE.sfx; if (!S) return ['(sfx 없음)'];
+      const names = ['joy','ponder','sad','tap','page','stamp','ding','bell','hope','heartbeat','choice','setMuted','isMuted','getLog','getStats'];
+      return names.filter(n => typeof S[n] !== 'function'); }""")
+    check("SFX 모듈 노출(또로롱·띠링·하강음·틱·종이·컷신·엔딩 11종 함수)", missing == [], missing)
+    # ── 2) 서비스워커 캐시 버전 ──
+    sw = pg.evaluate("""async () => { const r = await fetch('sw.js'); const t = await r.text(); return {status: r.status, v4: t.indexOf('life-2nd-v4') >= 0, v3: t.indexOf('life-2nd-v3') >= 0}; }""")
+    check("서비스워커 캐시 버전 life-2nd-v4(v3 없음)", sw["status"] == 200 and sw["v4"] and not sw["v3"], sw)
+    # ── 3) 데이터 전체 감정 매핑(자동 검증) ──
+    mapres = pg.evaluate("""() => {
+      const L = window.__LIFE;
+      const counts = { joy: 0, ponder: 0, sad: 0, other: 0 };
+      L.EV.forEach(e => e.choices.forEach(c => { const v = L.moodOfChoice({ extra: { kind: 'event', ev: e } }, { raw: c }); if (counts[v] != null) counts[v]++; else counts.other++; }));
+      const loveCounts = { joy: 0, ponder: 0, sad: 0, other: 0 };
+      L.LOVE.forEach(l => l.choices.forEach(c => { const v = L.moodOfChoice({ extra: { kind: 'love', ev: l } }, { raw: c }); if (loveCounts[v] != null) loveCounts[v]++; else loveCounts.other++; }));
+      const byId = {}; L.EV.forEach(e => byId[e.id] = e);
+      const find = (eid, sub) => { const e = byId[eid]; for (let i = 0; i < e.choices.length; i++) if (e.choices[i].t.indexOf(sub) >= 0) return L.moodOfChoice({ extra: { kind: 'event', ev: e } }, { raw: e.choices[i] }); return 'NOTFOUND'; };
+      const lv = id => L.LOVE.find(l => l.id === id);
+      const lfind = (id, sub) => { const l = lv(id); for (let i = 0; i < l.choices.length; i++) if (l.choices[i].t.indexOf(sub) >= 0) return L.moodOfChoice({ extra: { kind: 'love', ev: l } }, { raw: l.choices[i] }); return 'NOTFOUND'; };
+      const bm = (k, i) => L.moodOfChoice({ extra: { kind: 'bm', ev: L.SPECIAL[k] } }, { raw: L.SPECIAL[k].choices[i] });
+      const ex = {
+        'u01 빗소리 공책(iq+5·happy+2)': find('u01', '빗소리'),
+        'm18 한 판만(body-4·happy-1)': find('m18', '한 판만'),
+        'm12 이과 올인(iq+6·happy-2)': find('m12', '이과를 택하고'),
+        'f03 피곤해 내일(iq+2·happy-3)': find('f03', '피곤해'),
+        'f24 3만 원 아깝다(money+30·happy-2)': find('f24', '3만 원은 아깝다'),
+        'lv1 고백': lfind('lv1', '고백한다'), 'lv1 망설임': lfind('lv1', '망설이다'),
+        'lv3 반지': lfind('lv3', '반지'), 'lv3 아직은 이르다': lfind('lv3', '아직은 이르다'),
+        'lv4 조촐한 결혼': lfind('lv4', '조촐하게'), 'lv6 한 번 더 노력': lfind('lv6', '한 번 더 노력'),
+        'lv6 이혼': lfind('lv6', '이혼을 선택'), 'lv6 냉전': lfind('lv6', '냉전'),
+        'exam18 밤새 벼락치기': bm('exam18', 0), 'exam18 일찍 자고': bm('exam18', 1),
+        'gate(관문)=결과로 판정': L.moodOfChoice({ extra: { kind: 'gate', ev: {} } }, { raw: { eff: { iq: 5 } } }),
+        'trans(진로 전환)': L.moodOfChoice({ extra: { kind: 'trans', ev: {} } }, { raw: { eff: { happy: 3, iq: 2 } } })
+      };
+      return { counts, loveCounts, ex };
+    }""")
+    exp_ex = {
+        'u01 빗소리 공책(iq+5·happy+2)': 'joy', 'm18 한 판만(body-4·happy-1)': 'sad',
+        'm12 이과 올인(iq+6·happy-2)': 'ponder', 'f03 피곤해 내일(iq+2·happy-3)': 'sad',
+        'f24 3만 원 아깝다(money+30·happy-2)': 'sad',
+        'lv1 고백': 'joy', 'lv1 망설임': 'ponder', 'lv3 반지': 'joy', 'lv3 아직은 이르다': 'sad',
+        'lv4 조촐한 결혼': 'joy', 'lv6 한 번 더 노력': 'ponder', 'lv6 이혼': 'sad', 'lv6 냉전': 'sad',
+        'exam18 밤새 벼락치기': 'ponder', 'exam18 일찍 자고': 'joy',
+        'gate(관문)=결과로 판정': '', 'trans(진로 전환)': 'ponder'}
+    bad_ex = {k: (v, exp_ex[k]) for k, v in mapres["ex"].items() if v != exp_ex[k]}
+    check("감정 매핑 대조 17건(또로롱/띠링/하강음·관문·전환) 모두 일치", not bad_ex, bad_ex)
+    ec = mapres["counts"]
+    check("일반 이벤트 245개 선택지 전부 3감정 중 하나로 매핑", ec["other"] == 0 and ec["joy"] > 0 and ec["ponder"] > 0 and ec["sad"] > 0, ec)
+    lc = mapres["loveCounts"]
+    check("사랑 이벤트 37개 선택지 전부 3감정 매핑(고백·청혼·결혼=또로롱·이혼/냉전=하강음)", lc["other"] == 0 and lc["joy"] > 0 and lc["sad"] > 0, lc)
+    # ── 4) 효과음 함수 직접 재생(에러 0 · 실제 음 생성) ──
+    res = pg.evaluate("""() => {
+      const S = window.__LIFE.sfx; S.resetLog();
+      const before = S.getStats(); const ret = {};
+      ['joy','ponder','sad','tap','page','stamp','ding','bell','hope','heartbeat'].forEach(n => { try { ret[n] = S[n](); } catch (e) { ret[n] = 'ERR:' + e.message; } });
+      const after = S.getStats();
+      return { ret, log: S.getLog(), dNotes: after.notes - before.notes, dPlayed: after.played - before.played };
+    }""")
+    check("효과음 10종 모두 정상 재생(오디오 함수 에러 0)", all(v is True for v in res["ret"].values()) and res["log"] == ['joy','ponder','sad','tap','page','stamp','ding','bell','hope','heartbeat'], res)
+    check("Web Audio 진동음 실제 생성(오실레이터·노이즈 > 30)", res["dNotes"] > 30, res["dNotes"])
+    # ── 5) 음소거(API) ──
+    mute = pg.evaluate("""() => {
+      const S = window.__LIFE.sfx; S.setMuted(true);
+      const n0 = S.getLog().length, s0 = S.getStats();
+      const r = [S.joy(), S.choice('ponder'), S.choice('sad'), S.tap(), S.page()];
+      const n1 = S.getLog().length, s1 = S.getStats();
+      S.setMuted(false);
+      return { r, logDelta: n1 - n0, noteDelta: s1.notes - s0.notes, playedDelta: s1.played - s0.played, mutedAfter: S.isMuted() };
+    }""")
+    check("음소거 중에는 5종 모두 false + 로그·음 생성 0", all(v is False for v in mute["r"]) and mute["logDelta"] == 0 and mute["noteDelta"] == 0 and mute["playedDelta"] == 0 and mute["mutedAfter"] is False, mute)
+    # ── 6) UI 음소거 토글 + 실제 플레이 감정 검증 ──
+    pg.click("#btnNewLife"); pg.wait_for_timeout(280)
+    pg.click('#chipsTier .chip[data-v="normal"]'); pg.wait_for_timeout(100)
+    pg.click('#goalGrid .goal[data-v="pres"]'); pg.wait_for_timeout(120)
+    pg.click("#btnStartLife"); pg.wait_for_timeout(420)
+    set_god(pg)
+    pg.evaluate("window.__LIFE.debug.noRev(true)")
+    chip_log = pg.evaluate("window.__LIFE.sfx.getLog().slice(-1)[0]")
+    check("일반 버튼(목표 선택·시작) → 가벼운 틱·종이 넘김 소리", chip_log in ("tap", "page"), chip_log)
+    nl = pg.evaluate("window.__LIFE.cur ? 1 : 0")
+    if nl:
+        n0 = pg.evaluate("window.__LIFE.sfx.getLog().length")
+        pg.click("#btnPlaySound"); pg.wait_for_timeout(140)
+        check("소리 토글 클릭 → 음소거(SFX.isMuted·meta.sound=false)", pg.evaluate("window.__LIFE.sfx.isMuted() === true && window.__LIFE.meta.sound === false"))
+        pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(200)
+        n1 = pg.evaluate("window.__LIFE.sfx.getLog().length")
+        check("음소거 상태에서 선택 탭 → 효과음 로그 증가 0", n1 == n0, f"{n0}->{n1}")
+        pg.click("#btnPlaySound"); pg.wait_for_timeout(140)
+        tail = pg.evaluate("window.__LIFE.sfx.getLog().slice(-1)[0]")
+        check("소리 다시 켜기 → 음소거 해제 + ding", pg.evaluate("window.__LIFE.sfx.isMuted() === false && window.__LIFE.meta.sound === true") and tail == "ding", tail)
+    # 실제 플레이 루프: 선택 탭 → 기대 감정이 로그에 찍히는지
+    seen = {"joy": 0, "ponder": 0, "sad": 0}
+    gate_seen = {"win": 0, "fail": 0}
+    mismatch = []
+    events_done = 0
+    steps = 0
+    while steps < 110:
+        steps += 1
+        if pg.evaluate("window.__LIFE.screen") != "play":
+            break
+        if pg.evaluate("!document.getElementById('csHope').classList.contains('hidden')"):
+            pg.evaluate("window.__LIFE.skipCut()"); pg.wait_for_timeout(140); continue
+        if pg.evaluate("!document.getElementById('csFilm').classList.contains('hidden')"):
+            pg.evaluate("document.getElementById('csFilm').click(); document.getElementById('fmBtn').click();"); pg.wait_for_timeout(180); continue
+        ph = pg.evaluate("window.__LIFE.phase")
+        if ph == "event":
+            info = pg.evaluate("""() => { const L = window.__LIFE, cur = L.cur; return { kind: cur.extra.kind, title: cur.title, age: L.state.age, moods: cur.choices.map(c => L.moodOfChoice(cur, c)), logLen: L.sfx.getLog().length }; }""")
+            moods = info["moods"]
+            if info["kind"] == "gate":
+                if gate_seen["fail"] == 0:
+                    pg.evaluate("window.__LIFE.debug.failNextGate()")
+                elif gate_seen["win"] == 0:
+                    pg.evaluate("window.__LIFE.debug.winNextGate()")
+                idx = 0
+            else:
+                idx = 0
+                for want in ("sad", "ponder", "joy"):
+                    if seen[want] == 0 and want in moods:
+                        idx = moods.index(want); break
+            events_done += 1
+            pg.locator(".choice").nth(idx).click(); pg.wait_for_timeout(140)
+            newlog = pg.evaluate("window.__LIFE.sfx.getLog().slice(%d)" % info["logLen"])
+            if info["kind"] == "gate":
+                good = pg.evaluate("!!(window.__LIFE.result && window.__LIFE.result.good)")
+                expected = "joy" if good else "sad"
+                gate_seen["win" if good else "fail"] += 1
+                if expected not in newlog:
+                    mismatch.append({"title": info["title"], "expected": expected, "log": newlog})
+                seen[expected] += 1
+            else:
+                expected = moods[idx]
+                # 선택음은 탭 즉시(동기) 재생 — 앞 이벤트의 예약음(hope·heartbeat)을 뺀 첫 항목이 기대 감정이어야 한다
+                core = [x for x in newlog if x not in ("hope", "heartbeat")]
+                if (not core) or core[0] != expected:
+                    mismatch.append({"title": info["title"], "expected": expected, "log": newlog})
+                if expected in seen:
+                    seen[expected] += 1
+            continue
+        if ph == "result":
+            if pg.is_visible("#btnNext"):
+                pg.click("#btnNext")
+            elif pg.is_visible("#btnGiveUp"):
+                pg.click("#btnGiveUp")
+            pg.wait_for_timeout(170)
+            continue
+        pg.wait_for_timeout(120)
+    check("실제 플레이: 선택 탭 → 감정별 소리 매핑 불일치 0", not mismatch, mismatch[:3])
+    check("실제 플레이: 또로롱(joy) 재생 확인", seen["joy"] > 0, seen)
+    check("실제 플레이: 띠링(ponder) 재생 확인", seen["ponder"] > 0, seen)
+    check("실제 플레이: 하강음(sad) 재생 확인", seen["sad"] > 0, seen)
+    check("관문 합격 → 또로롱 · 불합격 → 하강음 모두 확인", gate_seen["win"] > 0 and gate_seen["fail"] > 0, gate_seen)
+    check("콘솔 에러 0 (오디오 구간)", len(errs) == 0, errs[:3])
+    check("외부 요청 0 (오디오 구간)", len(ext) == 0, ext[:3])
+    print(f"   → 이벤트 {events_done}회 · 감정 재생 {seen} · 관문 {gate_seen}")
+    ctx.close()
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     serve()
@@ -541,6 +709,7 @@ def main():
         try:
             run_main(br)
             run_onestore(br)
+            run_audio(br)
         finally:
             br.close()
     total = len(R["checks"])

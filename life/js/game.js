@@ -37,40 +37,192 @@ var EV = (window.LIFE_EVENTS || []).map(function (a) {
 var ADV = {}; LIFE_ADVICE.forEach(function (a) { ADV[a.id] = a; });
 var TOTAL_GATES = 0; Object.keys(LIFE_GATES).forEach(function (k) { TOTAL_GATES += LIFE_GATES[k].length; });
 
-/* ───────── 사운드 (Web Audio API · 외부 파일 0) ───────── */
+/* ───────── 사운드 (Web Audio API · 외부 파일 0 · 감정별 터치음) ─────────
+   ① 또로롱(joy)   — 기쁜·긍정 선택: C5→E5→G5→C6 상승 아르페지오(따뜻한 벨)
+   ② 띠링(ponder)  — 고민·갈림길 선택: A4→E5 두 음 차임(맑고 여운 있는 벨)
+   ③ 하강음(sad)   — 아쉬운·아픈 선택: E4→C4 부드러운 두 음 하강(자극 없음)
+   ④ 틱/종이(tap·page) — 일반 버튼·화면 이동: 아주 가벼운 틱 · 종이 넘김(볼륨 낮게)
+   ⑤ 컷신·엔딩(hope·heartbeat·bell·stamp·ding) — 희망·회상·엔딩 톤과 어우러지게 정리
+   음소거(muted) 상태에서는 어떤 소리도 만들지 않는다. */
 var SFX = (function () {
-  var ctx = null, muted = false;
-  function ac() { if (muted) return null; try { if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)(); if (ctx.state === 'suspended') ctx.resume(); return ctx; } catch (e) { return null; } }
-  function noise(c, dur, freq, gain) {
-    var n = Math.floor(c.sampleRate * dur), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0);
-    for (var i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
+  var ctx = null, muted = false, out = null;
+  var log = [], stats = { played: 0, notes: 0 };
+  var BELL = [{ ratio: 2, g: 0.22, d: 0.5, type: 'triangle' }, { ratio: 3.01, g: 0.06, d: 0.3 }];
+  function ac() {
+    if (muted) return null;
+    try {
+      if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); out = ctx.destination; }
+      if (ctx.state === 'suspended') ctx.resume();
+      return ctx;
+    } catch (e) { return null; }
+  }
+  function record(name) { log.push(name); if (log.length > 120) log.shift(); stats.played++; }
+  /* 한 음: 부드러운 어택(linear) → 지수 감쇠. partials로 종·마림바 배음을 얹는다. */
+  function voice(c, f, when, dur, gain, o) {
+    o = o || {};
+    var t0 = c.currentTime + when, atk = o.atk != null ? o.atk : 0.012, i;
+    var g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(Math.max(0.0002, gain), t0 + atk);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    g.connect(out);
+    var osc = c.createOscillator();
+    osc.type = o.type || 'sine';
+    osc.frequency.setValueAtTime(f, t0);
+    if (o.slideTo) osc.frequency.exponentialRampToValueAtTime(o.slideTo, t0 + dur * (o.slideAt || 1));
+    osc.connect(g); osc.start(t0); osc.stop(t0 + dur + 0.03);
+    stats.notes++;
+    var ps = o.partials || [];
+    for (i = 0; i < ps.length; i++) {
+      var pt = ps[i], pg = c.createGain(), po = c.createOscillator();
+      pg.gain.setValueAtTime(0.0001, t0);
+      pg.gain.linearRampToValueAtTime(Math.max(0.0001, gain * pt.g), t0 + atk * 0.7);
+      pg.gain.exponentialRampToValueAtTime(0.0001, t0 + dur * pt.d);
+      pg.connect(out);
+      po.type = pt.type || 'sine';
+      po.frequency.setValueAtTime(f * pt.ratio, t0);
+      po.connect(pg); po.start(t0); po.stop(t0 + dur * pt.d + 0.03);
+      stats.notes++;
+    }
+  }
+  /* 종이·바람 소리: 여운 있게 감쇠하는 여과 노이즈 */
+  function swish(c, dur, freq, gain, atk, type) {
+    var n = Math.max(1, Math.floor(c.sampleRate * dur));
+    var buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0), i;
+    for (i = 0; i < n; i++) { var x = i / n; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - x, 1.6) * Math.min(1, x / Math.max(0.02, atk)); }
     var src = c.createBufferSource(); src.buffer = buf;
-    var f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = freq;
+    var f = c.createBiquadFilter(); f.type = type || 'bandpass'; f.frequency.value = freq; f.Q.value = 0.7;
     var g = c.createGain(); g.gain.value = gain;
-    src.connect(f); f.connect(g); g.connect(c.destination); src.start();
+    src.connect(f); f.connect(g); g.connect(out); src.start();
+    stats.notes++;
   }
-  function tone(c, freq, dur, type, gain, when, slide) {
-    var o = c.createOscillator(), g = c.createGain(); o.type = type || 'sine'; o.frequency.value = freq;
-    if (slide) o.frequency.exponentialRampToValueAtTime(slide, c.currentTime + dur);
-    g.gain.setValueAtTime(0.0001, c.currentTime + (when || 0));
-    g.gain.exponentialRampToValueAtTime(gain || 0.15, c.currentTime + (when || 0) + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + (when || 0) + dur);
-    o.connect(g); g.connect(c.destination); o.start(c.currentTime + (when || 0)); o.stop(c.currentTime + (when || 0) + dur + 0.02);
-  }
-  return {
+  var api = {
+    /* ① 기쁜·긍정 선택 — 또로롱 (C5→E5→G5→C6) */
+    joy: function () {
+      var c = ac(); if (!c) return false;
+      var seq = [[523.25, 0, 0.55, 0.10], [659.25, 0.075, 0.62, 0.105], [783.99, 0.15, 0.68, 0.11], [1046.5, 0.24, 0.95, 0.115]];
+      for (var i = 0; i < seq.length; i++) voice(c, seq[i][0], seq[i][1], seq[i][2], seq[i][3], { type: 'sine', atk: 0.006, partials: BELL });
+      voice(c, 1567.98, 0.3, 0.5, 0.026, { type: 'sine', atk: 0.01 });
+      record('joy'); return true;
+    },
+    /* ② 고민·갈림길 선택 — 띠링 (A4→E5) */
+    ponder: function () {
+      var c = ac(); if (!c) return false;
+      voice(c, 440, 0, 0.8, 0.095, { type: 'sine', atk: 0.008, partials: BELL });
+      voice(c, 659.25, 0.15, 1.05, 0.11, { type: 'sine', atk: 0.008, partials: BELL });
+      voice(c, 1318.51, 0.15, 0.8, 0.028, { type: 'sine', atk: 0.01 });
+      record('ponder'); return true;
+    },
+    /* ③ 아쉬운·아픈 선택 — 부드러운 두 음 하강 (E4→C4) */
+    sad: function () {
+      var c = ac(); if (!c) return false;
+      voice(c, 329.63, 0, 0.42, 0.10, { type: 'triangle', atk: 0.014, slideTo: 311.13 });
+      voice(c, 261.63, 0.16, 0.62, 0.095, { type: 'triangle', atk: 0.014, slideTo: 246.94 });
+      record('sad'); return true;
+    },
+    /* ④ 일반 버튼 — 아주 가벼운 틱 */
+    tap: function () {
+      var c = ac(); if (!c) return false;
+      voice(c, 1174.66, 0, 0.045, 0.028, { type: 'sine', atk: 0.003 });
+      swish(c, 0.035, 2600, 0.016, 0.15, 'highpass');
+      record('tap'); return true;
+    },
+    /* ④ 화면 이동 — 종이 넘김 */
+    page: function () {
+      var c = ac(); if (!c) return false;
+      swish(c, 0.16, 1900, 0.026, 0.35, 'bandpass');
+      record('page'); return true;
+    },
+    /* 감정 코드(joy·ponder·sad)로 재생 */
+    choice: function (mood) {
+      if (mood === 'joy') return api.joy();
+      if (mood === 'sad') return api.sad();
+      if (mood === 'ponder') return api.ponder();
+      return api.tap();
+    },
+    success: function () { return api.joy(); },
+    stamp: function () {
+      var c = ac(); if (!c) return false;
+      voice(c, 116, 0, 0.18, 0.12, { type: 'sine', atk: 0.014, slideTo: 84 });
+      swish(c, 0.12, 700, 0.05, 0.2, 'lowpass');
+      record('stamp'); return true;
+    },
+    ding: function () {
+      var c = ac(); if (!c) return false;
+      voice(c, 880, 0, 0.55, 0.08, { type: 'sine', atk: 0.006, partials: BELL });
+      record('ding'); return true;
+    },
+    bell: function () {
+      var c = ac(); if (!c) return false;
+      voice(c, 261.63, 0, 2.4, 0.12, { type: 'sine', atk: 0.02, partials: BELL });
+      voice(c, 329.63, 0.08, 2.2, 0.07, { type: 'sine', atk: 0.025 });
+      voice(c, 392, 0.16, 2.2, 0.065, { type: 'sine', atk: 0.025 });
+      voice(c, 523.25, 0.26, 2.6, 0.07, { type: 'sine', atk: 0.025, partials: BELL });
+      record('bell'); return true;
+    },
+    hope: function () {
+      var c = ac(); if (!c) return false;
+      voice(c, 261.63, 0, 1.15, 0.08, { type: 'triangle', atk: 0.05 });
+      voice(c, 329.63, 0.05, 1.1, 0.07, { type: 'triangle', atk: 0.05 });
+      voice(c, 392, 0.1, 1.15, 0.065, { type: 'triangle', atk: 0.05 });
+      voice(c, 523.25, 0.17, 1.35, 0.075, { type: 'sine', atk: 0.04, partials: BELL });
+      record('hope'); return true;
+    },
+    heartbeat: function () {
+      var c = ac(); if (!c) return false;
+      voice(c, 62, 0, 0.2, 0.2, { type: 'sine', atk: 0.02, slideTo: 50 });
+      voice(c, 58, 0.24, 0.22, 0.15, { type: 'sine', atk: 0.02, slideTo: 46 });
+      record('heartbeat'); return true;
+    },
+    brass: function () { return api.hope(); },
+    unlock: function () { return !!ac(); },
     setMuted: function (m) { muted = !!m; },
     isMuted: function () { return muted; },
-    stamp: function () { var c = ac(); if (!c) return; noise(c, 0.18, 500, 0.4); tone(c, 70, 0.2, 'sine', 0.35, 0, 45); },
-    page: function () { var c = ac(); if (!c) return; noise(c, 0.22, 2400, 0.16); },
-    success: function () { var c = ac(); if (!c) return; tone(c, 523.25, 0.5, 'sine', 0.16, 0, 0); tone(c, 659.25, 0.55, 'sine', 0.14, 0.09, 0); tone(c, 783.99, 0.7, 'sine', 0.15, 0.18, 0); },
-    heartbeat: function () { var c = ac(); if (!c) return; tone(c, 55, 0.16, 'triangle', 0.45, 0, 40); tone(c, 55, 0.16, 'triangle', 0.36, 0.24, 40); },
-    bell: function () { var c = ac(); if (!c) return; tone(c, 220, 1.6, 'sine', 0.28, 0, 0); tone(c, 440, 1.2, 'sine', 0.12, 0, 0); tone(c, 660, 0.8, 'sine', 0.05, 0, 0); },
-    ding: function () { var c = ac(); if (!c) return; tone(c, 1600, 0.1, 'sine', 0.14, 0, 0); },
-    brass: function () { var c = ac(); if (!c) return; tone(c, 220, 0.9, 'sine', 0.2, 0, 0); tone(c, 330, 0.9, 'sine', 0.14, 0.05, 0); tone(c, 440, 1.1, 'sine', 0.12, 0.12, 0); },
     suspend: function () { try { if (ctx && ctx.state === 'running') ctx.suspend(); } catch (e) { } },
-    resume: function () { try { if (ctx && ctx.state === 'suspended' && !muted) ctx.resume(); } catch (e) { } }
+    resume: function () { try { if (ctx && ctx.state === 'suspended' && !muted) ctx.resume(); } catch (e) { } },
+    getLog: function () { return log.slice(); },
+    getStats: function () { return { played: stats.played, notes: stats.notes }; },
+    resetLog: function () { log.length = 0; }
   };
+  return api;
 })();
+
+/* ───────── 감정별 선택음 매핑 ─────────
+   joy(또로롱)  : 손해 없이 기분 좋은 선택 · 사랑 성취(고백·청혼·결혼) · 관문 합격
+   ponder(띠링) : 얻는 것과 잃는 것이 맞서는 고민 선택 · 위기 갈림길 · 진로 전환 · 「만약 그때」 갈림길
+   sad(하강음)  : 아쉬움이 더 큰 선택 · 이별·이혼·냉전 · 관문 불합격 */
+function choiceScore(eff) {
+  eff = eff || {};
+  var s = (eff.happy || 0) * 1.6 + (eff.iq || 0) + (eff.charm || 0) + (eff.body || 0) * 0.9;
+  if (eff.money) s += clamp(eff.money / 100, -4, 4);   // 100만 원 ≈ 1점 (최대 ±4점)
+  return s;
+}
+function hasBigLoss(eff) {
+  eff = eff || {};
+  return (eff.happy || 0) <= -2 || (eff.iq || 0) <= -2 || (eff.charm || 0) <= -2 || (eff.body || 0) <= -2 || (eff.money || 0) <= -100;
+}
+function moodFromEff(eff) {
+  var v = choiceScore(eff);
+  if (v <= -2) return 'sad';
+  if (v >= 4) return 'joy';
+  if (!hasBigLoss(eff) && v > 0) return 'joy';
+  return 'ponder';
+}
+function moodOfChoice(cur, ch) {
+  var kind = cur && cur.extra ? cur.extra.kind : 'event';
+  if (kind === 'gate') return '';          // 관문은 합격/불합격 판정 때(chooseGate) 또로롱·하강음으로 재생
+  if (kind === 'trans') return 'ponder';    // 진로 전환 갈림길 — 띠링
+  var raw = (ch && ch.raw) || ch || {}, eff = raw.eff || {}, set = raw.set || {}, m;
+  if (kind === 'love') {
+    if (set.stage === 'married' || set.stage === 'remarried' || set.stage === 'haero' || set.stage === 'late' || set.stage === 'reunion' || set.engaged === 1) return 'joy';
+    if (set.stage === 'broken' || set.stage === 'divorced' || set.stage === 'cold' || set.crisis === 'divorce' || set.crisis === 'cold') return 'sad';
+    if (set.crisis === 'effort') return 'ponder';
+    m = moodFromEff(eff);
+    if (cur.extra.ev && loveIsCrisis(cur.extra.ev) && m === 'joy') return 'ponder';
+    return m;
+  }
+  return moodFromEff(eff);
+}
 
 /* ───────── 메타(전생 기억·최고 기록·스트릭) ───────── */
 var META_KEY = 'life2_meta_v1', BRANCH_KEY = 'life2_branches_v1';
@@ -164,7 +316,7 @@ function renderSetup() {
     [0, 14, 30].forEach(function (k) {
       var b = document.createElement('button'); b.className = 'chip col'; b.dataset.v = k;
       b.innerHTML = '<b>' + STARTS[k].label + '</b><small>' + STARTS[k].desc + '</small>';
-      b.addEventListener('click', function () { su.startAge = k; SFX.page(); renderSetup(); });
+      b.addEventListener('click', function () { su.startAge = k; renderSetup(); });
       cs.appendChild(b);
     });
   }
@@ -175,12 +327,12 @@ function renderSetup() {
     ['pres', 'doc', 'law', 'pol', 'star', 'ceo', 'free'].forEach(function (k) {
       var g = GOALS[k], b = document.createElement('button'); b.className = 'goal'; b.dataset.v = k;
       b.innerHTML = '<span class="ge">' + g.emoji + '</span><span class="gn">' + g.name + '</span>';
-      b.addEventListener('click', function () { su.goal = k; SFX.page(); renderSetup(); });
+      b.addEventListener('click', function () { su.goal = k; renderSetup(); });
       gg.appendChild(b);
     });
     var br = document.createElement('button'); br.className = 'goal'; br.dataset.v = 'random';
     br.innerHTML = '<span class="ge">🎲</span><span class="gn">랜덤</span>';
-    br.addEventListener('click', function () { su.goal = 'random'; SFX.page(); renderSetup(); });
+    br.addEventListener('click', function () { su.goal = 'random'; renderSetup(); });
     gg.appendChild(br);
   }
   [].forEach.call(gg.children, function (b) { b.classList.toggle('on', b.dataset.v === su.goal); });
@@ -257,7 +409,6 @@ function startLife() {
   S.cur = null; S.result = null; S.phase = 'event';
   goto('play');
   renderPlayShell(); updatePlayMeta();
-  SFX.page();
   if (st.startAge === 30) { openSpecial(SPECIAL.start30, 'bm'); }
   else { nextStep(); }
 }
@@ -592,6 +743,8 @@ function onChoose(i) {
   // 되돌리기용 스냅샷
   st._pre = { stats: clone(st.stats), money: st.money, happyLog: st.log.length, loved: clone(st.love), flags: clone(st.flags), goalStage: st.goalStage, gateCursor: st.gateCursor };
   st._preChoice = i;
+  // 감정별 선택음 — 누르는 순간 바로 (관문은 합격/불합격 판정 때 따로 재생)
+  if (cur.extra.kind !== 'gate') { var mood = moodOfChoice(cur, ch); if (mood) SFX.choice(mood); }
   if (cur.extra.kind === 'gate') return chooseGate(i, ch);
   if (cur.extra.kind === 'trans') return chooseTrans(i, ch);
   if (cur.extra.kind === 'love') return chooseLove(i, ch);
@@ -621,7 +774,7 @@ function chooseGeneral(i, ch) {
   mark(st, ev.scene, ev.title);
   S.result = { kind: 'event', good: true, title: ev.title, text: ch.res, deltas: deltas };
   reversalRoll(S.result);
-  S.phase = 'result'; SFX.page(); updatePlayMeta(); renderCard();
+  S.phase = 'result'; updatePlayMeta(); renderCard();
 }
 function chooseLove(i, ch) {
   var lv = S.cur.extra.ev, c = ch.raw;
@@ -643,9 +796,9 @@ function chooseLove(i, ch) {
   var hope = (lv.id === 'lv4' || lv.id === 'lv5b') && st.love.stage === 'married';
   var film = (lv.id === 'lv6' && st.love.crisis === 'divorce') || (lv.id === 'lv7b') || (lv.id === 'lv6' && st.love.crisis === 'cold');
   S.phase = 'result'; updatePlayMeta();
-  if (hope) { SFX.brass(); playHope(lv.scene, '결혼', '두 사람이 한 가족이 됐다.', '결혼', function () { renderCard(); }); return; }
-  if (film) { SFX.heartbeat(); playFilm(st, lv.id === 'lv6' ? '식탁 위에 남은 두 그릇, 그리고 오래된 침묵.' : '아픈 기억도 지나가면 한 장면이 된다.', '그래도 그날의 너는 최선을 다했어.', function () { renderCard(); }); return; }
-  SFX.ding(); renderCard();
+  if (hope) { setTimeout(function () { SFX.hope(); }, 420); playHope(lv.scene, '결혼', '두 사람이 한 가족이 됐다.', '결혼', function () { renderCard(); }); return; }
+  if (film) { setTimeout(function () { SFX.heartbeat(); }, 560); playFilm(st, lv.id === 'lv6' ? '식탁 위에 남은 두 그릇, 그리고 오래된 침묵.' : '아픈 기억도 지나가면 한 장면이 된다.', '그래도 그날의 너는 최선을 다했어.', function () { renderCard(); }); return; }
+  renderCard();
 }
 function chooseSpecial(i, ch) {
   var ev = S.cur.extra.ev, c = ch.raw;
@@ -657,7 +810,7 @@ function chooseSpecial(i, ch) {
   log(st, ev.title, ch.t);
   mark(st, ev.scene, ev.title);
   S.result = { kind: 'bm', good: true, title: ev.title, text: ch.res, deltas: deltas };
-  S.phase = 'result'; SFX.page(); updatePlayMeta(); renderCard();
+  S.phase = 'result'; updatePlayMeta(); renderCard();
 }
 function chooseTrans(i, ch) {
   var tr = S.cur.extra.ev;
@@ -673,7 +826,7 @@ function chooseTrans(i, ch) {
     log(st, tr.title, '지금 길을 계속 간다');
     S.result = { kind: 'trans', good: true, title: tr.title, text: '흔들리는 마음을 접어 두었다. 원래 가던 길이 여전히 내 길이다.', deltas: d2 };
   }
-  S.phase = 'result'; SFX.page(); updatePlayMeta(); renderCard();
+  S.phase = 'result'; updatePlayMeta(); renderCard();
 }
 function switchGoal(newKey) {
   st.goal = newKey;
@@ -703,12 +856,14 @@ function chooseGate(i, ch) {
     st.goalStage++; st.gateCursor++;
     S.result = { kind: 'gate', good: true, title: g.title, text: g.win, deltas: deltas, gi: gi };
     S.phase = 'result'; updatePlayMeta();
-    SFX.brass();
+    SFX.joy();
+    setTimeout(function () { SFX.hope(); }, 520);
     playHope(g.scene, 'HOPE ' + (gi + 1), g.win, GOALS[st.goal].msTag[gi], function () { updatePlayMeta(); renderCard(); });
   } else {
     S.result = { kind: 'gate', good: false, title: g.title, text: g.lose, deltas: deltas, gi: gi };
     S.phase = 'result'; updatePlayMeta();
-    SFX.heartbeat();
+    SFX.sad();
+    setTimeout(function () { SFX.heartbeat(); }, 600);
     playFilm(st, '그 문은 이번엔 열리지 않았다. 그래도 달려온 길은 사라지지 않는다.', '열여덟의 너는 꽤 괜찮았어.', function () { renderCard(); });
   }
 }
@@ -1082,7 +1237,7 @@ function renderReport() {
   box.scrollTop = 0;
 
   // 이벤트 바인딩
-  $('roadToggle').addEventListener('click', function () { var b = $('roadBody'); b.classList.toggle('hidden'); $('roadArrow').textContent = b.classList.contains('hidden') ? '펼치기 ▾' : '접기 ▴'; SFX.page(); });
+  $('roadToggle').addEventListener('click', function () { var b = $('roadBody'); b.classList.toggle('hidden'); $('roadArrow').textContent = b.classList.contains('hidden') ? '펼치기 ▾' : '접기 ▴'; });
   $('btnSharePng').addEventListener('click', function () { downloadReportPng(); });
   $('btnRebirth').addEventListener('click', doRebirth);
   $('btnTitleGo').addEventListener('click', function () { renderTitle(); goto('title'); });
@@ -1124,7 +1279,6 @@ function doReturn(bm) {
   S.result = null; S.phase = 'event';
   goto('play');
   toast('🔀', b.age + '세 · ' + b.title + '로 돌아왔습니다. 다른 선택으로 살아보세요.');
-  SFX.page();
   // 같은 이벤트를 다시 연다
   if (b.kind === 'love') { var lv = LIFE_LOVE.filter(function (x) { return x.id === b.evId; })[0]; if (lv) { lv.used = lv.used; st.used[lv.id] = 0; return openLove(lv); } }
   if (b.kind === 'special') { var sp = SPECIAL.exam18.id === b.evId ? SPECIAL.exam18 : (SPECIAL.start30.id === b.evId ? SPECIAL.start30 : (SPECIAL.bigBiz.id === b.evId ? SPECIAL.bigBiz : SPECIAL.bigPol.id === b.evId ? SPECIAL.bigPol : SPECIAL.bigCareer)); st.used[sp.id] = 0; return openSpecial(sp, 'bm'); }
@@ -1227,7 +1381,7 @@ function openSheet(title, html) { $('sheetTitle').textContent = title; $('sheetB
 function openChronicle() {
   if (!st) return;
   var html = st.log.map(function (l) { return '<div class="tl-item"><span class="ag">' + l.age + '세</span><span class="tx"><b>' + l.t + '</b>' + (l.c ? ' — ' + l.c : '') + '</span></div>'; }).join('');
-  openSheet('📜 연대기', html || '<div>아직 기록이 없습니다.</div>'); SFX.page();
+  openSheet('📜 연대기', html || '<div>아직 기록이 없습니다.</div>');
 }
 function openRelation() {
   if (!st) return;
@@ -1237,14 +1391,13 @@ function openRelation() {
   if (st.rel.partner) rows.push({ i: '❤️', n: st.rel.partner.name, m: st.rel.partner.memo });
   if (st.rel.spouse) rows.push({ i: '💍', n: st.rel.spouse.name, m: st.rel.spouse.memo + ' · ' + (st.love.stage === 'haero' ? '해로' : st.love.stage === 'divorced' ? '이혼' : st.love.stage === 'late' ? '늦은 화해' : st.love.stage === 'cold' ? '냉전' : '함께') });
   html = rows.map(function (r) { return '<div class="rel-row"><span class="ri">' + r.i + '</span><div><b>' + r.n + '</b><small>' + r.m + '</small></div></div>'; }).join('');
-  openSheet('❤️ 관계', html || '<div>아직 곁에 사람이 없습니다.</div>'); SFX.page();
+  openSheet('❤️ 관계', html || '<div>아직 곁에 사람이 없습니다.</div>');
 }
 function openAdvice() {
   if (!st) return;
   var seen = st.adviceSeen || {};
   var list = LIFE_ADVICE.map(function (a) { var s = seen[a.id]; return '<div class="road-row" style="opacity:' + (s ? 1 : .55) + '"><span class="rk">' + a.tag + (s ? ' ✦' : '') + '</span><span>' + a.text + '</span></div>'; }).join('');
   openSheet('💡 전생의 조언', '<div style="margin-bottom:8px;color:var(--muted);font-size:12px">2026년 12월 대한민국 제도 기준 · 마주친 조언 ' + Object.keys(seen).length + ' / ' + LIFE_ADVICE.length + '</div>' + list);
-  SFX.ding();
 }
 
 /* ───────── 광고 래퍼 (원스토어 H5 SDK · 미지원 시 즉시 지급) ───────── */
@@ -1258,14 +1411,24 @@ function osInterstitial(reason) { try { if (window.__onestore && window.__onesto
 
 /* ───────── 이벤트 바인딩 ───────── */
 function bind() {
-  $('btnNewLife').addEventListener('click', function () { SFX.unlock && SFX.unlock(); S.setup.gender = meta.gender || 'm'; S.setup.startAge = 0; S.setup.tier = 'random'; S.setup.goal = null; renderSetup(); goto('birth'); SFX.page(); });
-  $('btnMemory').addEventListener('click', function () { renderMemory(); goto('memory'); SFX.page(); });
+  // 일반 버튼 — 가벼운 틱 / 화면 이동 버튼은 종이 넘김 (선택지·소리 토글은 각자 처리)
+  var PAGE_BTNS = { btnNewLife: 1, btnStartLife: 1, btnRebirth: 1, btnBirthBack: 1, btnMemory: 1, btnMemGo: 1, btnMemBack: 1, btnNext: 1, roadToggle: 1 };
+  document.addEventListener('click', function (e) {
+    var el = e.target;
+    while (el && el !== document && !(el.tagName === 'BUTTON')) el = el.parentNode;
+    if (!el || el.tagName !== 'BUTTON') return;
+    if (el.classList && (el.classList.contains('choice') || el.classList.contains('mb'))) return;   // 선택지는 감정별 소리(onChoose) · 전생 기억 해금은 ding
+    if (el.id === 'btnTitleSound' || el.id === 'btnBirthSound' || el.id === 'btnPlaySound') return; // 토글: 켤 때만 ding
+    if (PAGE_BTNS[el.id]) SFX.page(); else SFX.tap();
+  }, true);
+  $('btnNewLife').addEventListener('click', function () { SFX.unlock && SFX.unlock(); S.setup.gender = meta.gender || 'm'; S.setup.startAge = 0; S.setup.tier = 'random'; S.setup.goal = null; renderSetup(); goto('birth'); });
+  $('btnMemory').addEventListener('click', function () { renderMemory(); goto('memory'); });
   $('btnTitleSound').addEventListener('click', toggleSound);
   $('btnBirthSound').addEventListener('click', toggleSound);
   $('btnPlaySound').addEventListener('click', toggleSound);
-  $('btnBirthBack').addEventListener('click', function () { renderTitle(); goto('title'); SFX.page(); });
-  [].forEach.call($('chipsGender').children, function (b) { b.addEventListener('click', function () { S.setup.gender = b.dataset.v; SFX.page(); renderSetup(); }); });
-  [].forEach.call($('chipsTier').children, function (b) { b.addEventListener('click', function () { S.setup.tier = b.dataset.v; SFX.page(); renderSetup(); }); });
+  $('btnBirthBack').addEventListener('click', function () { renderTitle(); goto('title'); });
+  [].forEach.call($('chipsGender').children, function (b) { b.addEventListener('click', function () { S.setup.gender = b.dataset.v; renderSetup(); }); });
+  [].forEach.call($('chipsTier').children, function (b) { b.addEventListener('click', function () { S.setup.tier = b.dataset.v; renderSetup(); }); });
   $('btnStartLife').addEventListener('click', startLife);
   $('btnPlayHome').addEventListener('click', function () {
     if (!st) { renderTitle(); goto('title'); return; }
@@ -1277,7 +1440,7 @@ function bind() {
   $('sheetClose').addEventListener('click', function () { $('sheet').classList.add('hidden'); });
   $('sheet').addEventListener('click', function (e) { if (e.target === $('sheet')) $('sheet').classList.add('hidden'); });
   $('btnMemBack').addEventListener('click', function () { renderTitle(); goto('title'); });
-  $('btnMemGo').addEventListener('click', function () { S.setup.startAge = 0; S.setup.tier = 'random'; S.setup.goal = null; renderSetup(); goto('birth'); SFX.page(); });
+  $('btnMemGo').addEventListener('click', function () { S.setup.startAge = 0; S.setup.tier = 'random'; S.setup.goal = null; renderSetup(); goto('birth'); });
   $('cmpModal').addEventListener('click', function (e) { if (e.target === $('cmpModal')) $('cmpModal').classList.add('hidden'); });
   $('confirmModal').addEventListener('click', function (e) { if (e.target === $('confirmModal')) $('confirmModal').classList.add('hidden'); });
   document.addEventListener('visibilitychange', function () { if (document.hidden) SFX.suspend(); else SFX.resume(); });
@@ -1306,6 +1469,7 @@ function init() {
   // 커버·배경 미리 로드
   ['scene_birth', 'scene_child', 'scene_teen', 'scene_love', 'scene_work', 'scene_fall', 'scene_senior'].forEach(function (k) { var i = new Image(); i.src = 'assets/' + k + '.jpg'; });
   window.__LIFE = {
+    sfx: SFX, moodOfChoice: moodOfChoice, moodFromEff: moodFromEff, choiceScore: choiceScore,
     get state() { return st; }, get screen() { return S.screen; }, get cur() { return S.cur; }, get phase() { return S.phase; }, get result() { return S.result || (st && st.result); },
     setup: S.setup, meta: meta, EV: EV, GATES: LIFE_GATES, LOVE: LIFE_LOVE, ADVICE: LIFE_ADVICE, TITLES: TITLES, GOALS: GOALS, TIERS: TIERS, SPECIAL: SPECIAL, STARTS: STARTS, ageBand: ageBandLabel, fmtMoney: fmtMoney, STATS: { EV: EV.length, GATES: TOTAL_GATES, LOVE: LIFE_LOVE.length, ADVICE: LIFE_ADVICE.length, TITLES: TITLES.length },
     newLife: function (o) { Object.assign(S.setup, o || {}); if (S.setup.goal === 'press') S.setup.goal = 'pres'; startLife(); },
