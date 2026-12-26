@@ -37,11 +37,11 @@
 | `tools/qa_tidy_v2.py` | 정리 퍼즐 v2 로컬 QA (390×844 · 솔버 12/12 검증 · 실제 탭 회전+드래그로 스테이지1 클리어 · 스크린샷 `downloads/tidy-v2-qa/`) |
 | `tools/qa_onestore_tidy.py` | 정리 퍼즐 v2 원스토어 페이지 QA (직접 접속·가짜 호스트 iframe·전면/보상형 광고 흐름) |
 | `tools/qa_hub_v2.py` | 허브 듀얼 버튼 QA (390×844·1280×900·안드로이드 UA — 원스토어 딥링크·안내 시트·웹 이동·콘솔 에러 0, 스크린샷 `downloads/piggmong-games-hub-v2*.png`) |
-| `life/` | 「인생 2회차 — 이번 생엔 다르게」 v1.0 — 장면 삽화 15컷 + 초상 32컷(남 16·여 16) 인생 시뮬레이터 (PWA · `index.html` + `js/` 데이터·엔진 + `assets/` · Web Audio 감정별 터치음: 기쁜 선택 또로롱·고민 선택 띠링·아쉬운 선택 하강음·버튼 가벼운 틱 · SW `life-2nd-v4`) |
+| `life/` | 「인생 2회차 — 이번 생엔 다르게」 v1.0 — 장면 삽화 15컷 + 초상 32컷(남 16·여 16) 인생 시뮬레이터 (PWA · `index.html` + `js/` 데이터·엔진 + `assets/` · Web Audio 감정별 터치음: 기쁜 선택 또로롱·고민 선택 띠링·아쉬운 선택 하강음·버튼 가벼운 틱 · 감성 적응형 BGM 4무드(calm·bright·tense·nostalgia · 마스터 0.95 · 실측 피크 0.15~0.24 · 소프트 리미터) · 스크립트 `?v=8` 캐시 우회 · SW `life-2nd-v8`) |
 | `life/manifest.json` · `life/sw.js` · `life/icon-*.png` | PWA 매니페스트 · 서비스워커 · 홈 화면 아이콘 (크림/잉크 네이비 테마) |
 | `life/onestore/` | 원스토어 Web 상품(ONEplay) 등록용 실행 주소 — `<base href="../">` + H5 SDK v1.2.0 래퍼·safeArea·이용등급·절제형 전면/보상형 광고 훅 (`tools/make_onestore_life.py`로 재생성) |
 | `tools/make_life_assets.py` | 인생 2회차 아트 에셋 압축 스크립트 (원본 `work/life-art-src/raw_*.png` → 장면 960×540 · 초상 440×440 JPEG, `raw_fall` 테두리 크롭) |
-| `tools/qa_life.py` | 인생 2회차 전 구간 QA (390×844 — 목표 3종 완주 · 성별/시작 시점 3종 · 평행세계 회귀·비교 · 컷신 2종 · PNG 성적표 · 원스토어 페이지 · 감정별 터치음 매핑 자동 검증(115건), 스크린샷 `downloads/life-qa/`) |
+| `tools/qa_life.py` | 인생 2회차 전 구간 QA (390×844 — 목표 3종 완주 · 성별/시작 시점 3종 · 평행세계 회귀·비교 · 컷신 2종 · PNG 성적표 · 원스토어 페이지 · 감정별 터치음 매핑 자동 검증 · BGM 4무드 실측 피크/리미터/실제 자동재생 정책 터치 테스트(200건), 스크린샷 `downloads/life-qa/`) |
 | `tools/qa_hub_v4.py` | 허브 v4 QA (카드 4종 × 버튼 2개 · Android intent — 골프·life 모두 `intent://onesto.re/oneplay/{PID}` · 스크린샷 `downloads/piggmong-games-hub-v4*.png`) |
 | `tools/qa_hub_v3.py` | 허브 버튼 개편 QA v3 (390×844·1280×900·안드로이드 UA — 원스토어 직행 딥링크 `common/oneplay/webgame/detail/{PID}`·메인 56px/서브 36px 버튼 계층·안내 시트·웹 이동·콘솔 에러 0, 스크린샷 `downloads/piggmong-games-hub-v3*.png`) |
 

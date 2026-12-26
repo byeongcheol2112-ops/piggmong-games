@@ -50,8 +50,10 @@ img{display:block;max-width:100%}
 .serif{font-family:var(--serif)}
 
 /* ── 공용 버튼 ── */
-.icon-btn{width:40px;height:40px;flex:0 0 40px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;
+.icon-btn{width:40px;height:40px;flex:0 0 40px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;position:relative;
   background:linear-gradient(180deg,rgba(255,252,246,.96),rgba(240,233,220,.96));box-shadow:0 1px 0 rgba(255,255,255,.8) inset,0 4px 10px -6px rgba(22,35,56,.4);font-size:17px}
+.icon-btn.sound-on{color:var(--green);border-color:rgba(46,106,80,.55);font-weight:800}
+.icon-btn.sound-off{color:var(--verm);border-color:rgba(184,69,53,.5);opacity:.7}
 .btn-primary{display:block;width:100%;min-height:52px;border-radius:14px;background:linear-gradient(180deg,#1d2f4b,#162338 60%,#101a2b);color:#f9f3e4;
   font-family:var(--serif);font-size:17.5px;font-weight:700;letter-spacing:.02em;box-shadow:0 2px 0 rgba(255,255,255,.14) inset,0 12px 22px -12px rgba(16,26,43,.8)}
 .btn-primary:active{transform:translateY(1px)}
@@ -592,21 +594,21 @@ img{display:block;max-width:100%}
   </div>
 </div>
 
-<script src="js/data_core.js"></script>
-<script src="js/data_events1.js"></script>
-<script src="js/data_events2.js"></script>
-<script src="js/data_events3.js"></script>
-<script src="js/data_events4.js"></script>
-<script src="js/data_events5.js"></script>
-<script src="js/data_special.js"></script>
-<script src="js/data_gates.js"></script>
-<script src="js/data_love.js"></script>
-<script src="js/data_advice.js"></script>
-<script src="js/game.js"></script>
+<script src="js/data_core.js?v=8"></script>
+<script src="js/data_events1.js?v=8"></script>
+<script src="js/data_events2.js?v=8"></script>
+<script src="js/data_events3.js?v=8"></script>
+<script src="js/data_events4.js?v=8"></script>
+<script src="js/data_events5.js?v=8"></script>
+<script src="js/data_special.js?v=8"></script>
+<script src="js/data_gates.js?v=8"></script>
+<script src="js/data_love.js?v=8"></script>
+<script src="js/data_advice.js?v=8"></script>
+<script src="js/game.js?v=8"></script>
 <script>
-/* PWA 서비스워커 등록 (GitHub Pages /life/ 전용) */
+/* PWA 서비스워커 등록 (GitHub Pages /life/ 전용) — ?v=8로 구버전 SW·캐시를 즉시 교체 */
 if ('serviceWorker' in navigator && location.pathname.indexOf('/onestore/') < 0) {
-  window.addEventListener('load', function(){ navigator.serviceWorker.register('./sw.js').catch(function(){}); });
+  window.addEventListener('load', function(){ navigator.serviceWorker.register('./sw.js?v=8').catch(function(){}); });
 }
 </script>
 </body>

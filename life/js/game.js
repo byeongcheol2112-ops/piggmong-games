@@ -204,14 +204,18 @@ var SFX = (function () {
    ③ tense     (위기·이혼·냉전·이별)       먹먹한 단조 앰비언트 패드 54 BPM · Am→F→Dm→E7sus4
    ④ nostalgia (노년·성적표·평행세계 비교·엔딩·회상 필름) 아련한 느린 피아노 56 BPM
    · 무드 전환은 1.2초 크로스페이드(옛 버스 페이드아웃 ↔ 새 버스 페이드인)
-   · 볼륨은 효과음보다 한 단계 낮고 은은하게(마스터 0.28 · 로우패스 2400Hz · 옅은 딜레이로 공간감)
+   · 볼륨은 휴대폰 스피커에서도 또렷이 들리게(마스터 0.95 · 악기 게인 상향 → 실측 피크 0.15~0.24)
+     · 마스터 뒤에 부드러운 DynamicsCompressor 리미터(threshold -2dB · ratio 8 · knee 6) — 큰 순간에도 찌그러짐 0
+     · 로우패스 2400Hz · 옅은 딜레이로 공간감
    · ♪ 토글 = SFX.setMuted와 자동 연결(음소거 → 0.25초 페이드아웃, 해제 → 현재 무드로 0.7초 페이드인)
    · 탭 숨김(visibilitychange)·pause → 0.2초 페이드아웃 후 정지, 복귀 시 부드럽게 재개
-   · 첫 터치(pointerdown)에서 자동 잠금 해제(AudioContext resume) */
+   · 첫 터치(pointerdown·pointerup·click·keydown)에서 자동 잠금 해제(AudioContext resume) */
 var BGM = (function () {
-  var BASE = 0.28;          // 마스터 볼륨 — 효과음(0.10~0.12)보다 한 단계 낮고 은은하게, 오래 들어도 피로 0
+  var BASE = 0.95;          // 마스터 볼륨 — 악기 게인(×1.33~1.43)과 함께 휴대폰 스피커에서 또렷하게 (실측 피크 0.17~0.23)
   var FADE = 1.2;           // 무드 전환 크로스페이드(초)
   var MASTER_CUT = 2400;    // 따뜻한 로우패스 — 기계음·삐삐음·쨍한 배음 제거
+  var LIMIT_TH = -2;        // 리미터 threshold(dB) — 이 아래는 그대로 통과, 위는 부드럽게 눌러 찌그러짐 방지
+  var LIMIT_RATIO = 8, LIMIT_KNEE = 6;
   var LOOK = 0.45;          // 스케줄 선행 시간(초)
   var TICK_MS = 120;
 
@@ -320,7 +324,7 @@ var BGM = (function () {
   };
   for (var mk in MOODS) MOODS[mk].barSec = (60 / MOODS[mk].bpm) * MOODS[mk].beats;
 
-  var ctx = null, master = null, tone = null, delay = null, wet = null, fb = null, analyser = null;
+  var ctx = null, master = null, tone = null, delay = null, wet = null, fb = null, analyser = null, comp = null;
   var muted = SFX.onMuteChange(function (m) { setMutedInternal(m); });
   var hidden = false, unlocked = false;
   var curMood = 'calm', def = MOODS.calm, curBus = null, busList = [];
@@ -335,19 +339,22 @@ var BGM = (function () {
     if (ctx === c) return true;
     ctx = c;
     master = ctx.createGain(); master.gain.value = muted ? 0.0001 : BASE;
+    /* 마스터 뒤 소프트 리미터 — 출력 피크가 0.24를 넘어도 부드럽게 눌러 어떤 기기에서도 찌그러지지 않는다 */
+    comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = LIMIT_TH; comp.knee.value = LIMIT_KNEE; comp.ratio.value = LIMIT_RATIO; comp.attack.value = 0.003; comp.release.value = 0.2;
     tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = MASTER_CUT; tone.Q.value = 0.4;
     delay = ctx.createDelay(0.6); delay.delayTime.value = 0.31;
     fb = ctx.createGain(); fb.gain.value = 0.24;
     wet = ctx.createGain(); wet.gain.value = 0.15;
-    tone.connect(master); master.connect(ctx.destination);
+    tone.connect(master); master.connect(comp); comp.connect(ctx.destination);
     tone.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(wet); wet.connect(master);
-    try { analyser = ctx.createAnalyser(); analyser.fftSize = 1024; master.connect(analyser); meterBuf = new Float32Array(analyser.fftSize); } catch (e) { analyser = null; }
+    try { analyser = ctx.createAnalyser(); analyser.fftSize = 1024; comp.connect(analyser); meterBuf = new Float32Array(analyser.fftSize); } catch (e) { analyser = null; }
     return true;
   }
 
   /* 펠트 피아노 — 부드러운 어택, 지수 감쇠, 낮은 로우패스로 둥근 질감 */
   function pianoNote(bus, t, midi, dur, vel) {
-    var f = toHz(midi), peak = 0.15 * vel, end = t + dur + 0.08;
+    var f = toHz(midi), peak = 0.20 * vel, end = t + dur + 0.08;
     var out = ctx.createGain();
     out.gain.setValueAtTime(0.0001, t);
     out.gain.linearRampToValueAtTime(peak, t + 0.022);
@@ -368,7 +375,7 @@ var BGM = (function () {
   }
   /* 뮤직박스 — 맑은 사인 + 옅은 2·3배음, 짧은 어택 */
   function boxNote(bus, t, midi, dur, vel) {
-    var f = toHz(midi), peak = 0.10 * vel, end = t + dur + 0.08;
+    var f = toHz(midi), peak = 0.14 * vel, end = t + dur + 0.08;
     var g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(peak, t + 0.007);
@@ -386,7 +393,7 @@ var BGM = (function () {
   }
   /* 은은한 패드 — 살짝 어긋난 두 삼각파 + 사인, 느린 어택과 긴 릴리즈 */
   function padNote(bus, t, midi, durSec, vel) {
-    var f = toHz(midi), peak = 0.028 * vel, atk = Math.min(1.1, durSec * 0.45), rel = 1.8, end = t + durSec + rel;
+    var f = toHz(midi), peak = 0.040 * vel, atk = Math.min(1.1, durSec * 0.45), rel = 1.8, end = t + durSec + rel;
     var g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(peak, t + atk);
@@ -405,7 +412,7 @@ var BGM = (function () {
     stats.notes++;
   }
   function bassNote(bus, t, midi, durSec, vel) {
-    var f = toHz(midi), peak = 0.09 * vel, end = t + durSec + 0.05;
+    var f = toHz(midi), peak = 0.12 * vel, end = t + durSec + 0.05;
     var g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(peak, t + 0.12);
@@ -466,7 +473,7 @@ var BGM = (function () {
   }
   function tick() {
     if (!ctx || !curBus || !def || muted || hidden) return;
-    if (ctx.state !== 'running') return;
+    if (ctx.state !== 'running') { try { if (ctx.state === 'suspended') ctx.resume(); } catch (e) { } return; }
     var now = ctx.currentTime;
     if (nextBarTime < now - 0.05) nextBarTime = now + 0.05;
     var guard = 0;
@@ -568,7 +575,7 @@ var BGM = (function () {
   }
 
   var api = {
-    MOODS: MOODS, BASE: BASE, CROSSFADE_MS: FADE * 1000,
+    MOODS: MOODS, BASE: BASE, CROSSFADE_MS: FADE * 1000, LIMITER: { threshold: LIMIT_TH, ratio: LIMIT_RATIO, knee: LIMIT_KNEE },
     setMood: function (name, opts) {
       if (!MOODS[name]) return false;
       opts = opts || {};
@@ -590,6 +597,7 @@ var BGM = (function () {
         playing: !!(ctx && curBus && unlocked && !muted && !hidden && ctx.state === 'running'),
         masterGain: master ? +master.gain.value.toFixed(5) : 0,
         baseGain: BASE, crossfadeMs: FADE * 1000, bpm: def ? def.bpm : null, maxBars: def && def.maxBars ? def.maxBars : null,
+        limiter: !!comp, limiterThreshold: comp ? comp.threshold.value : null, limiterRatio: comp ? comp.ratio.value : null, limiterReduction: comp ? +comp.reduction.toFixed(2) : 0,
         barIdx: barIdx, bars: stats.bars, notes: stats.notes, switches: stats.switches, autoReturns: stats.autoReturns,
         buses: busList.map(function (b) { return { mood: b.mood, gain: +b.gain.gain.value.toFixed(4), trim: b.trim }; }),
         autoPending: !!autoTimer
@@ -761,7 +769,7 @@ function renderTitle() {
   if (meta.streak.count > 1) sb.innerHTML = '<span class="sd">生</span>연속 <b>' + meta.streak.count + '일째</b> · 인생 기록부';
   else sb.innerHTML = '<span class="sd">生</span>오늘의 인생 기록부';
   $('titleBest').textContent = meta.best ? ('최고 기록: ' + meta.best.grade + ' · “' + meta.best.title + '”') : '최고 기록: 아직 없음';
-  $('btnTitleSound').textContent = meta.sound ? '♪' : '✕';
+  paintSoundBtns();
   if (meta.streak.fresh) { meta.streak.fresh = false; setTimeout(function () { $('titleStamp').classList.remove('in'); void $('titleStamp').offsetWidth; $('titleStamp').classList.add('in'); SFX.stamp(); }, 250); }
 }
 
@@ -1928,6 +1936,8 @@ function bind() {
   var gestureUnlock = function () { BGM.unlock(); };
   document.addEventListener('pointerdown', gestureUnlock, { passive: true });
   document.addEventListener('touchstart', gestureUnlock, { passive: true });
+  document.addEventListener('pointerup', gestureUnlock, { passive: true });
+  document.addEventListener('click', gestureUnlock, { passive: true });
   document.addEventListener('keydown', gestureUnlock);
   $('btnNewLife').addEventListener('click', function () { SFX.unlock && SFX.unlock(); BGM.unlock(); S.setup.gender = meta.gender || 'm'; S.setup.startAge = 0; S.setup.tier = 'random'; S.setup.goal = null; renderSetup(); goto('birth'); });
   $('btnMemory').addEventListener('click', function () { renderMemory(); goto('memory'); });
@@ -1966,16 +1976,29 @@ function confirmLeave() {
   no.onclick = close;
   yes.onclick = function () { close(); st = null; undoReset(); renderTitle(); goto('title'); };
 }
+/* ♪ 소리 버튼 — 켜짐(♪ · 초록 테두리) / 꺼짐(✕ · 붉은 테두리)을 색·모양·읽어주기로 한눈에 구분 */
+function paintSoundBtns() {
+  ['btnTitleSound', 'btnBirthSound', 'btnPlaySound'].forEach(function (id) {
+    var b = $(id); if (!b) return;
+    var on = !!meta.sound;
+    b.textContent = on ? '♪' : '✕';
+    b.classList.toggle('sound-on', on);
+    b.classList.toggle('sound-off', !on);
+    b.setAttribute('aria-label', on ? '소리 켜짐 — 누르면 끄기' : '소리 꺼짐 — 누르면 켜기');
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.setAttribute('title', on ? '소리 켜짐' : '소리 꺼짐');
+  });
+}
 function toggleSound() {
   meta.sound = !meta.sound; SFX.setMuted(!meta.sound); saveMeta();
-  ['btnTitleSound', 'btnPlaySound'].forEach(function (id) { $(id).textContent = meta.sound ? '♪' : '✕'; });
-  $('btnBirthSound').textContent = meta.sound ? '♪' : '✕';
+  paintSoundBtns();
   if (meta.sound) SFX.ding();
 }
 
 /* ───────── 초기화 ───────── */
 function init() {
   bind();
+  paintSoundBtns();
   renderTitle();
   goto('title');
   // 커버·배경 미리 로드
