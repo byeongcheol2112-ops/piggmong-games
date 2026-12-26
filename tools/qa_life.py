@@ -11,14 +11,17 @@
   C. 감정별 터치음(Web Audio) — SFX 모듈 표면(또로롱·띠링·하강음·틱·종이·컷신·엔딩)
      · 데이터 전체 감정 매핑 자동 검증(EV 120·LOVE 15·SPECIAL·관문·전환) · 알려진 선택지 기대값 대조
      · 음소거 토글(SFX.isMuted·meta.sound) → 소리 미생성 · 실제 플레이에서 선택 탭 → 재생 로그가 기대 감정과 일치
-     · 관문 합격 → 또로롱 / 불합격 → 하강음 · 서비스워커 캐시 life-2nd-v8 · js ?v=8 캐시 우회
+     · 관문 합격 → 또로롱 / 불합격 → 하강음 · 서비스워커 캐시 life-2nd-v9 · js ?v=9 캐시 우회
+     · 효과음 10종 모두 0.45초 이하로 짧고 또렷(또로롱·띠링·하강음 0.42~0.43초)
   D. ↩ 되돌리기(직전 선택으로) — 상단 홈 옆 버튼 · 빈 스택 비활성 · 결과/다음 이벤트 화면에서 복구 · 연속 2회 · 관문(목표 단계)·사랑 상태 복구 · 20턴 상한 · 새 인생 초기화
      · 스탯·자산·나이·연대기·사랑·인연·초상·삽화·선택지 전부 직전 화면과 일치 · 터치음 page
-  E. 감성 적응형 BGM(Web Audio) — calm·bright·tense·nostalgia 4무드 · 무드별 템포/진행/편성 · 외부 오디오 0
-     · 첫 터치 자동 잠금 해제 · 실제 자동재생 정책(플래그 없음)에서도 터치 한 번으로 재생
-     · 1.2초 크로스페이드(두 버스 공존→종료) · 4무드 실측 피크 0.15~0.24 대역(v7 0.036~0.047 대비 3.5배↑) · 소프트 리미터
-     · bright 4마디 뒤 calm 자동 복귀 · 실제 플레이에서 장면/선택/관문/컷신/필름/성적표별 무드 일치
-     · ♪ 토글 = BGM+SFX 음소거(페이드아웃·현재 무드 재개) · ♪ 버튼 켜짐/꺼짐 표시 · 탭 숨김 일시정지→복귀 재개
+  E. 감성 음악 v9(Web Audio) — 무대별 소리 설계 · 외부 오디오 0
+     · 타이틀·출생증명서(터치 후): calm 잔잔한 배경음(4마디 루프) 실측 피크 >0.12(0.15~0.24 대역)
+     · 플레이 진입: 배경음 0.5초 페이드아웃 후 완전 정지 — 루프 버스 0 · 무음(플레이 중 깔리는 음악 없음)
+     · 선택·관문·컷신·성적표: 짧은 비반복 프레이즈 1회(bright 2.0~2.5초 · tense 2.0~2.5초 · nostalgia 2.5~3.2초 · calm.phrase 1.8~2.2초) → 스스로 침묵(버스 0)
+     · 빠른 두 번째 선택: 앞 프레이즈 0.12초 취소 후 교체 — 활성 버스는 언제나 최대 1개(겹침 0)
+     · 기록부 복귀: calm 배경음 부드럽게 재개 · ♪ 토글 = 음소거(타이틀 배경음 정지 / 플레이에선 늘 무음) · 탭 숨김 일시정지→복귀 재개
+     · 실제 플레이: 선택 프레이즈 무드·길이 일치 · 관문 합격 bright/불합격 tense · 희망 컷신 bright · 회상 필름 nostalgia(겹침 없이 이어짐) · 성적표 nostalgia
 결과: downloads/life-qa/ 스크린샷 + report.json
 """
 import functools
@@ -413,6 +416,10 @@ def run_main(br):
         pg.click("#btnCompare"); pg.wait_for_timeout(400)
         check("평행세계 비교 모달 열림", pg.is_visible("#cmpModal"))
         check("평행세계 비교 모달 → BGM nostalgia", pg.evaluate("window.__LIFE.bgm.getMood()") == "nostalgia", pg.evaluate("window.__LIFE.bgm.getMood()"))
+        cmp_ph = pg.evaluate("window.__LIFE.bgm.getState().phrase")
+        check("평행세계 비교 → nostalgia 짧은 프레이즈 1회(2.5~3.2초 · 루프 0)",
+              bool(cmp_ph) and cmp_ph.get("mood") == "nostalgia" and 2500 <= cmp_ph.get("durationMs", 0) <= 3200
+              and pg.evaluate("window.__LIFE.bgm.getState().loopBuses") == 0, cmp_ph)
         cols = pg.locator("#cmpPanel .cmp-col").count()
         check("비교 모달: 두 갈래 나란히", cols == 2, cols)
         chips_txt = pg.inner_text("#cmpPanel .diff-chips")
@@ -544,7 +551,7 @@ def run_onestore(br):
     check("onestore: 훅 스크립트 <script>로 실행(OS.hooks) · 코드가 화면 텍스트로 노출되지 않음", pg.evaluate("!!(window.__onestore && window.__onestore.hooks && typeof window.__onestore.hooks.pause === 'function') && !document.body.innerText.includes('ONE store Web 상품 연동')"), pg.evaluate("document.body.innerText.slice(0,60)"))
     check("onestore: 감정별 터치음 모듈 로드(또로롱·띠링·하강음·틱)", pg.evaluate("!!(window.__LIFE.sfx && ['joy','ponder','sad','tap','page','stamp','ding','bell','hope','heartbeat','choice'].every(function(k){return typeof window.__LIFE.sfx[k]==='function';}))"))
     check("onestore: BGM 모듈 로드(4무드 적응형 배경음악)", pg.evaluate("!!(window.__LIFE.bgm && ['setMood','getMood','getState','setMuted','pause','resume','unlock'].every(function(k){return typeof window.__LIFE.bgm[k]==='function';}) && ['calm','bright','tense','nostalgia'].every(function(k){return !!window.__LIFE.bgm.MOODS[k];}))"))
-    check("onestore: 캐시 우회 ?v=8 스크립트(game.js·data_core) + 소프트 리미터", pg.evaluate("!!document.querySelector('script[src=\"js/game.js?v=8\"]') && !!document.querySelector('script[src=\"js/data_core.js?v=8\"]') && window.__LIFE.bgm.BASE >= 0.85 && !!window.__LIFE.bgm.LIMITER"))
+    check("onestore: 캐시 우회 ?v=9 스크립트(game.js·data_core) + 소프트 리미터", pg.evaluate("!!document.querySelector('script[src=\"js/game.js?v=9\"]') && !!document.querySelector('script[src=\"js/data_core.js?v=9\"]') && window.__LIFE.bgm.BASE >= 0.85 && !!window.__LIFE.bgm.LIMITER"))
     check("onestore: 또로롱 재생 호출 정상(true)", pg.evaluate("window.__LIFE.sfx.joy() === true && window.__LIFE.sfx.getLog().indexOf('joy') >= 0"))
     check("onestore: 타이틀 이미지 로드", not imgs_ok(pg), imgs_ok(pg))
     check("onestore: 가로 넘침 0", not overflow(pg), overflow(pg))
@@ -597,16 +604,16 @@ def run_audio(br):
       return names.filter(n => typeof S[n] !== 'function'); }""")
     check("SFX 모듈 노출(또로롱·띠링·하강음·틱·종이·컷신·엔딩 11종 함수)", missing == [], missing)
     # ── 2) 서비스워커 캐시 버전 ──
-    sw = pg.evaluate("""async () => { const r = await fetch('sw.js'); const t = await r.text(); return {status: r.status, v8: t.indexOf('life-2nd-v8') >= 0, v7: t.indexOf('life-2nd-v7') >= 0, skip: t.indexOf('skipWaiting') >= 0, claim: t.indexOf('clients.claim') >= 0}; }""")
-    check("서비스워커 캐시 버전 life-2nd-v8(v7 없음) · skipWaiting·clients.claim 포함", sw["status"] == 200 and sw["v8"] and not sw["v7"] and sw["skip"] and sw["claim"], sw)
+    sw = pg.evaluate("""async () => { const r = await fetch('sw.js'); const t = await r.text(); return {status: r.status, v9: t.indexOf('life-2nd-v9') >= 0, v8: t.indexOf('life-2nd-v8') >= 0, skip: t.indexOf('skipWaiting') >= 0, claim: t.indexOf('clients.claim') >= 0}; }""")
+    check("서비스워커 캐시 버전 life-2nd-v9(v8 없음) · skipWaiting·clients.claim 포함", sw["status"] == 200 and sw["v9"] and not sw["v8"] and sw["skip"] and sw["claim"], sw)
     cache = pg.evaluate("""async () => {
       const r = await fetch('index.html?qa=' + Date.now()); const t = await r.text();
       const js = [...document.scripts].map(s => s.getAttribute('src') || '').filter(x => x.indexOf('js/') === 0);
-      return { status: r.status, game: t.indexOf('js/game.js?v=8') >= 0, data: t.indexOf('js/data_core.js?v=8') >= 0, swreg: t.indexOf('sw.js?v=8') >= 0,
-        n: js.length, allv8: js.length >= 11 && js.every(x => /\\?v=8$/.test(x)), missing: js.filter(x => !/\\?v=8$/.test(x)) };
+      return { status: r.status, game: t.indexOf('js/game.js?v=9') >= 0, data: t.indexOf('js/data_core.js?v=9') >= 0, swreg: t.indexOf('sw.js?v=9') >= 0,
+        n: js.length, allv9: js.length >= 11 && js.every(x => /\\?v=9$/.test(x)), missing: js.filter(x => !/\\?v=9$/.test(x)) };
     }""")
-    check("캐시 우회: index.html의 모든 js 스크립트 ?v=8 · sw.js?v=8 등록(삼성브라우저 옛 game.js 캐시 무시)",
-          cache["status"] == 200 and cache["game"] and cache["data"] and cache["swreg"] and cache["allv8"], cache)
+    check("캐시 우회: index.html의 모든 js 스크립트 ?v=9 · sw.js?v=9 등록(삼성브라우저 옛 game.js 캐시 무시)",
+          cache["status"] == 200 and cache["game"] and cache["data"] and cache["swreg"] and cache["allv9"], cache)
     # ── 3) 데이터 전체 감정 매핑(자동 검증) ──
     mapres = pg.evaluate("""() => {
       const L = window.__LIFE;
@@ -982,114 +989,218 @@ def run_undo(br):
 
 
 def run_bgm(br):
-    print("\n═══ E. 감성 적응형 BGM(Web Audio) QA ═══")
+    print("\n═══ E. 감성 음악 v9 — 타이틀·출생 calm 배경음 · 플레이 무음 · 짧은 순간 프레이즈 QA ═══")
     ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2)
     pg = ctx.new_page()
     errs, ext = wake(pg, MAIN)
+    import time as _time
 
-    # ── 1) 모듈 표면 · 4무드 정의 ──
+    # ── 1) 모듈 표면 · 무드 정의 ──
     surface = pg.evaluate("""() => {
       const B = window.__LIFE && window.__LIFE.bgm; if (!B) return { missing: ['(bgm 없음)'] };
-      const names = ['setMood','getMood','getState','setMuted','isMuted','pause','resume','unlock','getLog','getLevel'];
-      return { missing: names.filter(n => typeof B[n] !== 'function'), moods: Object.keys(B.MOODS), crossfadeMs: B.CROSSFADE_MS, base: B.BASE, limiter: B.LIMITER || null };
+      const names = ['setMood','stop','getMood','getState','setMuted','isMuted','pause','resume','unlock','getLog','getLevel'];
+      const M = B.MOODS;
+      const ph = m => ({ bpm: m.bpm, trim: m.trim, prog: m.prog, lenBeats: m.lenBeats, phraseSec: m.phraseSec, totalSec: m.totalSec, outSec: m.outSec,
+        notes: m.notes.length, chord: (m.chord || []).length, loop: !!m.bars });
+      return {
+        missing: names.filter(n => typeof B[n] !== 'function'), moods: Object.keys(M),
+        calm: { kind: M.calm.kind, bpm: M.calm.bpm, bars: M.calm.bars.length, prog: M.calm.prog, barSec: M.calm.barSec, phrase: ph(M.calm.phrase) },
+        bright: ph(M.bright), tense: ph(M.tense), nostalgia: ph(M.nostalgia),
+        killMs: B.KILL_FADE_MS, outMs: B.OUT_FADE_MS, stopMs: B.STOP_FADE_MS, base: B.BASE, limiter: B.LIMITER || null,
+        sfxDur: window.__LIFE.sfx.DURATIONS || null
+      };
     }""")
-    check("BGM 모듈 노출(무드 전환·음소거·일시정지·잠금해제·레벨)", surface["missing"] == [], surface["missing"])
-    check("BGM 4무드 정의(calm·bright·tense·nostalgia)", sorted(surface["moods"]) == ["bright", "calm", "nostalgia", "tense"], surface["moods"])
-    mres = pg.evaluate("""() => {
-      const M = window.__LIFE.bgm.MOODS, o = {};
-      Object.keys(M).forEach(k => { const m = M[k]; o[k] = { bpm: m.bpm, bars: m.bars.length, maxBars: m.maxBars || null, trim: m.trim, prog: m.prog,
-        notes: m.bars.reduce((n, b) => n + b.notes.length, 0), pad: m.bars.every(b => b.chord && b.chord.length >= 4), barSec: m.barSec }; });
-      return o;
-    }""")
-    check("무드별 템포·진행 — calm 64 BPM(Fmaj7→Dm7→Bbmaj7→C7) · bright 88 BPM 4마디 뒤 복귀 · tense 54 BPM(Am→F→Dm→E7sus4) · nostalgia 56 BPM",
-          mres["calm"]["bpm"] == 64 and "Fmaj7" in mres["calm"]["prog"] and "C7" in mres["calm"]["prog"]
-          and mres["bright"]["bpm"] == 88 and mres["bright"]["maxBars"] == 4
-          and mres["tense"]["bpm"] == 54 and "Am" in mres["tense"]["prog"] and "E7sus4" in mres["tense"]["prog"]
-          and mres["nostalgia"]["bpm"] == 56 and mres["nostalgia"]["bars"] == 8, mres)
-    check("무드별 편성 — 모두 펠트 피아노/뮤직박스 선율 + 4성부 이상 은은한 패드",
-          all(m["notes"] >= 16 and m["pad"] for m in mres.values()), {k: (v["notes"], v["pad"]) for k, v in mres.items()})
-    check("전환 크로스페이드 1~1.5초(1.2초) · 마스터 게인 0.85~1.0(폰 스피커에서 들리게 상향) · 소프트 리미터 설정(-2dB·ratio 8·knee 6)",
-          1000 <= surface["crossfadeMs"] <= 1500 and 0.85 <= surface["base"] <= 1.0
-          and surface["limiter"] and surface["limiter"].get("threshold") == -2 and surface["limiter"].get("ratio") == 8 and surface["limiter"].get("knee") == 6, surface)
+    check("BGM 모듈 노출(setMood·stop·getMood·getState·setMuted·pause·resume·unlock·getLevel)", surface["missing"] == [], surface["missing"])
+    check("무드 구성 — calm 배경음(연속 루프) + 순간 프레이즈 bright·tense·nostalgia·calm.phrase 4종",
+          sorted(surface["moods"]) == ["bright", "calm", "nostalgia", "tense"], surface["moods"])
+    cal = surface["calm"]; br_ = surface["bright"]; te = surface["tense"]; no = surface["nostalgia"]; cp = cal["phrase"]
+    check("배경음 calm = 64 BPM 4마디 연속 루프(Fmaj7→Dm7→Bbmaj7→C7) · 유일하게 반복되는 음악(타이틀·출생증명서·전생 기억 전용)",
+          cal["kind"] == "bed" and cal["bpm"] == 64 and cal["bars"] == 4 and "Fmaj7" in cal["prog"] and "C7" in cal["prog"],
+          {k: cal[k] for k in ("kind", "bpm", "bars", "prog")})
+    check("순간 프레이즈 4종은 모두 비반복(루프 아님) · 피아노+뮤직박스 편성",
+          all(x["loop"] is False and x["notes"] >= 9 and x["chord"] >= 3 for x in (br_, te, no, cp)),
+          {k: (v["loop"], v["notes"]) for k, v in (("bright", br_), ("tense", te), ("nostalgia", no), ("calm.phrase", cp))})
+    check(f"bright(기쁜 선택·관문 합격·사랑 설렘·희망 컷신) 2.0~2.5초 — {br_['totalSec']*1000:.0f}ms · 88 BPM 3.25박",
+          2000 <= br_["totalSec"] * 1000 <= 2500 and br_["bpm"] == 88 and abs(br_["lenBeats"] - 3.25) < 1e-6, br_)
+    check(f"tense(아쉬운 선택·위기·이혼·관문 불합격) 2.0~2.5초 — {te['totalSec']*1000:.0f}ms · 54 BPM 2박",
+          2000 <= te["totalSec"] * 1000 <= 2500 and te["bpm"] == 54, te["totalSec"])
+    check(f"nostalgia(노년·성적표·평행세계 비교·회상 필름) 2.5~3.2초 — {no['totalSec']*1000:.0f}ms · 56 BPM 2.6박",
+          2500 <= no["totalSec"] * 1000 <= 3200 and no["bpm"] == 56, no["totalSec"])
+    check(f"calm.phrase(고민 선택 · 게임 중에는 짧은 1회만) 1.8~2.2초 — {cp['totalSec']*1000:.0f}ms · 64 BPM 2박",
+          1800 <= cp["totalSec"] * 1000 <= 2200, cp["totalSec"])
+    check("앞 프레이즈 취소 페이드아웃 0.12초 · 프레이즈 끝 페이드아웃 0.18초 · 플레이 진입 정지 페이드아웃 0.5초",
+          100 <= surface["killMs"] <= 150 and 120 <= surface["outMs"] <= 250 and 400 <= surface["stopMs"] <= 600,
+          {k: surface[k] for k in ("killMs", "outMs", "stopMs")})
+    check("마스터 게인 0.85~1.0 · 소프트 리미터(-2dB·ratio 8·knee 6)",
+          0.85 <= surface["base"] <= 1.0 and surface["limiter"] and surface["limiter"].get("threshold") == -2
+          and surface["limiter"].get("ratio") == 8 and surface["limiter"].get("knee") == 6, surface["limiter"])
+    sd = surface["sfxDur"] or {}
+    check("효과음 10종 모두 0.45초 이하로 짧고 또렷 — 또로롱·띠링·하강음 0.35~0.45초 · 틱 ≤0.1 · 종이 ≤0.2 · 종·희망·박동·도장·딩 ≤0.45",
+          len(sd) >= 10 and all(0 < v <= 0.4501 for v in sd.values())
+          and all(0.35 <= sd[k] <= 0.45 for k in ("joy", "ponder", "sad")) and sd.get("tap", 9) <= 0.1 and sd.get("page", 9) <= 0.2
+          and all(sd.get(k, 9) <= 0.45 for k in ("stamp", "ding", "bell", "hope", "heartbeat")), sd)
     check("외부 오디오 파일 0(MP3·<audio> 없음) · 다운로드 0",
           pg.evaluate("document.querySelectorAll('audio, source').length === 0 && ![...document.scripts].some(s => /\\.(mp3|wav|ogg|m4a)(\\?|$)/i.test(s.src))"))
 
-    # ── 2) 첫 터치 전 잠김 → 첫 터치에 자동 잠금 해제 ──
+    # ── 2) 타이틀·출생증명서: 터치 후 calm 배경음 ──
     pre = pg.evaluate("window.__LIFE.bgm.getState()")
-    check("첫 터치 전: BGM 잠김(unlocked=false · AudioContext 전 · 무음)", pre["unlocked"] is False and pre["ctxState"] == "none" and pre["playing"] is False, pre)
-    check("타이틀 기본 무드 = calm", pg.evaluate("window.__LIFE.bgm.getMood()") == "calm")
-    pg.click("#btnNewLife"); pg.wait_for_timeout(500)
+    check("첫 터치 전: 음악 잠김(unlocked=false · AudioContext 전 · 무음 · calm 배경음 대기)",
+          pre["unlocked"] is False and pre["ctxState"] == "none" and pre["playing"] is False and pre["wantBed"] is True and pre["buses"] == [], pre)
+    check("타이틀 기본 상태 = calm 배경음 대기", pg.evaluate("window.__LIFE.bgm.getMood()") == "calm")
+    pg.click("#btnNewLife"); pg.wait_for_timeout(400)
     u = pg.evaluate("window.__LIFE.bgm.getState()")
-    check("첫 터치(새 인생 시작) → BGM 자동 잠금 해제 · calm 재생 시작",
-          u["unlocked"] is True and u["ctxState"] == "running" and u["playing"] is True and u["mood"] == "calm", u)
+    check("첫 터치(새 인생 시작) → 자동 잠금 해제 · 타이틀 calm 배경음 연속 재생(배경 버스 1 · loopBuses 1)",
+          u["unlocked"] is True and u["ctxState"] == "running" and u["playing"] is True and u["mood"] == "calm"
+          and u["bedPlaying"] is True and u["loopBuses"] == 1 and [b["kind"] for b in u["buses"]] == ["bed"], u)
+    check("출생증명서 화면에서도 calm 배경음 유지", pg.evaluate("window.__LIFE.screen") == "birth" and pg.evaluate("window.__LIFE.bgm.getState().bedPlaying") is True)
     lv = []
-    for _ in range(18):
-        pg.wait_for_timeout(180)
+    for _ in range(16):
+        pg.wait_for_timeout(150)
         lv.append(pg.evaluate("window.__LIFE.bgm.getLevel()"))
     calm_peak = max(lv)
-    check(f"calm 첫 터치 직후 실제 음 생성 — 레벨 피크 {calm_peak:.3f}(들리는 대역 0.15~0.24)", 0.15 <= calm_peak <= 0.24, lv)
-    check("소프트 리미터가 그래프에 연결됨(마스터 → DynamicsCompressor -2dB·ratio 8 → 출력 · 분석기는 리미터 뒤)",
-          u.get("limiter") is True and u.get("limiterThreshold") == -2 and u.get("limiterRatio") == 8, {k: u.get(k) for k in ("limiter", "limiterThreshold", "limiterRatio")})
-    # ── 2b) 4무드 실측 피크 — v7(0.036~0.047) → v8 0.15~0.24 대역 ──
-    peaks = {"calm": round(calm_peak, 4)}
-    for mm in ("bright", "tense", "nostalgia"):
-        pg.evaluate("window.__LIFE.bgm.setMood('%s', { restart: true, reason: 'qa-peak' })" % mm)
-        pg.wait_for_timeout(1300)
-        lv_m = []
-        for _ in range(45):
-            pg.wait_for_timeout(100)
-            lv_m.append(pg.evaluate("window.__LIFE.bgm.getLevel()"))
-        peaks[mm] = round(max(lv_m), 4)
-    R["bgm_peaks"] = peaks
-    check("4무드 실측 피크 모두 0.15~0.24 대역(calm·bright·tense·nostalgia · 항상 0.10 초과)", all(0.15 <= v <= 0.24 for v in peaks.values()), peaks)
-    check("4무드 실측 피크 v7 대비 3.5배 이상 상승(calm 0.045 · bright 0.047 · tense 0.036 · nostalgia 0.036 기준)",
-          peaks["calm"] >= 0.045 * 3.5 and peaks["bright"] >= 0.047 * 3.5 and peaks["tense"] >= 0.036 * 3.5 and peaks["nostalgia"] >= 0.036 * 3.5, peaks)
-    pg.evaluate("window.__LIFE.bgm.setMood('calm', { restart: true, reason: 'qa-peak-reset' })")
-    pg.wait_for_timeout(1500)
+    check(f"타이틀·출생증명서 calm 배경음 실측 피크 {calm_peak:.3f} — 터치 후 들림(>0.12 · 0.15~0.24 대역)", 0.15 <= calm_peak <= 0.24, lv)
+    R["bgm_peaks"] = {"calm_bed": round(calm_peak, 4)}
+    check("소프트 리미터 연결(마스터 → DynamicsCompressor -2dB·ratio 8 → 출력 · 분석기는 리미터 뒤)",
+          u.get("limiter") is True and u.get("limiterThreshold") == -2 and u.get("limiterRatio") == 8,
+          {k: u.get(k) for k in ("limiter", "limiterThreshold", "limiterRatio")})
 
-    # ── 3) 무드 전환 1.2초 크로스페이드(API) ──
-    pg.evaluate("window.__LIFE.bgm.resetLog(); window.__LIFE.bgm.setMood('tense', { reason: 'qa' })")
-    pg.wait_for_timeout(160)
-    tr = pg.evaluate("window.__LIFE.bgm.getState()")
-    bg = {b["mood"]: b["gain"] for b in tr["buses"]}
-    check("무드 전환(calm→tense): 크로스페이드 중 — 옛 calm 줄고 새 tense 오르는 두 버스 공존",
-          tr["mood"] == "tense" and "calm" in bg and "tense" in bg and 0 < bg["calm"] < 1 and 0 < bg["tense"] < 0.92, tr["buses"])
-    check("전환 로그 기록(calm→tense · reason=qa)", any(e["from"] == "calm" and e["mood"] == "tense" and e["reason"] == "qa" for e in pg.evaluate("window.__LIFE.bgm.getLog()")))
-    pg.wait_for_timeout(1500)
-    mid = pg.evaluate("window.__LIFE.bgm.getState()")
-    bg2 = {b["mood"]: b["gain"] for b in mid["buses"]}
-    check("크로스페이드 종료 후: calm 버스 0으로 페이드아웃 · tense gain=trim(0.92)",
-          bg2.get("calm", 0) < 0.01 and abs(bg2.get("tense", 0) - 0.92) < 0.02, mid["buses"])
-    pg.wait_for_timeout(2300)
-    end = pg.evaluate("window.__LIFE.bgm.getState()")
-    check("페이드 끝난 옛 버스 정리 — 활성 버스 tense 1개만", [b["mood"] for b in end["buses"]] == ["tense"], end["buses"])
-
-    # ── 4) bright 4마디 뒤 calm 자동 복귀 ──
-    pg.evaluate("window.__LIFE.bgm.resetLog(); window.__LIFE.bgm.setMood('bright', { reason: 'qa-bright' })")
-    import time as _time
-    t0 = _time.time()
-    back_mood = None
-    while _time.time() - t0 < 15:
-        pg.wait_for_timeout(250)
-        if pg.evaluate("window.__LIFE.bgm.getMood()") == "calm":
-            back_mood = _time.time() - t0
-            break
-    blog = pg.evaluate("window.__LIFE.bgm.getLog()")
-    bars_sec = mres["bright"]["barSec"] * 4
-    check(f"bright → {bars_sec:.1f}초(4마디) 뒤 calm 자동 복귀", back_mood is not None and 8.5 <= back_mood <= 14.5, {"after": back_mood, "expect": bars_sec})
-    check("자동 복귀 로그(auto=true · bright-return) · autoReturns 증가",
-          any(e["mood"] == "calm" and e["auto"] is True and e["reason"] == "bright-return" for e in blog)
-          and pg.evaluate("window.__LIFE.bgm.getState().autoReturns") >= 1, blog)
-
-    # ── 5) 실제 플레이: 장면·선택·관문·컷신·필름·성적표별 무드 ──
+    # ── 3) 플레이 진입 → 배경음 0.5초 페이드아웃 후 완전 정지(플레이 중 깔리는 음악 없음) ──
     pg.click('#chipsTier .chip[data-v="normal"]'); pg.wait_for_timeout(90)
     pg.click('#goalGrid .goal[data-v="pres"]'); pg.wait_for_timeout(90)
-    pg.click("#btnStartLife"); pg.wait_for_timeout(450)
+    pg.click("#btnStartLife"); pg.wait_for_timeout(120)
+    s0 = pg.evaluate("window.__LIFE.bgm.getState()")
+    check("플레이 진입 즉시: 배경음 정지 시작 — 루프 버스 0 · bedPlaying=false · wantBed=false · 버스 0",
+          pg.evaluate("window.__LIFE.screen") == "play" and s0["loopBuses"] == 0 and s0["bedPlaying"] is False and s0["wantBed"] is False
+          and s0["buses"] == [] and s0["phraseActive"] is False,
+          {k: s0[k] for k in ("mood", "loopBuses", "bedPlaying", "wantBed", "buses", "phraseActive")})
+    sl = [x for x in pg.evaluate("window.__LIFE.bgm.getLog()") if x.get("kind") == "stop"]
+    check("정지 로그: kind=stop · fadeMs=500(0.5초 페이드아웃) · reason=screen:play",
+          bool(sl) and sl[-1]["fadeMs"] == 500 and sl[-1]["reason"] == "screen:play", sl[-1] if sl else None)
+    pg.wait_for_timeout(650)
+    lv = []
+    for _ in range(10):
+        pg.wait_for_timeout(100)
+        lv.append(pg.evaluate("window.__LIFE.bgm.getLevel()"))
+    s1 = pg.evaluate("window.__LIFE.bgm.getState()")
+    check(f"0.5초 페이드아웃 뒤 완전 무음 — 레벨 피크 {max(lv):.4f}(≤0.005) · 활성 버스 0 · playing=false · 프레이즈 0",
+          max(lv) <= 0.005 and s1["buses"] == [] and s1["playing"] is False and s1["phraseActive"] is False and s1["loopBuses"] == 0,
+          {"lv": lv, "buses": s1["buses"]})
+    pg.wait_for_timeout(900)
+    lv_idle = []
+    for _ in range(8):
+        pg.wait_for_timeout(100)
+        lv_idle.append(pg.evaluate("window.__LIFE.bgm.getLevel()"))
+    check(f"플레이 대기 중에도 계속 무음 — 레벨 피크 {max(lv_idle):.4f}(≤0.003) · 루프 배경음 0",
+          max(lv_idle) <= 0.003 and pg.evaluate("window.__LIFE.bgm.getState().loopBuses") == 0, lv_idle)
+
+    # ── 4) 순간 음악 프레이즈 — 종류별 실제 길이·피크·끝난 뒤 침묵 ──
+    phrase_report = {}
+    specs = [("bright", "{restart:true, reason:'qa-phrase'}", 2000, 2500),
+             ("tense", "{restart:true, reason:'qa-phrase'}", 2000, 2500),
+             ("nostalgia", "{restart:true, reason:'qa-phrase'}", 2500, 3200),
+             ("calm", "{phrase:true, restart:true, reason:'qa-phrase'}", 1800, 2200)]
+    for nm, opt, lo, hi in specs:
+        t0 = _time.time()
+        pg.evaluate(f"window.__LIFE.bgm.setMood('{nm}', {opt})")
+        pg.wait_for_timeout(40)
+        st0 = pg.evaluate("window.__LIFE.bgm.getState()")
+        ph0 = st0.get("phrase") or {}
+        ok_start = (st0["phraseActive"] is True and ph0.get("mood") == nm and len(st0["buses"]) == 1
+                    and st0["buses"][0]["kind"] == "phrase" and st0["loopBuses"] == 0)
+        lvp = []
+        while _time.time() - t0 < (hi / 1000.0 + 2.0):
+            lvp.append(pg.evaluate("window.__LIFE.bgm.getLevel()"))
+            if not pg.evaluate("window.__LIFE.bgm.getState().phraseActive"):
+                break
+            pg.wait_for_timeout(70)
+        wall_ms = int(round((_time.time() - t0) * 1000))
+        st_end = pg.evaluate("window.__LIFE.bgm.getState()")
+        peak = max(lvp) if lvp else 0
+        phrase_report[nm] = {"durationMs": ph0.get("durationMs"), "phraseMs": ph0.get("phraseMs"), "wallMs": wall_ms, "peak": round(peak, 4)}
+        check(f"선택 프레이즈 {nm}: 1회 재생 시작(버스 1개 kind=phrase · 루프 0) · 길이 {ph0.get('durationMs')}ms ({lo}~{hi}ms)",
+              ok_start and lo <= (ph0.get("durationMs") or 0) <= hi, ph0)
+        check(f"  └ {nm} 실측 재생 시간 {wall_ms}ms · 피크 {peak:.3f} — 짧고 또렷하게 들림(>0.12 · ≤0.30)",
+              lo - 80 <= wall_ms <= hi + 700 and 0.12 < peak <= 0.30, {"wall": wall_ms, "peak": peak})
+        check(f"  └ {nm} 끝나면 스스로 침묵 — 활성 버스 0 · phraseActive=false · playing=false",
+              st_end["buses"] == [] and st_end["phraseActive"] is False and st_end["playing"] is False,
+              {"buses": st_end["buses"], "phraseActive": st_end["phraseActive"]})
+        notes_before = st_end["notes"]
+        pg.wait_for_timeout(1100)
+        lvl = pg.evaluate("window.__LIFE.bgm.getLevel()")
+        st_sil = pg.evaluate("window.__LIFE.bgm.getState()")
+        check(f"  └ {nm} 비반복 확인 — 끝난 뒤 1.1초: 새 음 0(notes {notes_before}→{st_sil['notes']}) · 레벨 {lvl:.4f}(≤0.003) · 버스 0",
+              st_sil["notes"] == notes_before and lvl <= 0.003 and st_sil["buses"] == [],
+              {"lvl": lvl, "notes": (notes_before, st_sil["notes"])})
+    R["phrase_durations"] = phrase_report
+
+    # ── 5) 빠르게 두 번 선택 — 앞 프레이즈 0.12초 취소 · 겹치는 버스 0 ──
+    pg.evaluate("window.__LIFE.bgm.setMood('bright', {restart:true, reason:'qa-rapid-1'})")
+    pg.wait_for_timeout(180)
+    c_before = pg.evaluate("window.__LIFE.bgm.getState().phraseCancels")
+    pg.evaluate("window.__LIFE.bgm.setMood('tense', {restart:true, reason:'qa-rapid-2'})")
+    max_buses = 0; seen_moods = set()
+    t0 = _time.time()
+    while _time.time() - t0 < 0.5:
+        s = pg.evaluate("window.__LIFE.bgm.getState()")
+        max_buses = max(max_buses, len(s["buses"]))
+        if s.get("phrase"):
+            seen_moods.add(s["phrase"]["mood"])
+        pg.wait_for_timeout(25)
+    s = pg.evaluate("window.__LIFE.bgm.getState()")
+    c_after = s["phraseCancels"]
+    check("빠른 두 번째 선택 → 앞 프레이즈 취소(cancel +1) · 새 프레이즈(tense)로 교체 · 0.5초 동안 활성 버스 최대 1개(겹침 0)",
+          s["phrase"] and s["phrase"]["mood"] == "tense" and c_after == c_before + 1 and max_buses == 1,
+          {"maxBuses": max_buses, "cancels": (c_before, c_after), "moods": sorted(seen_moods)})
+    while pg.evaluate("window.__LIFE.bgm.getState().phraseActive"):
+        pg.wait_for_timeout(80)
+    pg.wait_for_timeout(500)
+    s = pg.evaluate("window.__LIFE.bgm.getState()")
+    check("교체된 프레이즈도 끝나면 침묵 — 버스 0 · playing=false", s["buses"] == [] and s["playing"] is False, s["buses"])
+    pg.wait_for_timeout(900)
+
+    # ── 6) 장면 전환 소프트 트리거 — 진행 중 프레이즈는 끊지 않음 ──
+    pg.evaluate("window.__LIFE.bgm.setMood('bright', {restart:true, reason:'qa-soft-1'})"); pg.wait_for_timeout(120)
+    r_soft = pg.evaluate("window.__LIFE.bgm.setMood('tense', {soft:true, reason:'qa-soft-2'})")
+    s = pg.evaluate("window.__LIFE.bgm.getState()")
+    check("soft 트리거: 프레이즈가 울리는 중이면 무시(false) · 현재 프레이즈(bright) 유지",
+          r_soft is False and s["phrase"] and s["phrase"]["mood"] == "bright", {"ret": r_soft, "phrase": s.get("phrase")})
+    while pg.evaluate("window.__LIFE.bgm.getState().phraseActive"):
+        pg.wait_for_timeout(80)
+    pg.wait_for_timeout(900)
+    r_soft2 = pg.evaluate("window.__LIFE.bgm.setMood('tense', {soft:true, reason:'qa-soft-3'})"); pg.wait_for_timeout(60)
+    s = pg.evaluate("window.__LIFE.bgm.getState()")
+    check("soft 트리거: 조용할 때는 정상 재생(true) — tense 프레이즈 시작", r_soft2 is True and s["phrase"] and s["phrase"]["mood"] == "tense",
+          {"ret": r_soft2, "phrase": s.get("phrase")})
+    while pg.evaluate("window.__LIFE.bgm.getState().phraseActive"):
+        pg.wait_for_timeout(80)
+    pg.wait_for_timeout(900)
+
+    # ── 7) 장면 감정 → 순간 음악 매핑(bgmMoodFor) 유지 ──
+    mm = pg.evaluate("""() => {
+      const L = window.__LIFE, out = {};
+      const loveTender = L.LOVE.find(l => l.scene === 'love' && !(l.stamp === '위기' || l.stamp === '이혼' || l.stamp === '냉전'));
+      const loveCrisis = L.LOVE.find(l => l.scene === 'fall' || l.stamp === '위기' || l.stamp === '이혼' || l.stamp === '냉전');
+      const evLove = L.EV.find(e => e.scene === 'love'); const evFall = L.EV.find(e => e.scene === 'fall');
+      const evSenior = L.EV.find(e => e.scene === 'senior'); const evCalm = L.EV.find(e => e.scene === 'child' || e.scene === 'teen' || e.scene === 'work' || e.scene === 'youth');
+      out.loveTender = L.bgmMoodFor({ scene: loveTender.scene, extra: { kind: 'love', ev: loveTender } }, 22);
+      out.loveCrisis = L.bgmMoodFor({ scene: loveCrisis.scene, extra: { kind: 'love', ev: loveCrisis } }, 40);
+      out.evLove = L.bgmMoodFor({ scene: 'love', extra: { kind: 'event', ev: evLove } }, 20);
+      out.evFall = L.bgmMoodFor({ scene: 'fall', extra: { kind: 'event', ev: evFall } }, 35);
+      out.evSenior = L.bgmMoodFor({ scene: 'senior', extra: { kind: 'event', ev: evSenior } }, 65);
+      out.age60 = L.bgmMoodFor({ scene: 'child', extra: { kind: 'event', ev: evCalm } }, 62);
+      out.evCalm = L.bgmMoodFor({ scene: 'child', extra: { kind: 'event', ev: evCalm } }, 8);
+      return out;
+    }""")
+    check("장면 감정 → 순간 음악 매핑: 사랑 설렘 bright · 위기/이혼 tense · 노년(60+) nostalgia · 평범 calm(재생 안 함)",
+          mm == {"loveTender": "bright", "loveCrisis": "tense", "evLove": "bright", "evFall": "tense", "evSenior": "nostalgia", "age60": "nostalgia", "evCalm": "calm"}, mm)
+
+    # ── 8) 실제 플레이 — 선택마다 짧은 프레이즈 · 플레이 내내 루프 배경음 0 ──
     set_god(pg)
     pg.evaluate("window.__LIFE.debug.noRev(true); window.__LIFE.bgm.resetLog()")
-    seen_event = {"calm": 0, "bright": 0, "tense": 0, "nostalgia": 0}
-    mism_ev, mism_ch = [], []
-    hope_n = film_n = gate_win_n = gate_fail_n = gate_i = 0
+    seen_choice = {"bright": 0, "tense": 0, "calm": 0}
+    mism, bed_seen, bad_len = [], [], []
+    gate_seen = {"win": 0, "fail": 0}; gate_i = 0
+    hope_n = 0; hope_bad = 0; film_from_tense = 0; film_q = None; film_q_bad = 0
     steps = 0
     while steps < 180:
         steps += 1
@@ -1097,112 +1208,171 @@ def run_bgm(br):
             break
         if pg.evaluate("!document.getElementById('csHope').classList.contains('hidden')"):
             hope_n += 1
-            m = pg.evaluate("window.__LIFE.bgm.getMood()")
-            if m != "bright": mism_ev.append(("hope-cutscene", m))
+            hst = pg.evaluate("window.__LIFE.bgm.getState()")
+            if not (hst["mood"] == "bright" and (hst["phrase"] is None or hst["phrase"]["mood"] == "bright")):
+                hope_bad += 1
             pg.evaluate("window.__LIFE.skipCut()"); pg.wait_for_timeout(120); continue
         if pg.evaluate("!document.getElementById('csFilm').classList.contains('hidden')"):
-            film_n += 1
-            m = pg.evaluate("window.__LIFE.bgm.getMood()")
-            if m != "nostalgia": mism_ev.append(("film-cutscene", m))
+            fst = pg.evaluate("window.__LIFE.bgm.getState()")
+            if fst.get("phrase") and fst["phrase"]["mood"] == "tense" and fst.get("queued") and fst.get("queuedMood") == "nostalgia":
+                film_from_tense += 1
+                tt = _time.time()
+                while _time.time() - tt < 3.5:
+                    pg.wait_for_timeout(100)
+                    fs = pg.evaluate("window.__LIFE.bgm.getState()")
+                    if len(fs["buses"]) > 1:
+                        film_q_bad += 1
+                    if fs.get("phrase") and fs["phrase"]["mood"] == "nostalgia":
+                        film_q = fs["phrase"]["durationMs"]; break
             pg.evaluate("document.getElementById('csFilm').click()"); pg.wait_for_timeout(90)
             pg.evaluate("document.getElementById('fmBtn').click()"); pg.wait_for_timeout(160); continue
         ph = pg.evaluate("window.__LIFE.phase")
         if ph == "event":
-            info = pg.evaluate("""() => { const L = window.__LIFE, c = L.cur; return { kind: c.extra.kind, title: c.title, age: L.state.age,
-              exp: L.bgmMoodFor(c, L.state.age), mood: L.bgm.getMood(), moods: c.choices.map(x => L.moodOfChoice(c, x)) }; }""")
-            if info["mood"] in seen_event: seen_event[info["mood"]] += 1
-            if info["mood"] != info["exp"]: mism_ev.append((info["title"], info["kind"], info["mood"], info["exp"]))
-            idx = info["moods"].index("joy") if "joy" in info["moods"] else 0
+            info = pg.evaluate("""() => { const L = window.__LIFE, c = L.cur; const s = L.bgm.getState(); return { kind: c.extra.kind, title: c.title, age: L.state.age,
+              moods: c.choices.map(x => L.moodOfChoice(c, x)), loopBuses: s.loopBuses, bed: s.bedPlaying, wantBed: s.wantBed }; }""")
+            if info["loopBuses"] or info["bed"] or info["wantBed"]:
+                bed_seen.append(info["title"])
             if info["kind"] == "gate":
+                idx = 0
                 gate_i += 1
                 pg.evaluate("window.__LIFE.debug.failNextGate()" if gate_i == 1 else "window.__LIFE.debug.winNextGate()")
-            pg.locator(".choice").nth(idx).click(); pg.wait_for_timeout(130)
-            after = pg.evaluate("window.__LIFE.bgm.getMood()")
-            if info["kind"] != "gate":
+            else:
+                idx = info["moods"].index("joy") if "joy" in info["moods"] else 0
+                for want, cm in (("tense", "sad"), ("calm", "ponder"), ("bright", "joy")):
+                    if seen_choice[want] == 0 and cm in info["moods"]:
+                        idx = info["moods"].index(cm); break
+            pg.locator(".choice").nth(idx).click()
+            pg.wait_for_timeout(90)
+            st = pg.evaluate("window.__LIFE.bgm.getState()")
+            if st["loopBuses"] or st["bedPlaying"] or st["wantBed"]:
+                bed_seen.append(info["title"])
+            if info["kind"] == "gate":
+                good = pg.evaluate("!!(window.__LIFE.result && window.__LIFE.result.good)")
+                exp = "bright" if good else "tense"
+                gate_seen["win" if good else "fail"] += 1
+                if not (st.get("phrase") and st["phrase"]["mood"] == exp):
+                    mism.append((info["title"], "gate", exp, st.get("phrase")))
+            else:
                 cm = info["moods"][idx]
                 exp = "bright" if cm == "joy" else ("tense" if cm == "sad" else "calm")
-                if after != exp: mism_ch.append((info["title"], cm, after, exp))
-            elif after not in ("bright", "tense", "nostalgia"):
-                mism_ch.append((info["title"], "gate", after))
+                if st.get("phrase") and st["phrase"]["mood"] == exp:
+                    seen_choice[exp] += 1
+                    if not (1800 <= st["phrase"]["durationMs"] <= 3200):
+                        bad_len.append((info["title"], st["phrase"]["durationMs"]))
+                else:
+                    mism.append((info["title"], cm, exp, st.get("phrase")))
+            pg.wait_for_timeout(80)
             continue
         if ph == "result":
-            res = pg.evaluate("({kind: window.__LIFE.result.kind, good: window.__LIFE.result.good, mood: window.__LIFE.bgm.getMood()})")
-            if res["kind"] == "gate" and res["good"]:
-                gate_win_n += 1
-                if res["mood"] != "bright": mism_ev.append(("gate-win-result", res["mood"]))
-            if res["kind"] == "gate" and not res["good"]:
-                gate_fail_n += 1
-                if res["mood"] != "tense": mism_ev.append(("gate-fail-result", res["mood"]))
-                if pg.is_visible("#btnGiveUp"): pg.click("#btnGiveUp")
-            elif pg.is_visible("#btnNext"):
+            if pg.is_visible("#btnNext"):
                 pg.click("#btnNext")
-            pg.wait_for_timeout(170); continue
+            elif pg.is_visible("#btnGiveUp"):
+                pg.click("#btnGiveUp")
+            pg.wait_for_timeout(150); continue
         pg.wait_for_timeout(100)
-    check("실제 플레이: 이벤트 카드 장면 무드 = bgmMoodFor(사랑 설렘 bright · 위기 tense · 노년 nostalgia · 기본 calm) 불일치 0", not mism_ev, mism_ev[:4])
-    check("실제 플레이: 선택 직후 무드 — 기쁜 선택→bright · 아쉬운 선택→tense · 고민→calm 불일치 0", not mism_ch, mism_ch[:4])
-    check("실제 플레이: 네 가지 무드 모두 등장(calm·bright·tense·nostalgia)", all(v > 0 for v in seen_event.values()), seen_event)
-    check("관문 합격 결과 → bright · 불합격 결과 → tense 확인", gate_win_n > 0 and gate_fail_n > 0, {"win": gate_win_n, "fail": gate_fail_n})
-    check("희망 컷신 → bright · 회상 필름 → nostalgia 확인", hope_n > 0 and film_n > 0, {"hope": hope_n, "film": film_n})
+    check("실제 플레이: 선택 프레이즈 — 기쁜 선택 bright · 아쉬운 선택 tense · 고민 calm 모두 확인", all(v > 0 for v in seen_choice.values()), seen_choice)
+    check("실제 플레이: 선택 직후 프레이즈 무드 불일치 0 · 길이 전부 1.8~3.2초", not mism and not bad_len, {"mism": mism[:3], "badLen": bad_len[:3]})
+    check("실제 플레이: 플레이 내내 연속 배경음(루프 버스·bedPlaying·wantBed) 0", not bed_seen, bed_seen[:4])
+    check("관문 합격 → bright · 불합격 → tense 프레이즈 확인", gate_seen["win"] > 0 and gate_seen["fail"] > 0, gate_seen)
+    check("희망 컷신 → bright 프레이즈 확인", hope_n > 0 and hope_bad == 0, {"hope": hope_n, "bad": hope_bad})
+    check(f"회상 필름(관문 불합격) — tense가 끝난 뒤 nostalgia가 겹침 없이 이어짐({film_q}ms)",
+          film_from_tense > 0 and film_q is not None and 2500 <= film_q <= 3200 and film_q_bad == 0,
+          {"fromTense": film_from_tense, "nostalgiaMs": film_q, "overlap": film_q_bad})
     scr_end = pg.evaluate("window.__LIFE.screen")
-    check("사망·성적표(엔딩) → BGM nostalgia", scr_end == "report" and pg.evaluate("window.__LIFE.bgm.getMood()") == "nostalgia", {"screen": scr_end, "mood": pg.evaluate("window.__LIFE.bgm.getMood()")})
+    check("사망·성적표(엔딩) → nostalgia 프레이즈/무드", scr_end == "report" and pg.evaluate("window.__LIFE.bgm.getMood()") == "nostalgia",
+          {"screen": scr_end, "mood": pg.evaluate("window.__LIFE.bgm.getMood()")})
     shot(pg, "18-bgm-report-nostalgia.png")
-    tlog = pg.evaluate("window.__LIFE.bgm.getLog()")
-    pairs = set((e["from"], e["mood"]) for e in tlog)
-    check("전환 이력: 실제 플레이에서 여러 무드 사이 크로스페이드 발생(2가지 이상 쌍)", len(pairs) >= 2, sorted(pairs)[:8])
+    pg.wait_for_timeout(3400)
+    rst = pg.evaluate("({s: window.__LIFE.bgm.getState(), lvl: window.__LIFE.bgm.getLevel()})")
+    check("성적표에서도 프레이즈는 1회성 — 3.4초 뒤 침묵(버스 0 · 루프 0 · 레벨 ≤0.003)",
+          rst["s"]["buses"] == [] and rst["s"]["loopBuses"] == 0 and rst["s"]["playing"] is False and rst["lvl"] <= 0.003,
+          {"buses": rst["s"]["buses"], "lvl": rst["lvl"]})
 
-    # ── 6) ♪ 토글 — BGM+SFX 전체 음소거(페이드아웃) → 현재 무드로 재개 ──
-    pg.click("#btnTitleGo"); pg.wait_for_timeout(400)
-    check("기록부로 → BGM calm 복귀", pg.evaluate("window.__LIFE.screen") == "title" and pg.evaluate("window.__LIFE.bgm.getMood()") == "calm", pg.evaluate("window.__LIFE.bgm.getMood()"))
-    pg.evaluate("window.__LIFE.bgm.setMood('nostalgia', { reason: 'qa-mute' })"); pg.wait_for_timeout(300)
+    # ── 9) 기록부(타이틀) 복귀 → calm 배경음 부드럽게 재개 ──
+    pg.click("#btnTitleGo"); pg.wait_for_timeout(1200)
+    tst = pg.evaluate("window.__LIFE.bgm.getState()")
+    lv = []
+    for _ in range(12):
+        pg.wait_for_timeout(120); lv.append(pg.evaluate("window.__LIFE.bgm.getLevel()"))
+    check("기록부(타이틀)로 복귀 → calm 배경음 부드럽게 재개(루프 버스 1 · wantBed=true · playing=true)",
+          pg.evaluate("window.__LIFE.screen") == "title" and tst["mood"] == "calm" and tst["wantBed"] is True and tst["bedPlaying"] is True
+          and tst["loopBuses"] == 1 and tst["playing"] is True,
+          {k: tst[k] for k in ("mood", "wantBed", "bedPlaying", "loopBuses", "playing")})
+    check(f"타이틀 복귀 뒤 calm 배경음 실측 피크 {max(lv):.3f} (>0.12 · 0.15~0.24 대역)", 0.15 <= max(lv) <= 0.24, lv)
+
+    # ── 10) ♪ 토글 — 타이틀: 끄면 정지 · 켜면 calm 재개 ──
     pg.click("#btnTitleSound"); pg.wait_for_timeout(500)
     mu = pg.evaluate("({bgm: window.__LIFE.bgm.getState(), sfx: window.__LIFE.sfx.isMuted(), sound: window.__LIFE.meta.sound, lvl: window.__LIFE.bgm.getLevel()})")
-    check("♪ 끔 → BGM+SFX 전체 음소거(meta.sound=false · SFX.isMuted · BGM.muted)", mu["sfx"] is True and mu["sound"] is False and mu["bgm"]["muted"] is True, mu["bgm"])
-    sb = pg.evaluate("""() => { const g = id => document.getElementById(id); return { t: g('btnTitleSound'), b: g('btnBirthSound'), p: g('btnPlaySound') }
-      ? ['btnTitleSound','btnBirthSound','btnPlaySound'].map(id => { const e = g(id); return { text: e.textContent, cls: e.className, pressed: e.getAttribute('aria-pressed'), label: e.getAttribute('aria-label') }; }) : [] }""")
+    check("♪ 끔 → 전체 음소거(meta.sound=false · SFX.isMuted · BGM.muted) · 배경음 정지 · 무음",
+          mu["sfx"] is True and mu["sound"] is False and mu["bgm"]["muted"] is True and mu["bgm"]["bedPlaying"] is False
+          and mu["bgm"]["playing"] is False and mu["bgm"]["masterGain"] <= 0.01 and mu["lvl"] <= 0.001, mu)
+    sb = pg.evaluate("['btnTitleSound','btnBirthSound','btnPlaySound'].map(id => { const e = document.getElementById(id); return { text: e.textContent, cls: e.className, pressed: e.getAttribute('aria-pressed'), label: e.getAttribute('aria-label') }; })")
     check("♪ 버튼 꺼짐 표시(3개 화면 공통) — ✕ · sound-off · aria-pressed=false · '소리 꺼짐' 안내",
           len(sb) == 3 and all(x["text"] == "✕" and "sound-off" in x["cls"] and x["pressed"] == "false" and "꺼짐" in (x["label"] or "") for x in sb), sb)
-    check("음소거 0.5초 뒤: BGM 마스터 게인 0으로 페이드아웃(≤0.01) · 소리 없음(레벨 0)",
-          mu["bgm"]["masterGain"] <= 0.01 and mu["bgm"]["playing"] is False and mu["lvl"] <= 0.001, mu)
     n_before = pg.evaluate("window.__LIFE.bgm.getState().notes")
     pg.evaluate("window.__LIFE.bgm.setMood('tense', { reason: 'qa-muted-change' })"); pg.wait_for_timeout(400)
     n_after = pg.evaluate("window.__LIFE.bgm.getState().notes")
-    check("음소거 중 무드 변경: 소리·음 생성 없이 현재 무드만 tense로 기억", n_after == n_before and pg.evaluate("window.__LIFE.bgm.getState().masterGain") <= 0.01, {"notes": (n_before, n_after)})
+    check("음소거 중 무드 변경: 소리·음 생성 없음(notes 동일 · 프레이즈 0)",
+          n_after == n_before and pg.evaluate("window.__LIFE.bgm.getState().phraseActive") is False, {"notes": (n_before, n_after)})
     pg.click("#btnTitleSound"); pg.wait_for_timeout(1000)
     um = pg.evaluate("({bgm: window.__LIFE.bgm.getState(), sfx: window.__LIFE.sfx.isMuted(), lvl: window.__LIFE.bgm.getLevel()})")
-    check("♪ 다시 켬 → 음소거 해제 · 현재 무드(tense)로 부드럽게 재개(마스터 0.95 복귀)",
-          um["sfx"] is False and um["bgm"]["muted"] is False and um["bgm"]["mood"] == "tense" and um["bgm"]["playing"] is True and um["bgm"]["masterGain"] >= 0.9, um["bgm"])
+    check("♪ 다시 켬 → 음소거 해제 · 타이틀 calm 배경음 부드럽게 재개(마스터 0.95 복귀)",
+          um["sfx"] is False and um["bgm"]["muted"] is False and um["bgm"]["mood"] == "calm" and um["bgm"]["bedPlaying"] is True
+          and um["bgm"]["playing"] is True and um["bgm"]["masterGain"] >= 0.9, um["bgm"])
     sb2 = pg.evaluate("['btnTitleSound','btnBirthSound','btnPlaySound'].map(id => { const e = document.getElementById(id); return { text: e.textContent, cls: e.className, pressed: e.getAttribute('aria-pressed'), label: e.getAttribute('aria-label') }; })")
     check("♪ 버튼 켜짐 표시(3개 화면 공통) — ♪ · sound-on · aria-pressed=true · '소리 켜짐' 안내",
           all(x["text"] == "♪" and "sound-on" in x["cls"] and x["pressed"] == "true" and "켜짐" in (x["label"] or "") for x in sb2), sb2)
-    pg.wait_for_timeout(800)
+    pg.wait_for_timeout(600)
     lvl2 = pg.evaluate("window.__LIFE.bgm.getLevel()")
     check("음소거 해제 후 실제 음 생성 재개(레벨 > 0.01)", lvl2 > 0.01, lvl2)
-    pg.evaluate("window.__LIFE.bgm.setMood('calm', { reason: 'qa-reset' })"); pg.wait_for_timeout(300)
 
-    # ── 7) 탭 숨김 → 일시 정지 → 복귀 시 부드럽게 재개 ──
+    # ── 11) 탭 숨김 → 일시 정지 → 복귀 시 calm 배경음 재개 ──
     pg.evaluate("Object.defineProperty(document, 'hidden', { get: function () { return true; }, configurable: true }); document.dispatchEvent(new Event('visibilitychange'));")
     pg.wait_for_timeout(650)
     hd = pg.evaluate("window.__LIFE.bgm.getState()")
-    check("탭 숨김: BGM hidden=true · 0.2초 페이드아웃 후 AudioContext 정지(suspended) · 무음",
-          hd["hidden"] is True and hd["ctxState"] == "suspended" and hd["masterGain"] <= 0.01 and hd["playing"] is False, hd)
+    check("탭 숨김: hidden=true · 0.18초 페이드아웃 → AudioContext 정지(suspended) · 무음",
+          hd["hidden"] is True and hd["ctxState"] == "suspended" and hd["masterGain"] <= 0.01 and hd["playing"] is False and hd["bedPlaying"] is False, hd)
     pg.evaluate("Object.defineProperty(document, 'hidden', { get: function () { return false; }, configurable: true }); document.dispatchEvent(new Event('visibilitychange'));")
     pg.wait_for_timeout(120)
     vv = pg.evaluate("window.__LIFE.bgm.getState()")
-    check("탭 복귀 직후: AudioContext 재개 중 · 마스터 게인이 0에서 부드럽게 오르는 중(0 < gain < 0.95)",
-          vv["hidden"] is False and vv["ctxState"] == "running" and 0 < vv["masterGain"] < 0.95 and vv["mood"] == "calm", vv)
+    check("탭 복귀 직후: AudioContext 재개 · calm 배경음이 0에서 부드럽게 올라오는 중(0 < gain < 0.95)",
+          vv["hidden"] is False and vv["ctxState"] == "running" and 0 < vv["masterGain"] < 0.95 and vv["mood"] == "calm" and vv["bedPlaying"] is True, vv)
     pg.wait_for_timeout(900)
     vv2 = pg.evaluate("({bgm: window.__LIFE.bgm.getState(), lvl: window.__LIFE.bgm.getLevel()})")
-    check("탭 복귀 1초 뒤: 현재 무드(calm) 재생 · 마스터 0.95 복귀 · 레벨 > 0.01",
+    check("탭 복귀 1초 뒤: calm 배경음 재생 · 마스터 0.95 복귀 · 레벨 > 0.01",
           vv2["bgm"]["playing"] is True and vv2["bgm"]["masterGain"] >= 0.9 and vv2["lvl"] > 0.01, vv2)
-    check("콘솔 에러 0 (BGM 구간)", len(errs) == 0, errs[:3])
-    check("외부 요청 0 (BGM 구간 — 음원·CDN 없음)", len(ext) == 0, ext[:3])
+
+    # ── 12) 플레이 화면 ♪ 토글 — 끄면 선택음·프레이즈 0, 켜도 깔리는 배경음 없음 ──
+    pg.click("#btnNewLife"); pg.wait_for_timeout(300)
+    pg.click('#chipsTier .chip[data-v="normal"]'); pg.wait_for_timeout(90)
+    pg.click('#goalGrid .goal[data-v="pol"]'); pg.wait_for_timeout(90)
+    pg.click("#btnStartLife"); pg.wait_for_timeout(800)
+    check("플레이 진입(2회차): 배경음 0 · 조용",
+          pg.evaluate("window.__LIFE.bgm.getState().loopBuses") == 0 and pg.evaluate("window.__LIFE.bgm.getState().buses.length") == 0)
+    pg.click("#btnPlaySound"); pg.wait_for_timeout(200)
+    n0 = pg.evaluate("window.__LIFE.sfx.getLog().length"); notes0 = pg.evaluate("window.__LIFE.bgm.getState().notes")
+    idx = choose_best(pg)
+    pg.locator(".choice").nth(idx).click(); pg.wait_for_timeout(200)
+    m1 = pg.evaluate("({sfx: window.__LIFE.sfx.getLog().length, bgm: window.__LIFE.bgm.getState(), muted: window.__LIFE.sfx.isMuted()})")
+    check("플레이 중 ♪ 끔 → 선택 탭: 효과음 0 · 프레이즈 0(음 생성 0) · 버스 0",
+          m1["muted"] is True and m1["sfx"] == n0 and m1["bgm"]["buses"] == [] and m1["bgm"]["phraseActive"] is False
+          and m1["bgm"]["notes"] == notes0, m1)
+    pg.click("#btnPlaySound"); pg.wait_for_timeout(600)
+    m2 = pg.evaluate("({bgm: window.__LIFE.bgm.getState(), lvl: window.__LIFE.bgm.getLevel(), muted: window.__LIFE.sfx.isMuted()})")
+    check("플레이 중 ♪ 다시 켬 → 음소거 해제 · 그래도 깔리는 배경음 없음(버스 0 · 레벨 ≤0.005)",
+          m2["muted"] is False and m2["bgm"]["buses"] == [] and m2["bgm"]["wantBed"] is False and m2["bgm"]["playing"] is False and m2["lvl"] <= 0.005, m2)
+
+    check("콘솔 에러 0 (음악 v9 구간)", len(errs) == 0, errs[:3])
+    check("외부 요청 0 (음악 v9 구간 — 음원·CDN 없음)", len(ext) == 0, ext[:3])
     ctx.close()
 
 
 def run_bgm_gesture(p):
-    """실제 자동재생 정책(--autoplay-policy 플래그 없음)에서 첫 터치 → 음악 즉시 재생 검증.
-    사용자 재현: 14세 · 중학생 · 경찰 목표로 새 인생 시작 → 첫 장면에서 바로 음악이 들리는가."""
-    print("\n═══ E2. 실제 자동재생 정책 · 첫 터치 즉시 재생 QA ═══")
+    """실제 자동재생 정책(--autoplay-policy 플래그 없음)에서 첫 터치 → 타이틀 calm 배경음 재생,
+    플레이 진입 → 배경음 정지(무음), 선택 → 짧은 프레이즈 1회 후 침묵 검증.
+    사용자 재현: 14세 · 중학생 · 경찰 목표로 새 인생 시작."""
+    print("\n═══ E2. 실제 자동재생 정책 · 첫 터치 배경음 → 플레이 무음 → 선택 프레이즈 QA ═══")
+    import time as _time
     args_real = [a for a in ARGS if not a.startswith("--autoplay-policy")]
     br2 = p.chromium.launch(executable_path=CHROME, args=args_real)
     try:
@@ -1210,30 +1380,54 @@ def run_bgm_gesture(p):
         pg = ctx.new_page()
         errs, ext = wake(pg, MAIN)
         pre = pg.evaluate("window.__LIFE.bgm.getState()")
-        check("기본 자동재생 정책: 첫 터치 전 BGM 잠김(unlocked=false · ctxState none)", pre["unlocked"] is False and pre["ctxState"] == "none", pre["ctxState"])
+        check("기본 자동재생 정책: 첫 터치 전 음악 잠김(unlocked=false · ctxState none)", pre["unlocked"] is False and pre["ctxState"] == "none", pre["ctxState"])
         box = pg.locator("#btnNewLife").bounding_box()
         pg.touchscreen.tap(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
         pg.wait_for_timeout(600)
         st = pg.evaluate("window.__LIFE.bgm.getState()")
-        check("터치 탭 한 번 → AudioContext running · BGM 재생 시작(자동재생 차단 우회)",
-              st["unlocked"] is True and st["ctxState"] == "running" and st["playing"] is True and st["mood"] == "calm", st)
+        check("터치 탭 한 번 → AudioContext running · 타이틀 calm 배경음 재생 시작(자동재생 차단 우회)",
+              st["unlocked"] is True and st["ctxState"] == "running" and st["playing"] is True and st["mood"] == "calm" and st["bedPlaying"] is True, st)
         lv = []
         for _ in range(25):
             pg.wait_for_timeout(100)
             lv.append(pg.evaluate("window.__LIFE.bgm.getLevel()"))
-        check(f"터치 직후 2.5초 안에 들리는 PCM 에너지 — 피크 {max(lv):.3f}(> 0.10)", max(lv) > 0.10, lv)
+        check(f"터치 직후 2.5초 안에 들리는 PCM 에너지 — 피크 {max(lv):.3f}(> 0.12 · 0.15~0.24 대역)", 0.15 <= max(lv) <= 0.24, lv)
         # 사용자 재현: 14세 중학생 · 경찰 목표 선택 → 첫 장면
         pg.click('#chipsStart .chip[data-v="14"]'); pg.wait_for_timeout(120)
         pg.click('#goalGrid .goal[data-v="pol"]'); pg.wait_for_timeout(120)
         pg.click("#btnStartLife"); pg.wait_for_timeout(700)
         pl = pg.evaluate("({screen: window.__LIFE.screen, age: window.__LIFE.state && window.__LIFE.state.age, title: window.__LIFE.cur && window.__LIFE.cur.title, mood: window.__LIFE.bgm.getMood(), bgm: window.__LIFE.bgm.getState()})")
-        check("14세 · 중학생 · 경찰 시작 → 첫 플레이 화면 진입 · BGM calm 재생 중",
-              pl["screen"] == "play" and pl["mood"] == "calm" and pl["bgm"]["playing"] is True and pl["bgm"]["ctxState"] == "running", {k: pl[k] for k in ("screen", "age", "title", "mood")})
+        check("14세 · 중학생 · 경찰 시작 → 첫 플레이 화면 진입 · 배경음 정지(루프 0 · wantBed=false · mood none)",
+              pl["screen"] == "play" and pl["bgm"]["wantBed"] is False and pl["bgm"]["loopBuses"] == 0 and pl["bgm"]["bedPlaying"] is False
+              and pl["bgm"]["mood"] == "none", {k: pl[k] for k in ("screen", "age", "title", "mood")})
         lv2 = []
-        for _ in range(25):
+        for _ in range(8):
             pg.wait_for_timeout(100)
             lv2.append(pg.evaluate("window.__LIFE.bgm.getLevel()"))
-        check(f"첫 장면에서 바로 음악 들림 — 레벨 피크 {max(lv2):.3f}(> 0.10 · 0.15~0.24 대역)", 0.15 <= max(lv2) <= 0.24, lv2)
+        check(f"첫 장면(플레이) — 깔리는 음악 없음: 레벨 피크 {max(lv2):.4f}(≤0.005) · 활성 버스 0 · playing=false",
+              max(lv2) <= 0.005 and pl["bgm"]["buses"] == [] and pl["bgm"]["playing"] is False, lv2)
+        # 선택 → 짧은 프레이즈 1회 → 침묵
+        idx = choose_best(pg)
+        exp_mood = pg.evaluate("""(i) => { const L = window.__LIFE; const m = L.moodOfChoice(L.cur, L.cur.choices[i]); return m === 'joy' ? 'bright' : m === 'sad' ? 'tense' : 'calm'; }""", idx)
+        pg.locator(".choice").nth(idx).click()
+        lv3 = []; t0 = _time.time(); ph0 = None
+        while _time.time() - t0 < 4.0:
+            pg.wait_for_timeout(80)
+            stt = pg.evaluate("window.__LIFE.bgm.getState()")
+            if ph0 is None and stt.get("phrase"):
+                ph0 = stt["phrase"]
+            lv3.append(pg.evaluate("window.__LIFE.bgm.getLevel()"))
+            if not stt["phraseActive"]:
+                break
+        wall = int(round((_time.time() - t0) * 1000))
+        check(f"선택 탭 → 짧은 프레이즈({exp_mood}) 1회 · 길이 {ph0 and ph0.get('durationMs')}ms (1.8~3.2초) · 실측 {wall}ms",
+              bool(ph0) and ph0.get("mood") == exp_mood and 1800 <= (ph0.get("durationMs") or 0) <= 3200, ph0)
+        check(f"프레이즈 실제 들림 — 피크 {max(lv3):.3f}(>0.12) · 끝나면 활성 버스 0",
+              max(lv3) > 0.12 and pg.evaluate("window.__LIFE.bgm.getState().buses.length") == 0, {"peak": max(lv3), "wall": wall})
+        pg.wait_for_timeout(1300)
+        sil = pg.evaluate("({lvl: window.__LIFE.bgm.getLevel(), s: window.__LIFE.bgm.getState()})")
+        check("프레이즈 끝 1.3초 뒤 완전 무음(레벨 ≤0.003 · 버스 0 · playing=false · 루프 0)",
+              sil["lvl"] <= 0.003 and sil["s"]["buses"] == [] and sil["s"]["playing"] is False and sil["s"]["loopBuses"] == 0, sil["lvl"])
         sb = pg.evaluate("(() => { const e = document.getElementById('btnPlaySound'); return { text: e.textContent, cls: e.className, pressed: e.getAttribute('aria-pressed') }; })()")
         check("플레이 화면 ♪ 버튼 켜짐 표시(♪ · sound-on · aria-pressed=true)", sb["text"] == "♪" and "sound-on" in sb["cls"] and sb["pressed"] == "true", sb)
         shot(pg, "19-bgm-gesture-play.png")
