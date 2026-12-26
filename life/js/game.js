@@ -1385,10 +1385,12 @@ function ensureNames() {
 }
 
 /* ───────── 이벤트 열기 ───────── */
+/* v13: {he}는 배우자 — 남자 플레이(배우자=여성)면 '그녀가', 여자 플레이(배우자=남성)면 '그가'
+   {child} 남자→아들·여자→딸 / {call} 남자→아빠·여자→엄마 / {parent} 남자→아버지·여자→어머니 / {grand} 남자→할아버지·여자→할머니 */
 function tok(t) {
   if (!t) return '';
   var m = st && st.gender === 'm';
-  return t.replace(/\{child\}/g, m ? '아들' : '딸').replace(/\{call\}/g, m ? '아빠' : '엄마').replace(/\{he\}/g, m ? '그가' : '그녀가')
+  return t.replace(/\{child\}/g, m ? '아들' : '딸').replace(/\{call\}/g, m ? '아빠' : '엄마').replace(/\{he\}/g, m ? '그녀가' : '그가')
     .replace(/\{parent\}/g, m ? '아버지' : '어머니').replace(/\{grand\}/g, m ? '할아버지' : '할머니');
 }
 function showCur(scene, stamp, stampCls, title, text, choices, extra) {
@@ -1544,7 +1546,7 @@ function renderCard() {
     if (S.softHint && cur.extra.adv) showAdvInline(cur.extra.adv);
   } else if (phase === 'result') {
     var html2 = '<div class="card-head"><span class="tag ' + (res.good ? 'green' : 'verm') + '">' + (res.kind === 'gate' ? (res.good ? '합격' : '불합격') : res.kind === 'love' ? '마음' : res.kind === 'trans' ? '전환' : '결과') + '</span><span class="card-title">' + (res.title || cur.title) + '</span></div>';
-    html2 += '<div class="result-line ' + (res.good ? '' : 'bad') + '">' + (res.rev ? '<span class="rev-tag ' + res.rev + '">' + (res.rev === 'jackpot' ? '🍀 뜻밖의 대박' : '⚡ 뜻밖의 악재') + '</span><br>' : '') + res.text + '</div>';
+    html2 += '<div class="result-line ' + (res.good ? '' : 'bad') + '">' + (res.rev ? '<span class="rev-tag ' + res.rev + '">' + (res.rev === 'jackpot' ? '🍀 뜻밖의 대박' : '⚡ 뜻밖의 악재') + '</span><br>' : '') + tok(res.text) + '</div>';
     if (res.deltas && res.deltas.length) {
       html2 += '<div class="deltas">' + res.deltas.map(function (d) { return '<span class="dl ' + (d.v < 0 ? 'dn' : '') + '">' + d.label + ' ' + (d.v > 0 ? '+' : '') + (d.money ? fmtMoney(d.v) : d.v) + '</span>'; }).join('') + '</div>';
     }

@@ -11,7 +11,7 @@
   C. 감정별 터치음(Web Audio) — SFX 모듈 표면(또로롱·띠링·하강음·틱·종이·컷신·엔딩)
      · 데이터 전체 감정 매핑 자동 검증(EV 120·LOVE 15·SPECIAL·관문·전환) · 알려진 선택지 기대값 대조
      · 음소거 토글(SFX.isMuted·meta.sound) → 소리 미생성 · 실제 플레이에서 선택 탭 → 재생 로그가 기대 감정과 일치
-     · 관문 합격 → 또로롱 / 불합격 → 하강음 · 서비스워커 캐시 life-2nd-v12 · js ?v=12 캐시 우회
+     · 관문 합격 → 또로롱 / 불합격 → 하강음 · 서비스워커 캐시 life-2nd-v13 · js ?v=13 캐시 우회
      · 효과음 10종 모두 0.45초 이하로 짧고 또렷(또로롱·띠링·하강음 0.42~0.43초)
   D. ↩ 되돌리기(직전 선택으로) — 상단 홈 옆 버튼 · 빈 스택 비활성 · 결과/다음 이벤트 화면에서 복구 · 연속 2회 · 관문(목표 단계)·사랑 상태 복구 · 20턴 상한 · 새 인생 초기화
      · 스탯·자산·나이·연대기·사랑·인연·초상·삽화·선택지 전부 직전 화면과 일치 · 터치음 page
@@ -372,21 +372,21 @@ def run_main(br):
             state["loveTender"] = True
             tag = pg.inner_text("#faceTag").strip()
             check("일반 사랑 이벤트 초상 배지 = 설렘", tag == "설렘", f"{cur['title']} / {tag}")
-        if cur["kind"] == "love" and cur["title"] == "식은 찌개" and not state["crisis"]:
+        if cur["kind"] == "love" and cur["title"] == "부부의 위기" and not state["crisis"]:
             state["crisis"] = True
             txt = pg.inner_text("#eventCard .prose")
             tag = pg.inner_text("#faceTag").strip()
-            check("이혼 갈림길(식은 찌개) 남자 플레이: '그녀가·그가' 없이 '그가'만",
-                  ("그녀가·그가" not in txt and "그가 현관문" in txt and "그녀가" not in txt), txt[:90])
-            check("식은 찌개 문장 교정(쉬운 말투)",
-                  ("식탁 위엔 다 식은 찌개. 열흘째 서로 한마디도 하지 않았다." in txt and "열흘째 안 열린 말" not in txt), txt[:120])
+            check("v13 위기 갈림길(부부의 위기) 남자 플레이: 배우자(여성) 호칭 '그녀가' · '그가' 없음",
+                  ("그녀가 멈춰 서서" in txt and "그가" not in txt), txt[:90])
+            check("v13 '식은 찌개' 0건 · 새 본문(쉬운 말투)",
+                  ("식은 찌개" not in txt and "열흘째 서로 눈도 마주치지 않았다." in txt and "이대로 끝낼 거야" in txt and "열흘째 안 열린 말" not in txt), txt[:120])
             check("위기 이벤트 초상 배지 = 고민(설렘 아님)", tag == "고민", f"{cur['title']} / {tag}")
             pg.wait_for_timeout(950)
             shot(pg, "04-play-love-crossroad.png")
             check("사랑·위기 화면 가로 넘침 0", not overflow(pg), overflow(pg))
 
     def hook_result(res):
-        if res["kind"] == "love" and res["title"] == "식은 찌개":
+        if res["kind"] == "love" and res["title"] == "부부의 위기":
             tag = pg.inner_text("#faceTag").strip()
             check("위기 결과 화면 초상 배지 = 고민", tag == "고민", tag)
 
@@ -441,7 +441,7 @@ def run_main(br):
     check("회귀 확인 모달", pg.is_visible("#confirmModal"))
     pg.click("#cfYes"); pg.wait_for_timeout(500)
     back = pg.evaluate("({screen: window.__LIFE.screen, age: window.__LIFE.state.age, cur: window.__LIFE.cur && window.__LIFE.cur.title, phase: window.__LIFE.phase})")
-    check("38세 안팎 이혼의 갈림길로 회귀", back["screen"] == "play" and 38 <= back["age"] <= 40 and "식은 찌개" in (back["cur"] or ""), back)
+    check("38세 안팎 이혼의 갈림길(부부의 위기)로 회귀 · '식은 찌개' 0건", back["screen"] == "play" and 38 <= back["age"] <= 40 and "부부의 위기" in (back["cur"] or "") and "식은 찌개" not in (back["cur"] or ""), back)
     set_god(pg)
     # 다른 선택(이혼 → '냉전 버티기' 또는 '한 번 더 노력'과 다른 것) 고르기
     idx = pg.evaluate("""() => { const ch = window.__LIFE.cur.choices; for (let i = 0; i < ch.length; i++) if (ch[i].t.indexOf('냉전') >= 0) return i; return 1; }""")
@@ -518,17 +518,17 @@ def run_main(br):
             if not shot_state["crisis"]:
                 shot_state["crisis"] = True
                 # 위기 → '한 번 더 노력한다' 선택 유도
-                if cur["title"] == "식은 찌개":
+                if cur["title"] == "부부의 위기":
                     txt = pg.inner_text("#eventCard .prose")
                     tag = pg.inner_text("#faceTag").strip()
-                    check("여자 플레이 위기 본문: '그녀가'만 출력('그가' 없음)",
-                          ("그녀가 현관문" in txt and "그가" not in txt and "그녀가·그가" not in txt), txt[:90])
+                    check("v13 위기 본문 여자 플레이: 배우자(남성) 호칭 '그가' · '그녀가' 없음",
+                          ("그가 멈춰 서서" in txt and "그녀가" not in txt and "식은 찌개" not in txt), txt[:90])
                     check("여자 플레이 위기 초상 배지 = 고민", tag == "고민", tag)
                     pg.wait_for_timeout(950)
                     shot(pg, "14-love-crisis-female.png")
 
     def pick_doc(cur):
-        if cur["kind"] == "love" and cur["title"] == "식은 찌개":
+        if cur["kind"] == "love" and cur["title"] == "부부의 위기":
             return 0  # 한 번 더 노력한다 → 해로 루트
         return None
 
@@ -595,7 +595,7 @@ def run_onestore(br):
     check("onestore: 훅 스크립트 <script>로 실행(OS.hooks) · 코드가 화면 텍스트로 노출되지 않음", pg.evaluate("!!(window.__onestore && window.__onestore.hooks && typeof window.__onestore.hooks.pause === 'function') && !document.body.innerText.includes('ONE store Web 상품 연동')"), pg.evaluate("document.body.innerText.slice(0,60)"))
     check("onestore: 감정별 터치음 모듈 로드(또로롱·띠링·하강음·틱)", pg.evaluate("!!(window.__LIFE.sfx && ['joy','ponder','sad','tap','page','stamp','ding','bell','hope','heartbeat','choice'].every(function(k){return typeof window.__LIFE.sfx[k]==='function';}))"))
     check("onestore: BGM 모듈 로드(4무드 적응형 배경음악)", pg.evaluate("!!(window.__LIFE.bgm && ['setMood','getMood','getState','setMuted','pause','resume','unlock'].every(function(k){return typeof window.__LIFE.bgm[k]==='function';}) && ['calm','bright','tense','nostalgia'].every(function(k){return !!window.__LIFE.bgm.MOODS[k];}))"))
-    check("onestore: 캐시 우회 ?v=12 스크립트(game.js·data_core) + 소프트 리미터", pg.evaluate("!!document.querySelector('script[src=\"js/game.js?v=12\"]') && !!document.querySelector('script[src=\"js/data_core.js?v=12\"]') && window.__LIFE.bgm.BASE >= 0.85 && !!window.__LIFE.bgm.LIMITER"))
+    check("onestore: 캐시 우회 ?v=13 스크립트(game.js·data_core) + 소프트 리미터", pg.evaluate("!!document.querySelector('script[src=\"js/game.js?v=13\"]') && !!document.querySelector('script[src=\"js/data_core.js?v=13\"]') && window.__LIFE.bgm.BASE >= 0.85 && !!window.__LIFE.bgm.LIMITER"))
     check("onestore: 또로롱 재생 호출 정상(true)", pg.evaluate("window.__LIFE.sfx.joy() === true && window.__LIFE.sfx.getLog().indexOf('joy') >= 0"))
     check("onestore: 타이틀 이미지 로드", not imgs_ok(pg), imgs_ok(pg))
     check("onestore: 가로 넘침 0", not overflow(pg), overflow(pg))
@@ -648,15 +648,15 @@ def run_audio(br):
       return names.filter(n => typeof S[n] !== 'function'); }""")
     check("SFX 모듈 노출(또로롱·띠링·하강음·틱·종이·컷신·엔딩 11종 함수)", missing == [], missing)
     # ── 2) 서비스워커 캐시 버전 ──
-    sw = pg.evaluate("""async () => { const r = await fetch('sw.js'); const t = await r.text(); return {status: r.status, v11: t.indexOf('life-2nd-v12') >= 0, v9: t.indexOf('life-2nd-v9') >= 0, skip: t.indexOf('skipWaiting') >= 0, claim: t.indexOf('clients.claim') >= 0, precacheClip: /CORE\s*=\s*\[[^\]]*clips/.test(t)}; }""")
-    check("서비스워커 캐시 버전 life-2nd-v12(v11·v9 없음) · skipWaiting·clients.claim 포함 · 설치 프리캐시에 클립 없음", sw["status"] == 200 and sw["v11"] and not sw["v9"] and sw["skip"] and sw["claim"] and not sw["precacheClip"], sw)
+    sw = pg.evaluate("""async () => { const r = await fetch('sw.js'); const t = await r.text(); return {status: r.status, v13: t.indexOf('life-2nd-v13') >= 0, old: t.indexOf('life-2nd-v12') >= 0 || t.indexOf('life-2nd-v9') >= 0, skip: t.indexOf('skipWaiting') >= 0, claim: t.indexOf('clients.claim') >= 0, precacheClip: /CORE\s*=\s*\[[^\]]*clips/.test(t)}; }""")
+    check("서비스워커 캐시 버전 life-2nd-v13(v12·v9 없음) · skipWaiting·clients.claim 포함 · 설치 프리캐시에 클립 없음", sw["status"] == 200 and sw["v13"] and not sw["old"] and sw["skip"] and sw["claim"] and not sw["precacheClip"], sw)
     cache = pg.evaluate("""async () => {
       const r = await fetch('index.html?qa=' + Date.now()); const t = await r.text();
       const js = [...document.scripts].map(s => s.getAttribute('src') || '').filter(x => x.indexOf('js/') === 0);
-      return { status: r.status, game: t.indexOf('js/game.js?v=12') >= 0, data: t.indexOf('js/data_core.js?v=12') >= 0, swreg: t.indexOf('sw.js?v=12') >= 0,
-        n: js.length, allv11: js.length >= 12 && js.every(x => /\\?v=12$/.test(x)), missing: js.filter(x => !/\\?v=12$/.test(x)) };
+      return { status: r.status, game: t.indexOf('js/game.js?v=13') >= 0, data: t.indexOf('js/data_core.js?v=13') >= 0, swreg: t.indexOf('sw.js?v=13') >= 0,
+        n: js.length, allv11: js.length >= 12 && js.every(x => /\\?v=13$/.test(x)), missing: js.filter(x => !/\\?v=13$/.test(x)) };
     }""")
-    check("캐시 우회: index.html의 모든 js 스크립트 ?v=12 · sw.js?v=12 등록(삼성브라우저 옛 game.js 캐시 무시)",
+    check("캐시 우회: index.html의 모든 js 스크립트 ?v=13 · sw.js?v=13 등록(삼성브라우저 옛 game.js 캐시 무시)",
           cache["status"] == 200 and cache["game"] and cache["data"] and cache["swreg"] and cache["allv11"], cache)
     # ── 3) 데이터 전체 감정 매핑(자동 검증) ──
     mapres = pg.evaluate("""() => {
@@ -1562,7 +1562,7 @@ def run_clips(br):
 
     # ── 3) HTTP 200 ──
     http_bad = []
-    for u in ["index.html", "js/game.js?v=12", "sw.js?v=12"] + [f"assets/clips/{k}.{e}" for k in CLIP_KEYS for e in ("mp4", "jpg")]:
+    for u in ["index.html", "js/game.js?v=13", "sw.js?v=13"] + [f"assets/clips/{k}.{e}" for k in CLIP_KEYS for e in ("mp4", "jpg")]:
         try:
             with urllib.request.urlopen(CLIP_BASE_URL + u, timeout=15) as r:
                 body = r.read()
@@ -1570,7 +1570,7 @@ def run_clips(br):
                     http_bad.append((u, r.status, len(body)))
         except Exception as e:
             http_bad.append((u, str(e)[:60]))
-    check(f"클립 mp4·jpg {len(CLIP_KEYS) * 2}개 + index.html · js/game.js?v=12 · sw.js?v=12 모두 HTTP 200(로컬 서버)",
+    check(f"클립 mp4·jpg {len(CLIP_KEYS) * 2}개 + index.html · js/game.js?v=13 · sw.js?v=13 모두 HTTP 200(로컬 서버)",
           not http_bad, http_bad[:3])
 
     # ── 4) 브라우저: 타이틀 경량 로드 · 매핑 ──
@@ -2386,6 +2386,84 @@ def run_matrix(br):
     ctx.close()
 
 
+
+def run_v13(br):
+    print("\n═══ K. v13 '식은 찌개' 제거 · 성별 호칭({he}) 수정 · 캐시 우회 ═══")
+    base = f"http://127.0.0.1:{PORT}/work/piggmong-games/life/"
+    # ── K1) 원문 파일 검증(grep 대체): life/ 13개 파일에 '식은 찌개' 0건 ──
+    files = ["index.html", "sw.js", "js/data_core.js", "js/data_events1.js", "js/data_events2.js", "js/data_events3.js", "js/data_events4.js",
+             "js/data_events5.js", "js/data_special.js", "js/data_gates.js", "js/data_love.js", "js/data_advice.js", "js/data_friend.js", "js/game.js", "onestore/index.html"]
+    bad, swtxt, idxtxt, ostxt = [], "", "", ""
+    for fn in files:
+        with urllib.request.urlopen(base + fn, timeout=15) as r:
+            body = r.read().decode("utf-8")
+        if "식은 찌개" in body:
+            bad.append(fn)
+        if fn == "sw.js": swtxt = body
+        if fn == "index.html": idxtxt = body
+        if fn == "onestore/index.html": ostxt = body
+    check("v13 life/ 15개 파일(원본·원스토어·sw) 원문에 '식은 찌개' 0건", bad == [], bad)
+    v13_js = re.findall(r'<script src="js/[^"]+\?v=13"></script>', idxtxt)
+    check("v13 index.html: js 스크립트 12개 모두 ?v=13 · sw.js?v=13 등록 · ?v=12 없음", len(v13_js) == 12 and "?v=12" not in idxtxt and "sw.js?v=13" in idxtxt and "js/game.js?v=13" in idxtxt, (len(v13_js), len(re.findall(r"\?v=13", idxtxt))))
+    check("v13 sw.js: CACHE = life-2nd-v13 · life-2nd-v12 없음", "life-2nd-v13" in swtxt and "life-2nd-v12" not in swtxt)
+    check("v13 onestore/index.html: ?v=13 스크립트 · PWA 서비스워커 등록 없음(하위 경로 404 방지)", len(re.findall(r"\?v=13", ostxt)) == 12 and "?v=12" not in ostxt and "serviceWorker" not in ostxt, len(re.findall(r"\?v=13", ostxt)))
+
+    ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, service_workers="block")
+    pg = ctx.new_page()
+    errs, ext = wake(pg, MAIN)
+    data = pg.evaluate("""() => { const L = window.__LIFE; const lv6 = L.LOVE.filter(x => x.id === 'lv6')[0];
+      const f03 = L.EV.filter(x => x.id === 'f03')[0]; const f06 = L.EV.filter(x => x.id === 'f06')[0];
+      return { title: lv6.title, text: lv6.text, stamp: lv6.stamp, scene: lv6.scene, bm: lv6.bm, n: lv6.choices.length,
+        f03res: f03.choices[1].res, f06res: f06.choices[0].res, all: JSON.stringify([L.LOVE, L.EV]).indexOf('식은 찌개') >= 0 }; }""")
+    check("v13 lv6 데이터: 제목 '부부의 위기' · 본문 {he} 토큰 · 위기/fall/divorce38 · 선택지 3개",
+          data["title"] == "부부의 위기" and "{he}" in data["text"] and "찌개" not in data["text"] and data["stamp"] == "위기" and data["scene"] == "fall" and data["bm"] == "divorce38" and data["n"] == 3,
+          {k: data[k] for k in ("title", "text", "stamp", "scene", "n")})
+    check("v13 사랑·이벤트 전체 데이터에 '식은 찌개' 0건", not data["all"])
+    check("v13 f03 결과 문구 교체: '그날 밤, 거실엔 무거운 침묵만 남았다.'", "그날 밤, 거실엔 무거운 침묵만 남았다." in data["f03res"] and "찌개" not in data["f03res"], data["f03res"][-46:])
+
+    # ── K2) 남자 플레이: lv6 카드 — 배우자(여성) '그녀가' · 모바일 스크린샷 ──
+    pg.evaluate("window.__LIFE.newLife({startAge: 30, tier: 'normal', goal: 'cafe', gender: 'm'})"); pg.wait_for_timeout(400)
+    if pg.evaluate("!document.getElementById('clipLayer').classList.contains('hidden')"):
+        pg.click("#clipSkip"); pg.wait_for_timeout(200)
+    pg.evaluate("window.__LIFE.debug.openLove('lv6')"); pg.wait_for_timeout(950)
+    m = pg.evaluate("""() => ({ screen: window.__LIFE.screen, gender: window.__LIFE.state.gender, age: window.__LIFE.state.age, phase: window.__LIFE.phase,
+      title: window.__LIFE.cur.title, kind: window.__LIFE.cur.extra.kind, prose: document.querySelector('#eventCard .prose').innerText,
+      card: document.getElementById('eventCard').innerText, tag: document.getElementById('faceTag').innerText.trim(),
+      choices: [...document.querySelectorAll('#eventCard .choice .ct')].map(e => e.innerText) })""")
+    check("v13 남자 플레이 lv6 카드: 제목 '부부의 위기' · 배우자(여성) 호칭 '그녀가 멈춰 서서' · '그가' 없음",
+          m["screen"] == "play" and m["gender"] == "m" and m["kind"] == "love" and m["title"] == "부부의 위기" and "그녀가 멈춰 서서" in m["prose"] and "그가" not in m["prose"], m["prose"][:90])
+    check("v13 남자 플레이 lv6 카드: '식은 찌개' 0건 · 쉬운 새 본문 · 위기 배지 '고민' · 선택지 3개",
+          "식은 찌개" not in m["card"] and "열흘째 서로 눈도 마주치지 않았다." in m["prose"] and "이대로 끝낼 거야" in m["prose"] and m["tag"] == "고민" and len(m["choices"]) == 3,
+          (m["tag"], m["choices"]))
+    check("v13 남자 플레이 lv6 화면 가로 넘침 0", not overflow(pg), overflow(pg))
+    shot(pg, "life-v13-crisis-fix.png")
+    shutil.copyfile(os.path.join(OUT, "life-v13-crisis-fix.png"), os.path.join(WS, "downloads", "life-v13-crisis-fix.png"))
+
+    # ── K3) 남자 플레이: f06 결과 속 {child}·{call} 토큰 치환(아들·아빠) ──
+    pg.evaluate("window.__LIFE.debug.openEvent('f06')"); pg.wait_for_timeout(200)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(300)
+    fm = pg.evaluate("document.querySelector('#eventCard .result-line').innerText")
+    check("v13 남자 플레이 f06 결과: '아들이 \"아빠\"' 토큰 치환 · '{child}'·'{call}' 원문 노출 0",
+          '아들이 "아빠" 하고 부르는 소리' in fm and "{child}" not in fm and "{call}" not in fm, fm[-70:])
+
+    # ── K4) 여자 플레이: lv6 카드 — 배우자(남성) '그가' · f06 결과(딸·엄마) ──
+    pg.evaluate("window.__LIFE.newLife({startAge: 30, tier: 'normal', goal: 'cafe', gender: 'f'})"); pg.wait_for_timeout(400)
+    if pg.evaluate("!document.getElementById('clipLayer').classList.contains('hidden')"):
+        pg.click("#clipSkip"); pg.wait_for_timeout(200)
+    pg.evaluate("window.__LIFE.debug.openLove('lv6')"); pg.wait_for_timeout(300)
+    f = pg.evaluate("""() => ({ gender: window.__LIFE.state.gender, title: window.__LIFE.cur.title, prose: document.querySelector('#eventCard .prose').innerText,
+      card: document.getElementById('eventCard').innerText })""")
+    check("v13 여자 플레이 lv6 카드: 배우자(남성) 호칭 '그가 멈춰 서서' · '그녀가' 없음 · '식은 찌개' 0건",
+          f["gender"] == "f" and f["title"] == "부부의 위기" and "그가 멈춰 서서" in f["prose"] and "그녀가" not in f["prose"] and "식은 찌개" not in f["card"], f["prose"][:90])
+    pg.evaluate("window.__LIFE.debug.openEvent('f06')"); pg.wait_for_timeout(200)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(300)
+    ff = pg.evaluate("document.querySelector('#eventCard .result-line').innerText")
+    check("v13 여자 플레이 f06 결과: '딸이 \"엄마\"' 토큰 치환 · '{child}'·'{call}' 원문 노출 0",
+          '딸이 "엄마" 하고 부르는 소리' in ff and "{child}" not in ff and "{call}" not in ff, ff[-70:])
+    check("v13 구간 콘솔 에러 0 · 외부 요청 0 · HTTP 4xx/5xx 0", len(errs) == 0 and len(ext) == 0 and len(R.get("http_errors", [])) == 0, (errs[:2], ext[:2], R.get("http_errors", [])[:2]))
+    ctx.close()
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     serve()
@@ -2404,6 +2482,7 @@ def main():
             if want("setup"): run_v12_setup(br)
             if want("fail"): run_v12_fail(br)
             if want("film"): run_v12_film(br)
+            if want("v13"): run_v13(br)
         finally:
             br.close()
         if want("gesture"): run_bgm_gesture(p)
@@ -2425,7 +2504,7 @@ def main():
         R["summary"] = R["merged_summary"]
         print(f"  ↳ 구간 누적: {R['summary']['passed']}/{R['summary']['total']}")
     json.dump(R, open(os.path.join(OUT, "report.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
-    # 사용자 보고용 대표 스크린샷 2장(식은 찌개 교정 화면 · 평행세계 비교 화면)
+    # 사용자 보고용 대표 스크린샷 2장(v13 위기 카드 화면 · 평행세계 비교 화면)
     try:
         shutil.copyfile(os.path.join(OUT, "24-clip-dream-doctor.png"), os.path.join(WS, "downloads", "life-v10-clip-overlay-1.png"))
         shutil.copyfile(os.path.join(OUT, "25-clip-reconcile.png"), os.path.join(WS, "downloads", "life-v10-clip-overlay-2.png"))

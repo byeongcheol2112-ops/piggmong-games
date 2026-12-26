@@ -61,8 +61,8 @@ window.LIFE_LOVE = [
     { t: '혼인신고를 하고 정식으로 가정을 이룬다', eff: { happy: 5, money: -200, charm: 2 }, tip: '결혼', res: '구청 창구에서 도장을 찍었다. 종이 한 장이 무겁고 따뜻했다.', set: { stage: 'married', spouse: 2 }, flag: 'lv4' }
   ] },
 
-{ id: 'lv6', amin: 38, amax: 40, scene: 'fall', stamp: '위기', title: '식은 찌개', bm: 'divorce38', need: function (s) { return s.love.stage === 'married' && !s.flags.lv6; },
-  text: '식탁 위엔 다 식은 찌개. 열흘째 서로 한마디도 하지 않았다. {he} 현관문 앞에서 멈췄다. "우리… 한 번만 더 얘기해 볼까?"',
+{ id: 'lv6', amin: 38, amax: 40, scene: 'fall', stamp: '위기', title: '부부의 위기', bm: 'divorce38', need: function (s) { return s.love.stage === 'married' && !s.flags.lv6; },
+  text: '열흘째 서로 눈도 마주치지 않았다. 현관문 앞에서 {he} 멈춰 서서 조심스럽게 말했다. "우리… 이대로 끝낼 거야, 아니면 한 번만 더 얘기해 볼까?"',
   choices: [
     { t: '한 번 더 노력한다 — 상담 예약을 잡고 재약속한다', eff: { happy: 3, charm: 2 }, tip: '노력', res: '부부 상담 예약 문자를 보냈다. 열흘 만에 식탁에 두 그릇이 나란히 놓였다.', set: { crisis: 'effort' }, flag: 'lv6' },
     { t: '각자의 길을 간다 — 이혼을 선택한다', eff: { happy: -2, money: -300 }, tip: '이혼', res: '서류에 서명하는 손이 떨렸다. 문 밖에서 마지막으로 서로를 봤다. 원망은 없었다.', set: { crisis: 'divorce', stage: 'divorced' }, flag: 'lv6' },
