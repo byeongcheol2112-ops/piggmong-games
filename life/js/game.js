@@ -485,7 +485,8 @@ function ensureNames() {
 function tok(t) {
   if (!t) return '';
   var m = st && st.gender === 'm';
-  return t.replace(/\{child\}/g, m ? '아들' : '딸').replace(/\{call\}/g, m ? '아빠' : '엄마').replace(/\{he\}/g, m ? '그가' : '그녀가');
+  return t.replace(/\{child\}/g, m ? '아들' : '딸').replace(/\{call\}/g, m ? '아빠' : '엄마').replace(/\{he\}/g, m ? '그가' : '그녀가')
+    .replace(/\{parent\}/g, m ? '아버지' : '어머니').replace(/\{grand\}/g, m ? '할아버지' : '할머니');
 }
 function showCur(scene, stamp, stampCls, title, text, choices, extra) {
   S.cur = { scene: scene, stamp: stamp, stampCls: stampCls, title: title, text: tok(text), choices: choices, extra: extra || {} };
@@ -821,7 +822,7 @@ function die() {
   st.alive = false;
   S.cur = null;
   SFX.bell();
-  var lastCap = st.age >= st.deathAge && st.stats.body > 0 ? '강에 해가 지면, 지나온 봄들이 한꺼번에 떠오른다. 찻잔에서 김이 오르고, 그 사람은 오늘도 살아 있다.' : '숨이 멎는 순간, 인생이 한 편의 영화처럼 스쳐 지나간다.';
+  var lastCap = st.age >= st.deathAge && st.stats.body > 0 ? '강에 해가 진다. 지나온 봄들이 한꺼번에 떠오르고, 찻잔에서 김이 오른다.' : '숨이 멎는 순간, 인생이 한 편의 영화처럼 스쳐 지나간다.';
   updatePlayMeta();
   var go = function () { computeResult(); renderReport(); goto('report'); var rs = $('repScroll'); rs.scrollTop = 0; setTimeout(function () { rs.scrollTop = 0; }, 60); SFX.stamp(); };
   // 사망도 회상 필름으로
@@ -869,9 +870,21 @@ function titleFor(s, ge) {
   if (s.tier === 'poor') return '흙수저, 끝까지 버틴 사람';
   return '이번 생을 끝까지 살아낸 사람';
 }
+/* 5/5 완주 엔딩의 경력 자산 정산 (단위: 만 원) — '대통령 당선 + 자산 2,990만 원' 같은 비현실적 조합을 막는다.
+   기본액 + 스탯 가산이라 같은 칭호라도 갈래마다 금액이 조금씩 달라진다. */
+var CAREER_WEALTH = { pres: 170000, doc: 42000, law: 36000, pol: 14000, star: 26000, ceo: 3200000, free: 16000 };
+function settleCareerWealth(s) {
+  if (s.goalStage < 5) return 0;
+  var base = CAREER_WEALTH[s.goal];
+  if (!base) return 0;
+  var add = base + Math.round(s.stats.happy * 500 + s.stats.iq * 300 + s.stats.charm * 200);
+  s.money += add;
+  return add;
+}
 function computeResult() {
   var le = loveEndingOf(st);
   st.love.ending = le;
+  settleCareerWealth(st);
   var avg = (st.stats.iq + st.stats.charm + st.stats.body + st.stats.happy) / 4;
   var score = st.goalStage * 13 + avg * 0.25 + (LOVE_SCORE[le] || 0) + (st.switched ? 2 : 0);
   score = clamp(score, 0, 100);
@@ -884,7 +897,7 @@ function computeResult() {
   else if (st.goalStage >= 1) sum1 = TIERS[st.tier].name + ' 출신이지만 ' + g.name + '의 길에 ' + st.goalStage + '번의 발자국을 남겼다.';
   else sum1 = TIERS[st.tier].name + ' 출신으로 태어나 ' + g.name + '을 꿈꿨지만, 문 앞에서 돌아섰다.';
   var sum2 = {
-    haero: '첫사랑과 끝까지 손을 잡고 ' + st.age + '년의 계절을 걸었다.',
+    haero: '첫사랑과 끝까지 손을 잡고 ' + st.age + '년을 함께 걸었다.',
     reunion: '반세기가 지난 뒤에야 다시 잡은 손 — 늦은 봄이 오래 남았다.',
     late: '이혼을 돌이킨 늦은 화해 — 오래된 식탁에 다시 두 그릇이 놓였다.',
     cold: '성공은 했지만, 마지막 밤 식탁엔 늘 한 사람이 비어 있었다.',
@@ -914,9 +927,98 @@ function recordBranch() {
     origChoice: st.bmReturn ? st.bmReturn.origChoice : null,
     chosen: st.bmReturn ? st.bmReturn.chosenLabel : null,
     grade: r.grade, score: r.score, title: r.title, summary: r.summary.slice(), age: r.deathAge,
-    goal: GOALS[st.goal].name, at: Date.now(), choices: clone(st.bmChoices || {})
+    goal: GOALS[st.goal].name, goalKey: st.goal, goalStage: st.goalStage, switched: !!st.switched,
+    loveEnding: r.loveEnding, money: st.money, moneyText: fmtMoney(st.money),
+    stats: { iq: st.stats.iq, charm: st.stats.charm, body: st.stats.body, happy: st.stats.happy },
+    at: Date.now(), choices: clone(st.bmChoices || {})
   });
   meta.branches[st.id] = arr; saveMeta();
+}
+
+/* ───────── 평행세계 비교 카드 ─────────
+   같은 등급·칭호라도 '달라진 점'을 맨 위에 크게 띄우고, 사랑·직업·자산·향년을 나란히 대비한다. */
+var LOVE_LABEL = {
+  haero: '첫사랑과 해로', late: '이혼 후 늦은 화해', cold: '냉전만 하다 끝', reunion: '오십 년 만에 재회',
+  alone_ok: '혼자서도 알차게', remarried: '이혼 후 재혼', married: '결혼 생활 유지', divorced: '이혼 후 혼자',
+  dating: '연애만 하다 끝', broken: '이별 후 혼자', firstlove: '첫사랑을 놓친 채', none: '사랑 없이'
+};
+var LOVE_ICON2 = { haero: '❤️', late: '❤️', reunion: '❤️', remarried: '❤️', married: '❤️', dating: '❤️', cold: '💔', divorced: '💔', broken: '💔', alone_ok: '🌿', firstlove: '🌸', none: '🌿' };
+function escHtml(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function branchMoneyText(b) {
+  if (b.moneyText) return b.moneyText;
+  if (b.money != null) return fmtMoney(b.money);
+  var m = b.summary && b.summary[2] ? /자산\s*([^,]+),/.exec(b.summary[2]) : null;
+  return m ? m[1].trim() : null;
+}
+function branchLoveText(b) {
+  if (b.loveEnding && LOVE_LABEL[b.loveEnding]) return LOVE_LABEL[b.loveEnding];
+  if (b.loveLabel) return b.loveLabel;
+  return (b.summary && b.summary[1]) ? b.summary[1] : null;
+}
+function branchLoveIcon(b) { return (b.loveEnding && LOVE_ICON2[b.loveEnding]) || '💞'; }
+function branchGoalText(b) {
+  var g = b.goal || '';
+  if (b.goalStage != null && b.goalStage > 0) g += ' ' + b.goalStage + '/5';
+  return g || null;
+}
+function branchChoice(b, other) {
+  return b.chosen || (other && other.bm && b.choices ? b.choices[other.bm] : null) || null;
+}
+function shortMoney(t) { return t ? String(t).replace(/\s*원$/, '') : '—'; }
+function compareDiff(A, B) {
+  var la = branchLoveText(A) || '—', lb = branchLoveText(B) || '—';
+  var ma = branchMoneyText(A) || '—', mb = branchMoneyText(B) || '—';
+  var ga = branchGoalText(A) || '—', gb = branchGoalText(B) || '—';
+  var aa = A.age != null ? A.age + '세' : '—', ab = B.age != null ? B.age + '세' : '—';
+  return {
+    love: la !== lb, money: ma !== mb, goal: ga !== gb,
+    grade: A.grade !== B.grade, score: A.score !== B.score, title: A.title !== B.title, age: aa !== ab,
+    sameHead: A.grade === B.grade && A.title === B.title,
+    la: la, lb: lb, ma: ma, mb: mb, ga: ga, gb: gb, aa: aa, ab: ab
+  };
+}
+function compareColHTML(b, label, choice, d, win, full) {
+  var rows = [
+    { k: '사랑', v: branchLoveIcon(b) + ' ' + (branchLoveText(b) || '—'), hot: d.love },
+    { k: '직업', v: branchGoalText(b) || '—', hot: d.goal },
+    { k: '자산', v: branchMoneyText(b) || '—', hot: d.money },
+    { k: '향년', v: b.age != null ? b.age + '세' : '—', hot: d.age }
+  ];
+  var facts = rows.map(function (r) {
+    return '<div class="cf ' + (r.hot ? 'hot' : 'same') + '"><span>' + r.k + '</span><b>' + escHtml(r.v) + '</b></div>';
+  }).join('');
+  return '<div class="cmp-col' + (win ? ' win' : '') + '">' +
+    '<div class="cl">' + label + '</div>' +
+    (choice ? '<div class="chosen">선택: ' + escHtml(choice) + '</div>' : '') +
+    '<div class="cmp-grade"><span class="cg">' + b.grade + '</span><span class="cscore">' + b.score + '점</span></div>' +
+    '<div class="ct">' + escHtml(b.title) + '</div>' +
+    '<div class="cmp-facts">' + facts + '</div>' +
+    (full ? '<div class="cc">' + b.summary.map(escHtml).join(' ') + '</div>' : '') +
+    '</div>';
+}
+function compareHTML(A, B, full) {
+  var d = compareDiff(A, B);
+  var chips = [];
+  if (d.love) chips.push({ k: '사랑', a: d.la, b: d.lb, hot: true });
+  if (d.money) chips.push({ k: '자산', a: shortMoney(d.ma), b: shortMoney(d.mb), hot: true });
+  if (d.goal) chips.push({ k: '직업', a: d.ga, b: d.gb, hot: true });
+  if (d.grade) chips.push({ k: '등급', a: A.grade, b: B.grade, hot: true });
+  else if (d.score) chips.push({ k: '점수', a: A.score + '점', b: B.score + '점', hot: true });
+  if (d.age) chips.push({ k: '향년', a: d.aa, b: d.ab, hot: false });
+  if (d.title && !d.grade) chips.push({ k: '칭호', a: A.title, b: B.title, hot: true });
+  var chipHtml = chips.length
+    ? chips.map(function (c) { return '<span class="diff-chip' + (c.hot ? ' hot' : '') + '"><b>' + c.k + '</b><span class="da">' + escHtml(c.a) + '</span><i>↔</i><span class="db">' + escHtml(c.b) + '</span></span>'; }).join('')
+    : '<span class="diff-chip same">차이 없음 — 같은 선택을 다시 살았다</span>';
+  var diffBox = '<div class="diff-box">' +
+    '<div class="diff-head"><span class="diff-badge">달라진 점</span><span>' + (chips.length ? chips.length + '가지' : '없음') + '</span>' +
+    '<small>' + (d.sameHead ? '등급·칭호는 같음 · 아래 결과가 갈렸어요' : '갈래 1 ↔ 갈래 2') + '</small></div>' +
+    '<div class="diff-chips">' + chipHtml + '</div></div>';
+  var choiceA = branchChoice(A, B), choiceB = branchChoice(B, A);
+  var winA = A.score > B.score;
+  return diffBox + '<div class="cmp-row">' +
+    compareColHTML(A, '갈래 1 · 원래', choiceA, d, winA, full) +
+    compareColHTML(B, '갈래 2 · 이번', choiceB, d, !winA, full) +
+    '</div>';
 }
 
 /* ───────── 성적표 렌더 ───────── */
@@ -944,10 +1046,7 @@ function renderReport() {
   html += '<div class="rep-sec"><div class="rep-sec-h">🔀 평행세계 <small>이 생에서 갈라진 갈래 ' + branches.length + '개</small></div>';
   if (branches.length >= 2) {
     var A = branches[branches.length - 2], B = branches[branches.length - 1];
-    html += '<div class="cmp-row" style="margin-bottom:8px">' +
-      '<div class="cmp-col"><div class="cl">갈래 1 · 원래</div><div class="cg">' + A.grade + '</div><div class="ct">' + A.title + '</div><div class="cc">' + A.summary[0] + '</div>' + ((A.chosen || (B.bm && A.choices ? A.choices[B.bm] : null)) ? '<div class="chosen">선택: ' + (A.chosen || A.choices[B.bm]) + '</div>' : '') + '</div>' +
-      '<div class="cmp-col win"><div class="cl">갈래 2 · 이번</div><div class="cg">' + B.grade + '</div><div class="ct">' + B.title + '</div><div class="cc">' + B.summary[0] + '</div>' + (B.chosen ? '<div class="chosen">선택: ' + B.chosen + '</div>' : '') + '</div>' +
-      '</div><button class="btn-ghost" id="btnCompare" style="width:100%">🔀 두 갈래 나란히 비교하기</button>';
+    html += '<div style="margin-bottom:8px">' + compareHTML(A, B, false) + '</div><button class="btn-ghost" id="btnCompare" style="width:100%">🔀 두 갈래 나란히 비교하기</button>';
   } else {
     html += '<div class="cmp-card" style="font-size:12.5px;line-height:1.6;color:var(--ink2)">아직 갈래가 하나입니다. 아래 「만약 그때…」에서 다른 선택을 살아보면, 두 인생이 이 자리에 나란히 놓입니다.</div>';
   }
@@ -994,15 +1093,8 @@ function openCompare() {
   var arr = meta.branches[st.id] || []; if (arr.length < 2) return;
   var A = arr[arr.length - 2], B = arr[arr.length - 1];
   $('cmpPanel').innerHTML = '<h3>🔀 평행세계 비교</h3><div class="mh-sub">' + (B.bmTitle || A.bmTitle || '갈림길') + ' — 같은 순간, 다른 선택</div>' +
-    '<div class="cmp-row">' +
-    '<div class="cmp-col"><div class="cl">갈래 1</div><div class="cg">' + A.grade + '</div><div class="ct">' + A.title + '</div>' +
-    '<div class="cc">' + A.summary.join(' ') + '</div>' +
-    ((A.chosen || (B.bm && A.choices ? A.choices[B.bm] : null)) ? '<div class="chosen">선택: ' + (A.chosen || A.choices[B.bm]) + '</div>' : '') + '</div>' +
-    '<div class="cmp-col win"><div class="cl">갈래 2</div><div class="cg">' + B.grade + '</div><div class="ct">' + B.title + '</div>' +
-    '<div class="cc">' + B.summary.join(' ') + '</div>' +
-    (B.chosen ? '<div class="chosen">선택: ' + B.chosen + '</div>' : '') + '</div>' +
-    '</div>' +
-    '<div style="font-size:11.5px;color:var(--muted);margin-top:10px;line-height:1.5;text-align:center">같은 출생·같은 스탯, 갈림길 하나에서 다른 선택을 한 두 인생입니다.</div>' +
+    compareHTML(A, B, true) +
+    '<div class="cmp-note">같은 출생·같은 스탯, 갈림길 하나에서 다른 선택을 한 두 인생입니다.</div>' +
     '<button class="btn-primary" id="cmpClose" style="margin-top:12px;min-height:46px;font-size:15px">닫기</button>';
   $('cmpModal').classList.remove('hidden');
   $('cmpClose').addEventListener('click', function () { $('cmpModal').classList.add('hidden'); });

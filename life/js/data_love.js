@@ -13,12 +13,12 @@ window.LIFE_LOVE = [
 { id: 'lv2a', amin: 17, amax: 22, scene: 'love', stamp: '연인', title: '벚꽃길의 연인', need: function (s) { return s.love.path === 'confess' && !s.love.stage; },
   text: '손을 잡고 걷는 벚꽃길, 바람이 꽃잎을 흩뿌린다. 그 애가 "우리, 오래 갈 수 있을까?"라고 조용히 묻는다.',
   choices: [
-    { t: '같이 도서관에서 공부하며 함께 간다', eff: { iq: 3, happy: 4 }, tip: '함께', res: '서로의 문제집을 바꿔 들고 풀었다. 사랑은 성장의 속도를 높였다.', set: { stage: 'dating', partner: 1 } },
+    { t: '같이 도서관에서 공부하며 함께 간다', eff: { iq: 3, happy: 4 }, tip: '함께', res: '서로의 문제집을 바꿔 들고 풀었다. 함께 공부하니 성적이 더 빨리 올랐다.', set: { stage: 'dating', partner: 1 } },
     { t: '사소한 오해로 다툰다', eff: { happy: -3, iq: 2 }, tip: '다툼', res: '한 주 동안 말이 없었다. 결국 먼저 사과했고, 그 뒤로 서로를 아꼈다.', set: { stage: 'dating', partner: 1 } }
   ] },
 
 { id: 'lv2b', amin: 19, amax: 26, scene: 'love', stamp: '놓친 첫사랑', title: '놓친 봄', need: function (s) { return (s.love.path === 'miss' || s.love.path === 'study') && !s.love.stage && !s.flags.lv2b; },
-  text: '오래된 친구와 저녁 모임. 지난 소식이 오가다 그 이름이 나온다. "걔 결혼한다던데?" 손에 든 컵이 식는다.',
+  text: '오래된 친구와 저녁 모임. 지난 소식이 오가다 그 이름이 나온다. "걔 결혼한다던데?" 손에 든 컵을 내려놓지 못했다.',
   choices: [
     { t: '그 애의 연락처를 조용히 저장해 둔다', eff: { happy: 2, charm: 1 }, tip: '여운', res: '저장된 번호를 수십 번 열어 봤다. 결국 전화는 걸지 못했다.', set: {}, flag: 'lv2b' },
     { t: '잊기로 하고 그날 밤 길게 걷는다', eff: { happy: -1, body: -1 }, tip: '잊기', res: '새벽의 거리가 조용했다. 다음 날 아침, 조금 더 단단해진 자기 자신을 발견했다.', set: {}, flag: 'lv2b' }
@@ -28,7 +28,7 @@ window.LIFE_LOVE = [
   text: '한강이 보이는 식당, 반지 상자는 아직 주머니 속에서 묵직하다. 그 애가 "오늘 무슨 날이야?"라고 웃는다.',
   choices: [
     { t: '주머니에서 반지 상자를 꺼낸다', eff: { happy: 6, charm: 3 }, tip: '청혼', res: '"응, 하자." 식당 사람들이 박수를 쳤다. 한강의 불빛이 유난히 밝았다.', set: { engaged: 1 }, flag: 'lv3' },
-    { t: '아직은 이르다며 이야기를 돌린다', eff: { iq: 2, happy: -2 }, tip: '이별', res: '그 애는 웃었지만 이별을 말하는 법을 알았을지도 모른다. 몇 달 뒤, 서로 다른 길을 택했다.', set: { stage: 'broken' }, flag: 'lv3' },
+    { t: '아직은 이르다며 이야기를 돌린다', eff: { iq: 2, happy: -2 }, tip: '이별', res: '그 애는 웃으며 고개를 끄덕였다. 몇 달 뒤, 두 사람은 서로 다른 길을 갔다.', set: { stage: 'broken' }, flag: 'lv3' },
     { t: '지금은 각자 커리어에 집중하자고 말한다', eff: { iq: 3, happy: -1 }, tip: '이별', res: '두 사람은 마지막으로 안았다. 그 뒤로 각자의 밤이 길어졌다.', set: { stage: 'broken' }, flag: 'lv3' }
   ] },
 
@@ -62,11 +62,11 @@ window.LIFE_LOVE = [
   ] },
 
 { id: 'lv6', amin: 38, amax: 40, scene: 'fall', stamp: '위기', title: '식은 찌개', bm: 'divorce38', need: function (s) { return s.love.stage === 'married' && !s.flags.lv6; },
-  text: '식탁 위엔 식어 버린 찌개와 열흘째 안 열린 말이 놓여 있다. {he} 현관문 앞에서 멈췄다. "우리… 한 번만 더 얘기해 볼까?"',
+  text: '식탁 위엔 다 식은 찌개. 열흘째 서로 한마디도 하지 않았다. {he} 현관문 앞에서 멈췄다. "우리… 한 번만 더 얘기해 볼까?"',
   choices: [
     { t: '한 번 더 노력한다 — 상담 예약을 잡고 재약속한다', eff: { happy: 3, charm: 2 }, tip: '노력', res: '부부 상담 예약 문자를 보냈다. 열흘 만에 식탁에 두 그릇이 나란히 놓였다.', set: { crisis: 'effort' }, flag: 'lv6' },
     { t: '각자의 길을 간다 — 이혼을 선택한다', eff: { happy: -2, money: -300 }, tip: '이혼', res: '서류에 서명하는 손이 떨렸다. 문 밖에서 마지막으로 서로를 봤다. 원망은 없었다.', set: { crisis: 'divorce', stage: 'divorced' }, flag: 'lv6' },
-    { t: '냉전으로 버틴다', eff: { happy: -4, body: -1 }, tip: '냉전', res: '같은 집, 다른 방. 식탁 위의 말은 더 이상 오가지 않았다.', set: { crisis: 'cold' }, flag: 'lv6' }
+    { t: '냉전으로 버틴다', eff: { happy: -4, body: -1 }, tip: '냉전', res: '같은 집, 다른 방. 그 뒤로는 식탁에서 말을 주고받지 않았다.', set: { crisis: 'cold' }, flag: 'lv6' }
   ] },
 
 { id: 'lv7a', amin: 40, amax: 43, scene: 'love', stamp: '해로', title: '다시 식탁에 마주 앉아', need: function (s) { return s.love.crisis === 'effort' && !s.love.crisisDone; },

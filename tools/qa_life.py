@@ -12,6 +12,7 @@
 import functools
 import json
 import os
+import shutil
 import sys
 import threading
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -285,6 +286,8 @@ def run_main(br):
             tag = pg.inner_text("#faceTag").strip()
             check("이혼 갈림길(식은 찌개) 남자 플레이: '그녀가·그가' 없이 '그가'만",
                   ("그녀가·그가" not in txt and "그가 현관문" in txt and "그녀가" not in txt), txt[:90])
+            check("식은 찌개 문장 교정(쉬운 말투)",
+                  ("식탁 위엔 다 식은 찌개. 열흘째 서로 한마디도 하지 않았다." in txt and "열흘째 안 열린 말" not in txt), txt[:120])
             check("위기 이벤트 초상 배지 = 고민(설렘 아님)", tag == "고민", f"{cur['title']} / {tag}")
             pg.wait_for_timeout(950)
             shot(pg, "04-play-love-crossroad.png")
@@ -318,6 +321,8 @@ def run_main(br):
     R["goals"]["pres"] = rep1
     print("   →", json.dumps(rep1, ensure_ascii=False))
     check("① 대통령: 5/5 마일스톤 완주", rep1["goalStage"] == 5, rep1["goalStage"])
+    money1 = pg.evaluate("window.__LIFE.state.money")
+    check("① 대통령 5/5 결말 자산 현실화(10억 원 이상)", money1 >= 100000, pg.evaluate("window.__LIFE.fmtMoney(window.__LIFE.state.money)"))
     check("① 대통령: 북마크 4곳 저장", len(rep1["bms"]) >= 4, rep1["bms"])
     check("① 대통령: 등급·칭호 생성", bool(rep1["grade"]) and bool(rep1["title"]), rep1["title"])
     pg.wait_for_timeout(500)
@@ -356,10 +361,19 @@ def run_main(br):
     cmp_btn = pg.is_visible("#btnCompare")
     check("평행세계 비교 섹션 표시", cmp_btn)
     if cmp_btn:
+        pg.evaluate("document.getElementById('btnCompare').scrollIntoView({block:'center'})")
+        pg.wait_for_timeout(250)
+        shot(pg, "07a-parallel-report.png")
         pg.click("#btnCompare"); pg.wait_for_timeout(400)
         check("평행세계 비교 모달 열림", pg.is_visible("#cmpModal"))
         cols = pg.locator("#cmpPanel .cmp-col").count()
         check("비교 모달: 두 갈래 나란히", cols == 2, cols)
+        chips_txt = pg.inner_text("#cmpPanel .diff-chips")
+        check("평행세계: '달라진 점' 배지·요약 칩 표시",
+              "달라진 점" in pg.inner_text("#cmpPanel .diff-box") and pg.locator("#cmpPanel .diff-chip").count() >= 2, chips_txt[:120])
+        check("평행세계: 사랑 갈래 대비(해로 ↔ 늦은 화해)", ("해로" in chips_txt and "화해" in chips_txt), chips_txt[:120])
+        facts_txt = pg.inner_text("#cmpPanel .cmp-facts")
+        check("평행세계: 카드마다 사랑·직업·자산·향년 행", all(k in facts_txt for k in ("사랑", "직업", "자산", "향년")), facts_txt[:120])
         shot(pg, "07-parallel-compare.png")
         pg.click("#cmpClose"); pg.wait_for_timeout(200)
     branches = pg.evaluate("Object.values(window.__LIFE.meta.branches)[0].length")
@@ -533,6 +547,13 @@ def main():
     passed = sum(1 for c in R["checks"] if c["ok"])
     R["summary"] = {"total": total, "passed": passed}
     json.dump(R, open(os.path.join(OUT, "report.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    # 사용자 보고용 대표 스크린샷 2장(식은 찌개 교정 화면 · 평행세계 비교 화면)
+    try:
+        shutil.copyfile(os.path.join(OUT, "04-play-love-crossroad.png"), os.path.join(WS, "downloads", "life-fix-jjigae.png"))
+        shutil.copyfile(os.path.join(OUT, "07-parallel-compare.png"), os.path.join(WS, "downloads", "life-fix-parallel.png"))
+        shutil.copyfile(os.path.join(OUT, "07a-parallel-report.png"), os.path.join(WS, "downloads", "life-fix-parallel-report.png"))
+    except OSError as e:
+        print("  ⚠ 대표 스크린샷 복사 실패:", e)
     print(f"\n═══ 결과: {passed}/{total} 통과 · 스크린샷 {len(R['shots'])}장 → downloads/life-qa/ ═══")
     for c in R["checks"]:
         if not c["ok"]:
