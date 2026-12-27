@@ -1103,6 +1103,28 @@ function pickTransition(s) {
   if (Math.random() < p) { s.triedTr[c.id] = 1; return c; }
   return null;
 }
+/* ───────── v16: 직업·트랙 정합성 — 사내·사표·창업 이벤트는 그 삶을 사는 사람에게만 ─────────
+   · '@office' = 30세 시작(지나온 20대가 회사 생활)으로 「서른의 기로」에서 사표를 내지 않고 직장을 지킨 트랙.
+     사내 발표·이직·승진·구조조정·권고사직·정년 같은 회사원 이벤트(jobs: ['@office'])는 이 트랙에서만 나온다.
+   · jobs: 허용 직업(목표 key) 목록 · anyflag: 플래그로 허용(사업 시작 등) · nojobs: 제외 직업 목록 · stageMin/stageMax: 목표 단계 제한
+   · 구직·수험(토익·취업준비·면접·고시원·재수) 이벤트는 학업·취업 트랙 8직업(jobs 목록)에만 — 아이돌·배우·운동선수·크리에이터·자영업 트랙에는 나오지 않는다. */
+var SELF_JOBS = ['cafe', 'bakery', 'hotel', 'interior', 'chef', 'ceo', 'free'];
+function officeLife(s) {
+  if (!s || s.startAge !== 30) return false;
+  return !s.switched && !s.flags.bizStart;
+}
+function eventAllowed(s, o) {
+  o = o || {};
+  if (o.jobs && o.jobs.length) {
+    var ok = o.jobs.indexOf(s.goal) >= 0 || (o.jobs.indexOf('@office') >= 0 && officeLife(s));
+    if (!ok && o.anyflag && o.anyflag.length) ok = o.anyflag.some(function (f) { return !!s.flags[f]; });
+    if (!ok) return false;
+  }
+  if (o.nojobs && o.nojobs.indexOf(s.goal) >= 0) return false;
+  if (o.stageMin != null && s.goalStage < o.stageMin) return false;
+  if (o.stageMax != null && s.goalStage > o.stageMax) return false;
+  return true;
+}
 function pickGeneral(s) {
   var pool = EV.filter(function (e) {
     if (s.used[e.id]) return false;
@@ -1111,6 +1133,7 @@ function pickGeneral(s) {
     if (o.tier) { if (typeof o.tier === 'string') { if (o.tier !== s.tier) return false; } else if (o.tier.indexOf(s.tier) < 0) return false; }
     if (o.sex && o.sex !== s.gender) return false;
     if (o.req && o.req.flag && s.flags[o.req.flag] !== o.req.val) return false;
+    if (!eventAllowed(s, o)) return false;
     return true;
   });
   if (!pool.length) return null;
@@ -1771,10 +1794,23 @@ function applyEff(s, eff) {
 /* ───────── v15: 인생 회고록 — 가장 빛났던 순간 · 가장 아팠던 순간 기록 ─────────
    선택·관문·사랑의 결과를 짧게 다듬어 st.bestMoment / st.hardestMoment 에 최고점 하나씩만 남긴다.
    되돌리기 스냅샷·북마크 스냅샷이 st 전체를 복사하므로 따로 초기화할 필요가 없다. */
-function momentScore(eff) {
+/* v16: 선택의 이득(gain)과 손실(loss)을 따로 센다.
+   · momentScore(순이득 = gain − loss)는 「가장 빛났던 순간」 기준 그대로.
+   · 「가장 아팠던 순간」은 isHardMoment — 실제로 더 잃은 선택(loss ≥ 2.5 · 순손실 ≥ 1)만.
+     집·가게를 산 것처럼 큰돈을 써도 기분·성장이 더 컸던 계획이나, 밤새 공부해 성적을 올린 날이
+     시련으로 둔갑하지 않는다. */
+function momentParts(eff) {
   eff = eff || {};
-  return (eff.happy || 0) * 1.6 + (eff.iq || 0) + (eff.charm || 0) + (eff.body || 0) * 0.9 + clamp((eff.money || 0) / 150, -3, 3);
+  var gain = 0, loss = 0, v;
+  v = eff.happy || 0; if (v > 0) gain += v * 1.6; else loss += -v * 1.6;
+  v = eff.iq || 0; if (v > 0) gain += v; else loss += -v;
+  v = eff.charm || 0; if (v > 0) gain += v; else loss += -v;
+  v = eff.body || 0; if (v > 0) gain += v * 0.9; else loss += -v * 0.9;
+  v = clamp((eff.money || 0) / 150, -3, 3); if (v > 0) gain += v; else loss += -v;
+  return { gain: gain, loss: loss, net: gain - loss };
 }
+function momentScore(eff) { return momentParts(eff).net; }
+function isHardMoment(eff) { var p = momentParts(eff); return p.loss >= 2.5 && (p.loss - p.gain) >= 1; }
 function trimMomentText(txt, max) {
   var t = tok(String(txt || '')).replace(/\s+/g, ' ').trim();
   if (!t) return '';
@@ -1848,7 +1884,7 @@ function chooseGeneral(i, ch) {
   reversalRoll(S.result, ev.title);
   var gsc = momentScore(c.eff || {});
   if (gsc >= 4.5) recordMoment('best', gsc + 3, st.age, ev.title, ch.res);
-  else if (gsc <= -2.5 || hasBigLoss(c.eff || {})) recordMoment('hardest', -gsc + 3, st.age, ev.title, ch.res);
+  else if (isHardMoment(c.eff || {})) recordMoment('hardest', -gsc + 3, st.age, ev.title, ch.res);   // v16: 실제 순손실만
   S.phase = 'result'; updatePlayMeta(); renderCard();
   clipEvent(ev);   // v10: 학창 시절의 진로 상담(문·이과 갈림길 · 마지막 진로 상담) → 교실의 미래 클립
 }
@@ -1898,7 +1934,7 @@ function chooseSpecial(i, ch) {
   S.result = { kind: 'bm', good: true, title: ev.title, text: ch.res, deltas: deltas };
   var bsc = momentScore(c.eff || {});
   if (bsc >= 4.5) recordMoment('best', bsc + 3, st.age, ev.title, ch.res);
-  else if (bsc <= -2.5 || hasBigLoss(c.eff || {})) recordMoment('hardest', -bsc + 3, st.age, ev.title, ch.res);
+  else if (isHardMoment(c.eff || {})) recordMoment('hardest', -bsc + 3, st.age, ev.title, ch.res);   // v16: 실제 순손실만
   S.phase = 'result'; updatePlayMeta(); renderCard();
 }
 function chooseTrans(i, ch) {
@@ -1959,6 +1995,14 @@ function chooseFriend(i, ch) {
 }
 
 /* ───────── 게이트 판정 ───────── */
+/* v16: 관문 제목을 결과에 맞춰 분기 — 「오디션 합격」 관문에서 떨어졌는데 제목이 「오디션 합격」으로 남던 불일치 수정 */
+function gateFailTitle(g) {
+  if (!g) return '';
+  if (g.failTitle) return g.failTitle;
+  var m = window.LIFE_GATE_FAIL_TITLE || {};
+  return m[g.title] || g.title;
+}
+function gateTitleFor(g, win) { return win ? g.title : gateFailTitle(g); }
 function chooseGate(i, ch) {
   var cur = S.cur, g = cur.extra.ev, c = ch.raw, gi = cur.extra.gi;
   var deltas = applyEff(st, c.eff || {});
@@ -1968,8 +2012,9 @@ function chooseGate(i, ch) {
   S.debugGate = null;
   S.gateFailJustNow = !win;   // v14: 관문 불합격 직후 다음 단계에선 「뜻밖의 연락」 팝업을 띄우지 않는다
   st.retryBonus = 0; st.reqMul = null;
-  log(st, g.title, ch.t + (win ? ' → ' + msOf(st)[gi].n : ' (실패)'));
-  mark(st, g.scene, g.title);
+  var rTitle = gateTitleFor(g, win);   // 합격: 도전 이름 그대로 / 불합격: 실패 제목(오디션 불합격 등)
+  log(st, rTitle, ch.t + (win ? ' → ' + msOf(st)[gi].n : ' (실패)'));
+  mark(st, g.scene, rTitle);   // v16: 회상 필름 프레임 라벨도 결과에 맞는 제목(불합격이면 오디션 불합격)
   if (win) {
     st.goalStage++; st.gateCursor++;
     S.result = { kind: 'gate', good: true, title: g.title, text: g.win, deltas: deltas, gi: gi };
@@ -1983,8 +2028,8 @@ function chooseGate(i, ch) {
     /* v12: 한 번의 불합격은 게임오버도, 인생의 끝도 아니다.
        어두운 35mm 회상 필름(REMEMBER)을 띄우지 않고 곧바로 결과 카드에서
        재도전 / 알바 병행 후 재시험 / 다른 진로 전환 / 이번 생 계속 중 하나를 고르게 한다. */
-    S.result = { kind: 'gate', good: false, title: g.title, text: g.lose, deltas: deltas, gi: gi };
-    recordMoment('hardest', 12 + gi * 2, st.age, g.title, g.lose);
+    S.result = { kind: 'gate', good: false, title: rTitle, text: g.lose, deltas: deltas, gi: gi };
+    recordMoment('hardest', 12 + gi * 2, st.age, rTitle, g.lose);
     S.phase = 'result'; updatePlayMeta();
     SFX.sad();
     BGM.setMood('tense', { reason: 'gate-fail', restart: true });
@@ -2377,20 +2422,37 @@ function compareHTML(A, B, full) {
 }
 
 /* ───────── v15: 인생 회고록 카드 — 잔잔한 이력서 요약 대신 세 개의 영화 챕터 ───────── */
+/* v16: 두 순간 카드는 시간순(나이 오름차순)으로 — 아팠던 시련 → 빛났던 절정 → 마지막 편지.
+   (나이 없는 '잔잔한' 기본값은 날짜 있는 카드 뒤로. 둘 다 없으면 빛났던 순간이 먼저.) */
+function memoirBeats(b, h) {
+  var list = [
+    { kind: 'best', cls: 'mb-best', h: '✨ 가장 빛났던 순간', age: b.age, title: b.title, line: b.line },
+    { kind: 'hard', cls: 'mb-hard', h: '🌧️ 가장 아팠던 순간', age: h.age, title: h.title, line: h.line }
+  ];
+  list.sort(function (x, y) {
+    if (x.age == null && y.age == null) return x.kind === 'best' ? -1 : 1;
+    if (x.age == null) return 1;
+    if (y.age == null) return -1;
+    if (x.age !== y.age) return x.age - y.age;
+    return x.kind === 'hard' ? -1 : 1;   // 같은 나이라면 시련 → 절정
+  });
+  return list;
+}
 function memoirHTML(r) {
   var m = r.moments || {};
   var b = m.best || { age: null, title: '잔잔한 웃음', line: '특별한 사건 없이도, 웃는 날이 웃지 못한 날보다 많았다.' };
   var h = m.hard || { age: null, title: '잔잔한 세월', line: '큰 파도 없이 흘러간 세월 — 그 평온이 이번 생의 큰 복이었다.' };
-  var bAge = (b.age != null) ? '<b>' + b.age + '세</b> · ' : '';
-  var hAge = (h.age != null) ? '<b>' + h.age + '세</b> · ' : '';
   var letter = m.letter || memoirLetter(st, r.loveEnding);
   var pline = m.partnerLine || memoirPartnerLine(st, r.loveEnding);
   var close = (r.summary && r.summary[2]) ? r.summary[2] : '';
+  var beatsHtml = memoirBeats(b, h).map(function (x) {
+    var ag = (x.age != null) ? '<b>' + x.age + '세</b> · ' : '';
+    return '<div class="mem-beat ' + x.cls + '" data-moment="' + x.kind + '"><div class="mb-h">' + x.h + '</div><div class="mb-a">' + ag + escHtml(x.title) + '</div><p class="mb-l">' + escHtml(x.line) + '</p></div>';
+  }).join('');
   return '<div class="rep-sum rep-memoir" id="repMemoir">' +
     '<div class="mem-top"><span class="mem-kicker">✦ 인생 회고록</span><span class="mem-sub">이번 생, 나의 이야기</span></div>' +
     '<p class="mem-oneline">' + escHtml(r.summary && r.summary[0] || '') + '</p>' +
-    '<div class="mem-beat mb-best"><div class="mb-h">✨ 가장 빛났던 순간</div><div class="mb-a">' + bAge + escHtml(b.title) + '</div><p class="mb-l">' + escHtml(b.line) + '</p></div>' +
-    '<div class="mem-beat mb-hard"><div class="mb-h">🌧️ 가장 아팠던 순간</div><div class="mb-a">' + hAge + escHtml(h.title) + '</div><p class="mb-l">' + escHtml(h.line) + '</p></div>' +
+    beatsHtml +
     '<div class="mem-letter"><div class="ml-h">💌 ' + r.deathAge + '세의 내가, 스무 살의 나에게</div><blockquote class="ml-q">“' + escHtml(letter) + '”</blockquote></div>' +
     '<div class="mem-partner">🕊️ ' + escHtml(pline) + '</div>' +
     (close ? '<div class="mem-close">' + escHtml(close) + '</div>' : '') +
@@ -2760,6 +2822,9 @@ function init() {
   ['scene_birth', 'scene_child', 'scene_teen', 'scene_love', 'scene_work', 'scene_fall', 'scene_senior'].forEach(function (k) { var i = new Image(); i.src = 'assets/' + k + '.jpg'; });
   window.__LIFE = {
     sfx: SFX, bgm: BGM, bgmMoodFor: bgmMoodFor, moodOfChoice: moodOfChoice, moodFromEff: moodFromEff, choiceScore: choiceScore,
+    /* v16: 직업·트랙 정합성 필터 · 관문 불합격 제목 분기 · 회고록 시련 판정 */
+    officeLife: officeLife, eventAllowed: eventAllowed, SELF_JOBS: SELF_JOBS, gateFailTitle: gateFailTitle, gateTitleFor: gateTitleFor,
+    momentParts: momentParts, isHardMoment: isHardMoment, memoirBeats: memoirBeats, pickGeneralPool: function (s) { return EV.filter(function (e) { return eventAllowed(s, e.opts); }); },
     get state() { return st; }, get screen() { return S.screen; }, get cur() { return S.cur; }, get phase() { return S.phase; }, get result() { return S.result || (st && st.result); },
     get undoDepth() { return undoStack.length; }, undo: doUndo, undoMax: UNDO_MAX,
     setup: S.setup, meta: meta, EV: EV, GATES: LIFE_GATES, GATES_ADULT: LIFE_GATES_ADULT, FRIEND: LIFE_FRIEND, LOVE: LIFE_LOVE, ADVICE: LIFE_ADVICE, TITLES: TITLES, GOALS: GOALS, TIERS: TIERS, SPECIAL: SPECIAL, STARTS: STARTS, GOAL_KEYS: GOAL_KEYS, GOAL_TABS: GOAL_TABS, ageBand: ageBandLabel, fmtMoney: fmtMoney, gateProbOf: gateProbOf, STATS: { EV: EV.length, GATES: TOTAL_GATES, GATES_ADULT: TOTAL_GATES_ADULT, LOVE: LIFE_LOVE.length, ADVICE: LIFE_ADVICE.length, TITLES: TITLES.length },
@@ -2785,6 +2850,7 @@ function init() {
     /* v15: 인생 회고록 · 성별 맞춤 삽화 · 동반자 이름 */
     memoir: {
       LETTERS: memoirLetter, PARTNER_LINES: memoirPartnerLine, partnerNameOf: partnerNameOf, partnerNames: PARTNER_NAMES,
+      beats: memoirBeats, isHardMoment: isHardMoment, momentParts: momentParts,
       get moments() { return st && st.result ? st.result.moments : null; }, get best() { return st ? st.bestMoment : null; }, get hardest() { return st ? st.hardestMoment : null; }
     },
     fmtMoneyCompact: fmtMoneyCompact, hasBatchim: hasBatchim,
