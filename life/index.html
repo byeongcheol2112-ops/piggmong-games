@@ -621,6 +621,36 @@ img{display:block;max-width:100%}
   .title-line{margin-top:7px;font-size:11px}
   .title-foot{gap:7px}
 }
+
+/* ─────────── v19: '한 방' 리스크 선택지 · 주사위 판정 연출 ─────────── */
+.choice.risk{border-color:rgba(197,150,50,.6);background:linear-gradient(180deg,#fffaf0,#fbf0d8)}
+.choice.risk .no{background:var(--goldD)}
+.choice.risk .tip{background:rgba(197,150,50,.18);color:var(--goldD)}
+.money-wrap{position:relative;display:inline-block}
+.money-float{position:absolute;right:100%;top:50%;margin-right:8px;font-size:12px;font-weight:900;font-family:var(--serif);color:var(--green);opacity:0;transform:translateY(-50%) scale(.9);transition:opacity .25s,transform .25s;pointer-events:none;white-space:nowrap;text-shadow:0 1px 0 #fff}
+.money-float.show{opacity:1;transform:translateY(-50%) scale(1)}
+.money-float.neg{color:var(--verm)}
+.dice-layer{position:absolute;inset:0;z-index:46;display:flex;align-items:center;justify-content:center;background:rgba(11,19,34,.62);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+.dice-layer.hidden{display:none}
+.dice-card{display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px 22px;border-radius:20px;background:linear-gradient(180deg,#1c2942,#101a2e);border:1px solid rgba(197,150,50,.5);box-shadow:0 18px 44px -16px rgba(0,0,0,.7);min-width:224px;max-width:300px}
+.dice-label{font-size:11px;font-weight:900;letter-spacing:.12em;color:#c9b68c}
+.dice-stage{position:relative;width:104px;height:104px;display:grid;place-items:center}
+.dice-cube{font-size:84px;line-height:1;color:#f6ecd6;text-shadow:0 6px 18px rgba(0,0,0,.45);display:block}
+.dice-cube.spinning{animation:diceSpin .42s linear infinite}
+.dice-cube.win{color:#f4d27a;animation:dicePop .42s ease}
+.dice-cube.lose{color:#e2796b;animation:dicePop .42s ease}
+.dice-rollno:empty{display:none}
+.dice-rollno{position:absolute;bottom:-6px;right:-10px;font-size:13px;font-weight:900;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.1);color:#f6ecd6}
+.dice-layer.win .dice-rollno{background:#c59632;color:#1a1206}
+.dice-layer.lose .dice-rollno{background:#b84535;color:#fff}
+.dice-text{font-size:12px;font-weight:700;color:#e6dac2;text-align:center;line-height:1.45;max-width:224px}
+.dice-layer.win .dice-card{box-shadow:0 0 0 2px rgba(244,210,122,.55),0 0 42px rgba(244,210,122,.55)}
+.dice-layer.lose .dice-card{box-shadow:0 0 0 2px rgba(184,69,53,.6),0 0 42px rgba(184,69,53,.5)}
+@keyframes diceSpin{0%{transform:rotate(0) scale(1)}50%{transform:rotate(180deg) scale(1.12)}100%{transform:rotate(360deg) scale(1)}}
+@keyframes dicePop{0%{transform:scale(.5) rotate(-30deg)}60%{transform:scale(1.25) rotate(8deg)}100%{transform:scale(1) rotate(0)}}
+#scPlay.shake{animation:screenShake .4s ease}
+@keyframes screenShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+@media (prefers-reduced-motion:reduce){ .dice-cube.spinning,.dice-cube.win,.dice-cube.lose,#scPlay.shake{animation:none} .money-float{transition:none} }
 </style>
 </head>
 <body>
@@ -756,7 +786,7 @@ img{display:block;max-width:100%}
         <div class="st" data-k="body"><span>체력</span><b>0</b></div>
         <div class="st" data-k="happy"><span>행복</span><b>0</b></div>
       </div>
-      <div class="money-row"><span id="tierMini">🥣 흙수저</span><span>자산 <b id="moneyTxt">0원</b></span></div>
+      <div class="money-row"><span id="tierMini">🥣 흙수저</span><span class="money-wrap">자산 <b id="moneyTxt">0원</b><span class="money-float" id="moneyFloat" aria-live="polite"></span></span></div>
     </div>
     <div class="play-foot">
       <button class="foot-btn" id="btnChronicle">📜 연대기</button>
@@ -800,6 +830,15 @@ img{display:block;max-width:100%}
     <div class="fm-cap" id="fmCap"></div>
     <div class="fm-skip">탭하면 건너뛰기</div>
     <button class="fm-btn hidden" id="fmBtn">다시 일어서기</button>
+  </div>
+
+  <!-- v19: 리스크 선택 — 주사위/룰렛 판정 레이어 (0.9~1.2초 스핀) -->
+  <div id="diceLayer" class="dice-layer hidden" aria-hidden="true">
+    <div class="dice-card">
+      <div class="dice-label" id="diceLabel">운명의 주사위</div>
+      <div class="dice-stage"><span class="dice-cube" id="diceCube">⚀</span><span class="dice-rollno" id="diceNo"></span></div>
+      <div class="dice-text" id="diceText"></div>
+    </div>
   </div>
 
   <!-- 토스트 · 시트 · 모달 -->
@@ -892,22 +931,27 @@ img{display:block;max-width:100%}
   </div>
 </div>
 
-<script src="js/data_core.js?v=17"></script>
-<script src="js/data_events1.js?v=17"></script>
-<script src="js/data_events2.js?v=17"></script>
-<script src="js/data_events3.js?v=17"></script>
-<script src="js/data_events4.js?v=17"></script>
-<script src="js/data_events5.js?v=17"></script>
-<script src="js/data_special.js?v=17"></script>
-<script src="js/data_gates.js?v=17"></script>
-<script src="js/data_love.js?v=17"></script>
-<script src="js/data_advice.js?v=17"></script>
-<script src="js/data_friend.js?v=17"></script>
-<script src="js/game.js?v=17"></script>
+<script src="js/data_core.js?v=19"></script>
+<script src="js/data_events1.js?v=19"></script>
+<script src="js/data_events2.js?v=19"></script>
+<script src="js/data_events3.js?v=19"></script>
+<script src="js/data_events4.js?v=19"></script>
+<script src="js/data_events5.js?v=19"></script>
+<script src="js/data_events6.js?v=19"></script>
+<script src="js/data_events7.js?v=19"></script>
+<script src="js/data_events8.js?v=19"></script>
+<script src="js/data_special.js?v=19"></script>
+<script src="js/data_gates.js?v=19"></script>
+<script src="js/data_love.js?v=19"></script>
+<script src="js/data_advice.js?v=19"></script>
+<script src="js/data_friend.js?v=19"></script>
+<script src="js/data_flow.js?v=19"></script>
+<script src="js/data_risk.js?v=19"></script>
+<script src="js/game.js?v=19"></script>
 <script>
-/* PWA 서비스워커 등록 (GitHub Pages /life/ 전용) — ?v=17로 구버전 SW·캐시를 즉시 교체 */
+/* PWA 서비스워커 등록 (GitHub Pages /life/ 전용) — ?v=19로 구버전 SW·캐시를 즉시 교체 */
 if ('serviceWorker' in navigator && location.pathname.indexOf('/onestore/') < 0) {
-  window.addEventListener('load', function(){ navigator.serviceWorker.register('./sw.js?v=17').catch(function(){}); });
+  window.addEventListener('load', function(){ navigator.serviceWorker.register('./sw.js?v=19').catch(function(){}); });
 }
 </script>
 </body>

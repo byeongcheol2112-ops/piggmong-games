@@ -1,5 +1,7 @@
 /* ═══ 사랑 체인 16종 — 첫사랑 → 연애 → 결혼 → 위기 → 해로/이혼/재회 ═══
-   need(s)는 엔진이 판정. set 은 love 상태에 병합. scene 은 보통 'love' (위기는 'fall' 변형) */
+   need(s)는 엔진이 판정. set 은 love 상태에 병합. scene 은 보통 'love' (위기는 'fall' 변형)
+   v18: 나이 점프(30대 +3·40대 +4)가 창을 건너뛰어 결혼 체인이 끊기던 문제 — 창을 넓히고 엔진(nextSpecialAge)이
+   조건을 채운 사랑 이벤트 앞에서 멈춘다. lv4 결혼 25~45 · lv6 위기 38~50 · lv7a/b/c 40~56 · lv5b 31~45 */
 window.LIFE_LOVE = [
 
 { id: 'lv1', amin: 15, amax: 17, scene: 'love', stamp: '첫사랑', title: '첫사랑 씨앗', bm: 'love17', need: function (s) { return !s.love.path; },
@@ -10,7 +12,7 @@ window.LIFE_LOVE = [
     { t: '지금은 공부가 먼저라고 마음을 접는다', eff: { iq: 5, happy: -3 }, tip: '공부', res: '연필을 더 세게 쥐었다. 그 애의 웃음소리는 교실 문을 닫고 나서야 사라졌다.', set: { path: 'study' } }
   ] },
 
-{ id: 'lv2a', amin: 17, amax: 22, scene: 'love', stamp: '연인', title: '벚꽃길의 연인', need: function (s) { return s.love.path === 'confess' && !s.love.stage; },
+{ id: 'lv2a', amin: 17, amax: 24, scene: 'love', stamp: '연인', title: '벚꽃길의 연인', need: function (s) { return s.love.path === 'confess' && !s.love.stage; },
   text: '손을 잡고 걷는 벚꽃길, 바람이 꽃잎을 흩뿌린다. 그 애가 "우리, 오래 갈 수 있을까?"라고 조용히 묻는다.',
   choices: [
     { t: '같이 도서관에서 공부하며 함께 간다', eff: { iq: 3, happy: 4 }, tip: '함께', res: '서로의 문제집을 바꿔 들고 풀었다. 함께 공부하니 성적이 더 빨리 올랐다.', set: { stage: 'dating', partner: 1 } },
@@ -24,7 +26,7 @@ window.LIFE_LOVE = [
     { t: '잊기로 하고 그날 밤 길게 걷는다', eff: { happy: -1, body: -1 }, tip: '잊기', res: '새벽의 거리가 조용했다. 다음 날 아침, 조금 더 단단해진 자기 자신을 발견했다.', set: {}, flag: 'lv2b' }
   ] },
 
-{ id: 'lv3', amin: 24, amax: 30, scene: 'love', stamp: '청혼', title: '청혼의 밤', need: function (s) { return s.love.path === 'confess' && s.love.stage === 'dating' && !s.flags.lv3; },
+{ id: 'lv3', amin: 24, amax: 32, scene: 'love', stamp: '청혼', title: '청혼의 밤', need: function (s) { return s.love.path === 'confess' && s.love.stage === 'dating' && !s.flags.lv3; },
   text: '한강이 보이는 식당, 반지 상자는 아직 주머니 속에서 묵직하다. 그 애가 "오늘 무슨 날이야?"라고 웃는다.',
   choices: [
     { t: '주머니에서 반지 상자를 꺼낸다', eff: { happy: 6, charm: 3 }, tip: '청혼', res: '"응, 하자." 식당 사람들이 박수를 쳤다. 한강의 불빛이 유난히 밝았다.', set: { engaged: 1 }, flag: 'lv3' },
@@ -39,7 +41,7 @@ window.LIFE_LOVE = [
     { t: '반갑게 인사만 하고 지나친다', eff: { iq: 2, happy: -1 }, tip: '스치는 인연', res: '서점 문을 나서며 한 번 뒤돌아봤다. 그 애는 이미 다른 책을 고르고 있었다.', set: {}, flag: 'lv3b' }
   ] },
 
-{ id: 'lv4', amin: 25, amax: 33, scene: 'love', stamp: '결혼', title: '작은 결혼식', need: function (s) { return s.love.engaged && s.love.stage !== 'married'; },
+{ id: 'lv4', amin: 25, amax: 45, scene: 'love', stamp: '결혼', title: '작은 결혼식', need: function (s) { return s.love.engaged && s.love.stage !== 'married'; },
   text: '예식장 입구에 하얀 꽃이 놓였다. 신부·신랑의 손이 떨린다. 사회자가 이름을 부르고, 두 사람이 마주 본다.',
   choices: [
     { t: '가족과 가까운 사람만 불러 조촐하게 연다', eff: { happy: 6, charm: 2 }, tip: '결혼', res: '스무 명 남짓한 식이었다. 축가도 없었지만 박수가 길었다. 두 사람은 이제 한 가족이다.', set: { stage: 'married', spouse: 1 }, flag: 'lv4' },
@@ -47,21 +49,21 @@ window.LIFE_LOVE = [
     { t: '아직은 결혼보다 각자의 길을 택한다', eff: { iq: 3, happy: -2 }, tip: '보류', res: '두 사람은 서로를 보내기로 했다. 결혼식장 예약은 취소됐다.', set: { stage: 'broken', engaged: 0 }, flag: 'lv4' }
   ] },
 
-{ id: 'lv5', amin: 27, amax: 36, scene: 'love', stamp: '새 인연', title: '이별의 상처', need: function (s) { return (s.love.stage === 'broken' || (s.startAge >= 30 && !s.love.stage)) && !s.flags.lv5 && !s.love.engaged; },
+{ id: 'lv5', amin: 27, amax: 40, scene: 'love', stamp: '새 인연', title: '이별의 상처', need: function (s) { return (s.love.stage === 'broken' || (s.startAge >= 30 && !s.love.stage)) && !s.flags.lv5 && !s.love.engaged; },
   text: '이별의 여운이 오래 남았다. 주말 아침, 친구가 "오늘 소개할 사람 있어"라고 말한다.',
   choices: [
     { t: '용기를 내어 소개팅에 나간다', eff: { charm: 3, happy: 4 }, tip: '새 인연', res: '카페 창가 자리. 처음엔 어색했지만 웃을 때 눈이 예뻤다. 두 사람은 그날 저녁을 함께 먹었다.', set: { stage: 'dating2', partner: 3 }, flag: 'lv5' },
     { t: '혼자가 편하다며 거절한다', eff: { iq: 2, happy: 1 }, tip: '혼자', res: '주말 아침을 온전히 내 것으로 썼다. 나쁘지 않았다.', set: { stage: 'alone' }, flag: 'lv5' }
   ] },
 
-{ id: 'lv5b', amin: 31, amax: 37, scene: 'love', stamp: '결혼', title: '늦은 결혼', need: function (s) { return s.love.stage === 'dating2' && !s.flags.lv4; },
+{ id: 'lv5b', amin: 31, amax: 45, scene: 'love', stamp: '결혼', title: '늦은 결혼', need: function (s) { return s.love.stage === 'dating2' && !s.flags.lv4; },
   text: '두 번째 인연과의 시간이 쌓였다. 어느 날 저녁, 그 사람이 "우리, 그냥 살아볼래요?"라고 웃으며 말한다.',
   choices: [
     { t: '가볍게 동거부터 시작한다', eff: { happy: 5, charm: 2 }, tip: '동거', res: '작은 아파트에 두 사람의 컵이 놓였다. 아침 모닝커피가 생겼다.', set: { stage: 'married', spouse: 2 }, flag: 'lv4' },
     { t: '혼인신고를 하고 정식으로 가정을 이룬다', eff: { happy: 5, money: -200, charm: 2 }, tip: '결혼', res: '구청 창구에서 도장을 찍었다. 종이 한 장이 무겁고 따뜻했다.', set: { stage: 'married', spouse: 2 }, flag: 'lv4' }
   ] },
 
-{ id: 'lv6', amin: 38, amax: 40, scene: 'fall', stamp: '위기', title: '부부의 위기', bm: 'divorce38', need: function (s) { return s.love.stage === 'married' && !s.flags.lv6; },
+{ id: 'lv6', amin: 38, amax: 50, scene: 'fall', stamp: '위기', title: '부부의 위기', bm: 'divorce38', need: function (s) { return s.love.stage === 'married' && !s.flags.lv6; },
   text: '열흘째 서로 눈도 마주치지 않았다. 현관문 앞에서 {he} 멈춰 서서 조심스럽게 말했다. "우리… 이대로 끝낼 거야, 아니면 한 번만 더 얘기해 볼까?"',
   choices: [
     { t: '한 번 더 노력한다 — 상담 예약을 잡고 재약속한다', eff: { happy: 3, charm: 2 }, tip: '노력', res: '부부 상담 예약 문자를 보냈다. 열흘 만에 식탁에 두 그릇이 나란히 놓였다.', set: { crisis: 'effort' }, flag: 'lv6' },
@@ -69,22 +71,22 @@ window.LIFE_LOVE = [
     { t: '냉전으로 버틴다', eff: { happy: -4, body: -1 }, tip: '냉전', res: '같은 집, 다른 방. 그 뒤로는 식탁에서 말을 주고받지 않았다.', set: { crisis: 'cold' }, flag: 'lv6' }
   ] },
 
-{ id: 'lv7a', amin: 40, amax: 43, scene: 'love', stamp: '해로', title: '다시 식탁에 마주 앉아', need: function (s) { return s.love.crisis === 'effort' && !s.love.crisisDone; },
+{ id: 'lv7a', amin: 40, amax: 55, scene: 'love', stamp: '해로', title: '다시 식탁에 마주 앉아', need: function (s) { return s.love.crisis === 'effort' && !s.love.crisisDone; },
   text: '상담실을 나와 처음으로 둘이서 저녁을 먹었다. 그 사람이 조심스럽게 천천히 말을 꺼낸다. "그날… 네가 힘들었던 거, 나는 몰랐어."',
   choices: [
     { t: '상담을 계속하고 매주 한 번 데이트를 한다', eff: { happy: 6, charm: 3 }, tip: '해로', res: '일요일마다 새 약속이 생겼다. 두 사람은 처음 만난 날처럼 웃었다.', set: { crisisDone: 1, stage: 'haero' } },
     { t: '다시 부딪히며 서로를 알아 간다', eff: { happy: 4, iq: 2 }, tip: '늦은 화해', res: '아팠던 이야기를 끝내고 나서야, 서로의 손을 다시 잡았다. 늦었지만 화해였다.', set: { crisisDone: 1, stage: 'late' } }
   ] },
 
-{ id: 'lv7b', amin: 41, amax: 48, scene: 'fall', stamp: '이혼', title: '이혼 후의 첫 아침', need: function (s) { return s.love.crisis === 'divorce' && !s.love.crisisDone; },
+{ id: 'lv7b', amin: 41, amax: 56, scene: 'fall', stamp: '이혼', title: '이혼 후의 첫 아침', need: function (s) { return s.love.crisis === 'divorce' && !s.love.crisisDone; },
   text: '짐을 반만 들고 나온 원룸. 이제 아침밥을 누가 차려 줄 사람도 없다. 홀가분한가 하면, 이상하게 코끝이 시리다.',
   choices: [
-    { t: '새로운 사람과 재혼한다', eff: { happy: 4, charm: 3 }, tip: '재혼', res: '새로운 가족이 생겼다. 아이의 이름을 부를 때마다, 인생이 다시 시작되는 기분이었다.', set: { crisisDone: 1, stage: 'remarried', spouse: 3 } },
+    { t: '새로운 사람과 재혼한다', eff: { happy: 4, charm: 3 }, tip: '재혼', res: '새 가족이 생겼다. 집 안에 웃음소리가 다시 들릴 때마다, 인생이 다시 시작되는 기분이었다.', set: { crisisDone: 1, stage: 'remarried', spouse: 3 } },
     { t: '혼자만의 삶을 즐긴다', eff: { happy: 4, iq: 2 }, tip: '독신', res: '주말마다 좋아하는 것을 했다. 혼자여도 인생은 충분히 넓었다.', set: { crisisDone: 1, stage: 'alone_ok' } },
     { t: '첫사랑에게 연락을 해 본다', eff: { charm: 2, happy: 2 }, tip: '재회', res: '문자를 보냈다. 답장이 한참 뒤에 왔다. "나도 가끔 네 생각 했어."', set: { crisisDone: 1, stage: 'reunion' }, flag: 'reunionTry' }
   ] },
 
-{ id: 'lv7c', amin: 40, amax: 45, scene: 'fall', stamp: '냉전', title: '같은 집 다른 방', need: function (s) { return s.love.crisis === 'cold' && !s.love.crisisDone; },
+{ id: 'lv7c', amin: 40, amax: 55, scene: 'fall', stamp: '냉전', title: '같은 집 다른 방', need: function (s) { return s.love.crisis === 'cold' && !s.love.crisisDone; },
   text: '몇 년째 이어진 냉전. 오늘 밤 창밖에는 비가 내린다. 다른 방에서 기침 소리가 들린다. 문을 두드릴까.',
   choices: [
     { t: '문을 두드리고 오래 이야기한다', eff: { happy: 3, charm: 2 }, tip: '늦은 화해', res: '문 너머로 "밥은 먹었어?"라는 말이 들렸다. 늦었지만, 화해였다.', set: { crisisDone: 1, stage: 'late' } },

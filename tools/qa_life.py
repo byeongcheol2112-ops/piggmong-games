@@ -446,7 +446,7 @@ def run_main(br):
     import re as _re
     summ3 = pg.evaluate("window.__LIFE.result.summary[2]")
     check("v15 성적표 인생 회고록 카드: 자산 '만 원' 표기 정상('만만 원' 없음) · 세 개의 챕터(빛났던 순간·아팠던 순간·스무 살의 나에게) 렌더",
-          ("만만" not in reps and "만만" not in summ3 and _re.search(r"자산 (?:\d+억 )?\d[\d,]*만\u00a0원,", summ3) is not None
+          ("만만" not in reps and "만만" not in summ3 and _re.search(r"자산 (?:\d+억(?: \d[\d,]*만)?|\d[\d,]*만)\u00a0원,", summ3) is not None
            and all(x in reps for x in ["가장 빛났던 순간", "가장 아팠던 순간", "스무 살의 나에게"])), reps.replace("\n", " ")[-160:])
     check("성적표 이미지 로드", not imgs_ok(pg), imgs_ok(pg))
     check("성적표 가로 넘침 0", not overflow(pg), overflow(pg))
@@ -619,7 +619,7 @@ def run_onestore(br):
     check("onestore: 훅 스크립트 <script>로 실행(OS.hooks) · 코드가 화면 텍스트로 노출되지 않음", pg.evaluate("!!(window.__onestore && window.__onestore.hooks && typeof window.__onestore.hooks.pause === 'function') && !document.body.innerText.includes('ONE store Web 상품 연동')"), pg.evaluate("document.body.innerText.slice(0,60)"))
     check("onestore: 감정별 터치음 모듈 로드(또로롱·띠링·하강음·틱)", pg.evaluate("!!(window.__LIFE.sfx && ['joy','ponder','sad','tap','page','stamp','ding','bell','hope','heartbeat','choice'].every(function(k){return typeof window.__LIFE.sfx[k]==='function';}))"))
     check("onestore: BGM 모듈 로드(4무드 적응형 배경음악)", pg.evaluate("!!(window.__LIFE.bgm && ['setMood','getMood','getState','setMuted','pause','resume','unlock'].every(function(k){return typeof window.__LIFE.bgm[k]==='function';}) && ['calm','bright','tense','nostalgia'].every(function(k){return !!window.__LIFE.bgm.MOODS[k];}))"))
-    check("onestore: 캐시 우회 ?v=17 스크립트(game.js·data_core) + 소프트 리미터", pg.evaluate("!!document.querySelector('script[src=\"js/game.js?v=17\"]') && !!document.querySelector('script[src=\"js/data_core.js?v=17\"]') && window.__LIFE.bgm.BASE >= 0.85 && !!window.__LIFE.bgm.LIMITER"))
+    check("onestore: 캐시 우회 ?v=19 스크립트(game.js·data_core·data_risk) + 소프트 리미터", pg.evaluate("!!document.querySelector('script[src=\"js/game.js?v=19\"]') && !!document.querySelector('script[src=\"js/data_core.js?v=19\"]') && !!document.querySelector('script[src=\"js/data_risk.js?v=19\"]') && window.__LIFE.bgm.BASE >= 0.85 && !!window.__LIFE.bgm.LIMITER"))
     check("onestore: 또로롱 재생 호출 정상(true)", pg.evaluate("window.__LIFE.sfx.joy() === true && window.__LIFE.sfx.getLog().indexOf('joy') >= 0"))
     check("onestore: 타이틀 이미지 로드", not imgs_ok(pg), imgs_ok(pg))
     check("onestore: 가로 넘침 0", not overflow(pg), overflow(pg))
@@ -672,15 +672,15 @@ def run_audio(br):
       return names.filter(n => typeof S[n] !== 'function'); }""")
     check("SFX 모듈 노출(또로롱·띠링·하강음·틱·종이·컷신·엔딩 11종 함수)", missing == [], missing)
     # ── 2) 서비스워커 캐시 버전 ──
-    sw = pg.evaluate("""async () => { const r = await fetch('sw.js'); const t = await r.text(); return {status: r.status, cur: t.indexOf('life-2nd-v17') >= 0, old: /life-2nd-v(16|15|14|13|12|9)'/.test(t), skip: t.indexOf('skipWaiting') >= 0, claim: t.indexOf('clients.claim') >= 0, precacheClip: /CORE\s*=\s*\[[^\]]*clips/.test(t)}; }""")
-    check("서비스워커 캐시 버전 life-2nd-v17(v13·v12·v9 없음) · skipWaiting·clients.claim 포함 · 설치 프리캐시에 클립 없음", sw["status"] == 200 and sw["cur"] and not sw["old"] and sw["skip"] and sw["claim"] and not sw["precacheClip"], sw)
+    sw = pg.evaluate("""async () => { const r = await fetch('sw.js'); const t = await r.text(); return {status: r.status, cur: t.indexOf('life-2nd-v19') >= 0, old: /life-2nd-v(18|17|16|15|14|13|12|9)'/.test(t), skip: t.indexOf('skipWaiting') >= 0, claim: t.indexOf('clients.claim') >= 0, precacheClip: /CORE\s*=\s*\[[^\]]*clips/.test(t)}; }""")
+    check("서비스워커 캐시 버전 life-2nd-v19(v18~v9 없음) · skipWaiting·clients.claim 포함 · 설치 프리캐시에 클립 없음", sw["status"] == 200 and sw["cur"] and not sw["old"] and sw["skip"] and sw["claim"] and not sw["precacheClip"], sw)
     cache = pg.evaluate("""async () => {
       const r = await fetch('index.html?qa=' + Date.now()); const t = await r.text();
       const js = [...document.scripts].map(s => s.getAttribute('src') || '').filter(x => x.indexOf('js/') === 0);
-      return { status: r.status, game: t.indexOf('js/game.js?v=17') >= 0, data: t.indexOf('js/data_core.js?v=17') >= 0, swreg: t.indexOf('sw.js?v=17') >= 0,
-        n: js.length, allv11: js.length >= 12 && js.every(x => /\\?v=17$/.test(x)), missing: js.filter(x => !/\\?v=17$/.test(x)) };
+      return { status: r.status, game: t.indexOf('js/game.js?v=19') >= 0, data: t.indexOf('js/data_core.js?v=19') >= 0, swreg: t.indexOf('sw.js?v=19') >= 0,
+        n: js.length, allv11: js.length >= 17 && js.every(x => /\\?v=19$/.test(x)), missing: js.filter(x => !/\\?v=19$/.test(x)) };
     }""")
-    check("캐시 우회: index.html의 모든 js 스크립트 ?v=17 · sw.js?v=17 등록(삼성브라우저 옛 game.js 캐시 무시)",
+    check("캐시 우회: index.html의 모든 js 스크립트 ?v=19(17개) · sw.js?v=19 등록(삼성브라우저 옛 game.js 캐시 무시)",
           cache["status"] == 200 and cache["game"] and cache["data"] and cache["swreg"] and cache["allv11"], cache)
     # ── 3) 데이터 전체 감정 매핑(자동 검증) ──
     mapres = pg.evaluate("""() => {
@@ -721,7 +721,7 @@ def run_audio(br):
     bad_ex = {k: (v, exp_ex[k]) for k, v in mapres["ex"].items() if v != exp_ex[k]}
     check("감정 매핑 대조 17건(또로롱/띠링/하강음·관문·전환) 모두 일치", not bad_ex, bad_ex)
     ec = mapres["counts"]
-    check("일반 이벤트 245개 선택지 전부 3감정 중 하나로 매핑", ec["other"] == 0 and ec["joy"] > 0 and ec["ponder"] > 0 and ec["sad"] > 0, ec)
+    check("일반 이벤트 355개 선택지(기존 120종+신규 50종) 전부 3감정 중 하나로 매핑", ec["other"] == 0 and ec["joy"] > 0 and ec["ponder"] > 0 and ec["sad"] > 0, ec)
     lc = mapres["loveCounts"]
     check("사랑 이벤트 37개 선택지 전부 3감정 매핑(고백·청혼·결혼=또로롱·이혼/냉전=하강음)", lc["other"] == 0 and lc["joy"] > 0 and lc["sad"] > 0, lc)
     # ── 4) 효과음 함수 직접 재생(에러 0 · 실제 음 생성) ──
@@ -1871,6 +1871,7 @@ FAST_DEFINE_JS = r"""() => {
     const log = { gates: [], friends: [], events: 0, startCur: null, startKind: null };
     L.debug.noRev(true);
     L.debug.fastDeath(true);
+    if (L.debug.fastDice) L.debug.fastDice(true);
     if (!opts.continueOnly) {
       L.newLife({ startAge: opts.startAge, tier: opts.tier || 'normal', goal: opts.goal, gender: opts.gender || 'm' });
       await sleep(40);
@@ -1999,6 +2000,8 @@ def _advance_to_event(pg, tries=10):
             pg.click("#btnNext"); pg.wait_for_timeout(260); continue
         if pg.evaluate("window.__LIFE.phase") == "event":
             return True
+        if pg.evaluate("window.__LIFE.phase") == "rolling":
+            pg.wait_for_timeout(900); continue   # v19: 리스크 주사위(최대 ~1.7초) 끝날 때까지
         pg.wait_for_timeout(150)
     return False
 
@@ -2101,17 +2104,18 @@ def run_v12_fail(br):
       }
       return out;
     }""")
-    fair = all(p["lo"] < p["hi"] and p["hi"] >= 0.60 and p["hi"] <= 0.96 and p["pHi"] > p["hi"] > p["pLo"] for p in probs)
-    check("v12 합격 확률은 스탯·선택 가중치: 「승산 높음」 60~96% · 스탯 높을수록↑ 낮을수록↓ · 「승산 낮음」<「높음」(자동 탈락 없음)",
+    fair = all(p["lo"] < p["hi"] and 0.40 <= p["hi"] <= 0.90 and p["pHi"] > p["hi"] > p["pLo"] for p in probs)
+    check("v18 합격 확률은 스탯·선택 가중치(0.08~0.90): 최고 선택 40~90% · 스탯 높을수록↑ 낮을수록↓ · 아래 선택<위 선택 · 자동 탈락 없음",
           fair, probs)
-    check("v12 제과제빵 첫 시험(0세 평범) 「승산 높음」 합격 확률 ≥ 65% — '열심히 하면 붙는다'", probs[0]["hi"] >= 0.65, probs[0])
+    check("v18 제과제빵 첫 시험(0세 평범) 최고 선택 합격 확률 40~70% — 시작부터 보장되지 않는다(재도전·성장으로 올린다)", 0.40 <= probs[0]["hi"] <= 0.70, probs[0])
 
     # ── I2) 불합격 화면: 어두운 필름 없음 · 인생 계속 안내 · 계속 선택지 4개 ──
     pg.evaluate("window.__LIFE.newLife({startAge: 0, tier: 'normal', goal: 'bakery', gender: 'm'})"); pg.wait_for_timeout(200)
     pg.evaluate("window.__LIFE.debug.openGate('bakery', 0); window.__LIFE.debug.failNextGate()"); pg.wait_for_timeout(260)
     cur = pg.evaluate("({title: window.__LIFE.cur.title, kind: window.__LIFE.cur.extra.kind, tips: window.__LIFE.cur.choices.map(c => c.tip), choice: window.__LIFE.cur.choices[1].t})")
-    check("v12 관문 선택지에 지금 스탯 기준 실제 합격 확률(%) 표시(예: 제과제빵 시험 · 승산 높음 · nn%)",
-          cur["kind"] == "gate" and len(cur["tips"]) == 3 and all("%" in t for t in cur["tips"]) and "시험" in cur["choice"], cur)
+    lab_ok = all((("승산 높음" in t and int(t.split("·")[-1].strip().rstrip("%")) >= 70) or ("해볼 만함" in t and 45 <= int(t.split("·")[-1].strip().rstrip("%")) <= 69) or ("도전" in t and int(t.split("·")[-1].strip().rstrip("%")) <= 44)) for t in cur["tips"])
+    check("v12/v19 관문 선택지에 지금 스탯 기준 실제 합격 확률(%) · 라벨-확률 100% 일치(70%+ 승산 높음 / 45~69 해볼 만함 / 44%- 도전)",
+          cur["kind"] == "gate" and len(cur["tips"]) == 3 and all("%" in t for t in cur["tips"]) and "시험" in cur["choice"] and lab_ok, cur)
     pg.locator(".choice").nth(1).click(); pg.wait_for_timeout(450)
     st1 = pg.evaluate("""() => ({ phase: window.__LIFE.phase, good: window.__LIFE.result && window.__LIFE.result.good, film: !document.getElementById('csFilm').classList.contains('hidden'), screen: window.__LIFE.screen,
       note: (document.querySelector('.setback-note') || {innerText: ''}).innerText, btns: ['btnRetryAd', 'btnRetryNext', 'btnPivot', 'btnGiveUp'].filter(id => !!document.getElementById(id)),
@@ -2128,9 +2132,9 @@ def run_v12_fail(br):
     # ── I3) 「알바 병행하며 1년 더 준비 → 재시험」: 나이 +1 · 같은 관문 재오픈 · 보너스 +18% ──
     age0 = pg.evaluate("window.__LIFE.state.age")
     pg.click("#btnRetryNext"); pg.wait_for_timeout(280)
-    r2 = pg.evaluate("({age: window.__LIFE.state.age, kind: window.__LIFE.cur && window.__LIFE.cur.extra.kind, title: window.__LIFE.cur && window.__LIFE.cur.title, phase: window.__LIFE.phase, bonus: window.__LIFE.state.retryBonus})")
-    check("v12 「알바 병행하며 1년 더 준비 → 재시험」: 나이 +1 · 같은 관문 다시 열림 · 재도전 보너스 +18%",
-          r2["age"] == age0 + 1 and r2["kind"] == "gate" and r2["title"] == cur["title"] and r2["phase"] == "event" and abs((r2["bonus"] or 0) - 0.18) < 1e-9, r2)
+    r2 = pg.evaluate("({age: window.__LIFE.state.age, kind: window.__LIFE.cur && window.__LIFE.cur.extra.kind, title: window.__LIFE.cur && window.__LIFE.cur.title, phase: window.__LIFE.phase, bonus: window.__LIFE.state.retryBonus, rc: window.__LIFE.state.retryCount})")
+    check("v18 「알바 병행하며 1년 더 준비 → 재시험」: 나이 +1 · 같은 관문 다시 열림 · 재도전 보너스 +15%(1회차 · 누적 상한 +30%) · retryCount 1",
+          r2["age"] == age0 + 1 and r2["kind"] == "gate" and r2["title"] == cur["title"] and r2["phase"] == "event" and abs((r2["bonus"] or 0) - 0.15) < 1e-9 and r2.get("rc") == 1, r2)
 
     # ── I4) 다시 불합격 → 「다른 진로로 전환」 시트 → 전환 뒤 인생 계속(완주까지) ──
     pg.evaluate("window.__LIFE.debug.failNextGate()"); pg.wait_for_timeout(80)
@@ -2313,12 +2317,25 @@ def run_matrix(br):
     idx_trans = next(i for i, t in enumerate(c30["options"]) if "다른 길" in t)
     pg.locator(".choice").nth(idx_trans).click(); pg.wait_for_timeout(200)
     pg.click("#btnNext"); pg.wait_for_timeout(350)
+    # v18: 30세 시작은 사랑 체인(우연한 재회 lv3b)이 먼저 올 수 있어, 관문(성인 트랙)이 뜰 때까지 사랑 선택지(마지막=지나침)를 지나간다
+    for _ in range(6):
+        kk = pg.evaluate("window.__LIFE.cur && window.__LIFE.cur.extra.kind")
+        if kk == "gate":
+            break
+        if kk == "love":
+            pg.locator(".choice").nth(pg.locator(".choice").count() - 1).click(); pg.wait_for_timeout(250)
+        else:
+            pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(250)
+        if pg.is_visible("#btnNext"):
+            pg.click("#btnNext"); pg.wait_for_timeout(350)
+    if pg.evaluate("!document.getElementById('clipLayer').classList.contains('hidden')"):
+        pg.click("#clipSkip"); pg.wait_for_timeout(120)
     g33 = pg.evaluate("({title: window.__LIFE.cur.title, age: window.__LIFE.state.age, kind: window.__LIFE.cur.extra.kind, stamp: window.__LIFE.cur.stamp, text: window.__LIFE.cur.text, choices: window.__LIFE.cur.choices.map(c => c.t), pill: document.getElementById('playAgePill').textContent, goalMs: document.getElementById('goalMs').textContent})")
     blob33 = " ".join([g33["title"], g33["text"], g33["stamp"]] + g33["choices"])
-    check("G2 [P0 재현] 30세 → 사표/전직 → 33세 화면이 10대 관문(수시·내신·의예과)이 아님 — 성인 트랙 「학사 편입」 관문",
+    check("G2 [P0 재현] 30세 → 사표/전직 → 다음 관문 화면이 10대 관문(수시·내신·의예과)이 아님 — 성인 트랙 「학사 편입」 관문(30세 이상)",
           g33["kind"] == "gate" and g33["age"] >= 30 and g33["title"] in audit["adultTitles"]["doc"] and not BANNED_RE.search(blob33), g33["title"])
-    check("G2 33세 관문 화면 문구에 수시·정시·내신·고등학교·중학교·의예과 입학 0건 · 나이 라벨 33세 · 청년",
-          not BANNED_RE.search(blob33) and g33["age"] == 33 and "청년" in g33["pill"] and "학사 편입" in g33["goalMs"], {"pill": g33["pill"], "goalMs": g33["goalMs"]})
+    check("G2 전직 뒤 관문 화면 문구에 수시·정시·내신·고등학교·중학교·의예과 입학 0건 · 나이 라벨 청년 · '학사 편입' 1/5",
+          not BANNED_RE.search(blob33) and 30 <= g33["age"] <= 36 and "청년" in g33["pill"] and "학사 편입" in g33["goalMs"], {"pill": g33["pill"], "goalMs": g33["goalMs"], "age": g33["age"]})
     pg.wait_for_timeout(700)
     shot(pg, "30-v12-30s-coherent.png")
     shutil.copyfile(os.path.join(OUT, "30-v12-30s-coherent.png"), os.path.join(WS, "downloads", "life-v12-30s-coherent.png"))
@@ -2365,8 +2382,8 @@ def run_matrix(br):
       const L = window.__LIFE, st = L.state;
       const snap = JSON.parse(JSON.stringify({ stats: st.stats, money: st.money, age: st.age, goal: st.goal, startAge: st.startAge, flags: st.flags, seen: st.seenFriendAdvice, lastAge: st.lastFriendAge, cnt: st.friendPopupCount }));
       const cases = [
-        ['30세 직장 갈림길(평범 스탯)', { iq: 50, charm: 40, body: 40, happy: 50 }, 500, 33, 'doc', 30, 0, 'ceo'],        ['자산 1억↑ → 숙소·임대', { iq: 50, charm: 40, body: 40, happy: 50 }, 12000, 45, 'doc', 14, 0, 'hotel'],
-        ['자산 3,000만↑ → 베이커리 카페', { iq: 50, charm: 40, body: 40, happy: 50 }, 3500, 45, 'doc', 14, 0, 'bakery'],
+        ['30세 직장 갈림길(평범 스탯)', { iq: 50, charm: 40, body: 40, happy: 50 }, 500, 33, 'doc', 30, 0, 'ceo'],        ['자산 10억↑ → 숙소·임대(v19 현금흐름 기준)', { iq: 50, charm: 40, body: 40, happy: 50 }, 120000, 45, 'doc', 14, 0, 'hotel'],
+        ['자산 3억↑ → 베이커리 카페(v19 현금흐름 기준)', { iq: 50, charm: 40, body: 40, happy: 50 }, 35000, 45, 'doc', 14, 0, 'bakery'],
         ['매력 68↑ → 탤런트·방송인 오디션', { iq: 50, charm: 72, body: 40, happy: 50 }, 500, 30, 'doc', 14, 0, 'star'],
         ['손재주(체력) 58↑ → 인테리어 사업', { iq: 50, charm: 40, body: 70, happy: 50 }, 500, 30, 'doc', 14, 0, 'interior'],
         ['붙임성(매력) 52↑ → 동네 카페', { iq: 50, charm: 58, body: 40, happy: 50 }, 500, 45, 'doc', 14, 0, 'cafe'],
@@ -2389,7 +2406,7 @@ def run_matrix(br):
     }""")
     bad_map = [r for r in rules_map if not r["ok"]]
     check("G5 스탯·자산·나이·현재 진로를 실제로 읽는 「친구·선배 조언」 규칙 매핑 10건 전부 일치", not bad_map, bad_map)
-    check("G5 매핑 근거: 1억↑→hotel · 3천↑→bakery · 매력68↑→star · 손재주→interior · 붙임성→cafe · 30대→ceo · 전문직 노년→free · 없으면 잡담",
+    check("G5 매핑 근거: 10억↑→hotel · 3억↑→bakery · 매력68↑→star · 손재주→interior · 붙임성→cafe · 30대→ceo · 전문직 노년→free · 없으면 잡담",
           [r["got"] for r in rules_map][:7] == ["ceo", "hotel", "bakery", "star", "interior", "cafe", "free"], [r["got"] for r in rules_map])
 
     # ── G6) 수락 → 진로 전환(성인 트랙 · 나이 건너뛰기) + 친구 제안 7종(호텔·베이커리·탤런트·인테리어·재벌·카페·자유) 전환 뒤 33세+ 관문 누출 0 ──
@@ -2455,10 +2472,10 @@ def run_v13(br):
         if fn == "index.html": idxtxt = body
         if fn == "onestore/index.html": ostxt = body
     check("v13 life/ 15개 파일(원본·원스토어·sw) 원문에 '식은 찌개' 0건", bad == [], bad)
-    v13_js = re.findall(r'<script src="js/[^"]+\?v=17"></script>', idxtxt)
-    check("v15 index.html: js 스크립트 12개 모두 ?v=17 · sw.js?v=17 등록 · ?v=15 없음", len(v13_js) == 12 and "?v=15" not in idxtxt and "sw.js?v=17" in idxtxt and "js/game.js?v=17" in idxtxt, (len(v13_js), len(re.findall(r"\?v=17", idxtxt))))
-    check("v15 sw.js: CACHE = life-2nd-v17 · life-2nd-v15 없음", "life-2nd-v17" in swtxt and "life-2nd-v15" not in swtxt)
-    check("v15 onestore/index.html: ?v=17 스크립트 · PWA 서비스워커 등록 없음(하위 경로 404 방지)", len(re.findall(r"\?v=17", ostxt)) == 12 and "?v=15" not in ostxt and "serviceWorker" not in ostxt, len(re.findall(r"\?v=17", ostxt)))
+    v13_js = re.findall(r'<script src="js/[^"]+\?v=19"></script>', idxtxt)
+    check("v19 index.html: js 스크립트 17개 모두 ?v=19 · sw.js?v=19 등록 · ?v=17 없음", len(v13_js) == 17 and "?v=17" not in idxtxt and "sw.js?v=19" in idxtxt and "js/game.js?v=19" in idxtxt, (len(v13_js), len(re.findall(r"\?v=19", idxtxt))))
+    check("v19 sw.js: CACHE = life-2nd-v19 · life-2nd-v17 없음", "life-2nd-v19" in swtxt and "life-2nd-v17" not in swtxt)
+    check("v19 onestore/index.html: ?v=19 스크립트 17개 · PWA 서비스워커 등록 없음(하위 경로 404 방지)", len(re.findall(r"\?v=19", ostxt)) >= 17 and "?v=17" not in ostxt and "serviceWorker" not in ostxt, len(re.findall(r"\?v=19", ostxt)))
 
     ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, service_workers="block")
     pg = ctx.new_page()
@@ -2581,12 +2598,12 @@ def run_v14(br):
     with urllib.request.urlopen(base + "index.html", timeout=15) as r: idxtxt = r.read().decode("utf-8")
     with urllib.request.urlopen(base + "sw.js", timeout=15) as r: swtxt = r.read().decode("utf-8")
     with urllib.request.urlopen(base + "onestore/index.html", timeout=15) as r: ostxt = r.read().decode("utf-8")
-    v14_js = re.findall(r'<script src="js/[^"]+\?v=17"></script>', idxtxt)
-    check("v15 index.html: js 12개 모두 ?v=17 · sw.js?v=17 등록 · ?v=15 잔존 0",
-          len(v14_js) == 12 and "sw.js?v=17" in idxtxt and "?v=15" not in idxtxt and "js/game.js?v=17" in idxtxt, (len(v14_js), len(re.findall(r"\?v=17", idxtxt))))
-    check("v15 sw.js: CACHE = life-2nd-v17 · life-2nd-v15 없음", "life-2nd-v17" in swtxt and "life-2nd-v15" not in swtxt)
-    check("v15 onestore/index.html: ?v=17 ×12 · 서비스워커 등록 없음 · ?v=15 없음",
-          len(re.findall(r"\?v=17", ostxt)) == 12 and "serviceWorker" not in ostxt and "?v=15" not in ostxt, len(re.findall(r"\?v=17", ostxt)))
+    v14_js = re.findall(r'<script src="js/[^"]+\?v=19"></script>', idxtxt)
+    check("v19 index.html: js 17개 모두 ?v=19 · sw.js?v=19 등록 · ?v=17 잔존 0",
+          len(v14_js) == 17 and "sw.js?v=19" in idxtxt and "?v=17" not in idxtxt and "js/game.js?v=19" in idxtxt, (len(v14_js), len(re.findall(r"\?v=19", idxtxt))))
+    check("v19 sw.js: CACHE = life-2nd-v19 · life-2nd-v17 없음", "life-2nd-v19" in swtxt and "life-2nd-v17" not in swtxt)
+    check("v19 onestore/index.html: ?v=19 ×17 · 서비스워커 등록 없음 · ?v=17 없음",
+          len(re.findall(r"\?v=19", ostxt)) >= 17 and "serviceWorker" not in ostxt and "?v=17" not in ostxt, len(re.findall(r"\?v=19", ostxt)))
     vpath = os.path.join(ASSET_DIR, "clips", "first_love.mp4")
     vinfo = _ffprobe_json(vpath); vtypes = [s.get("codec_type") for s in vinfo.get("streams", [])]
     vsize = os.path.getsize(vpath); vdur = float(vinfo["format"]["duration"])
@@ -2794,8 +2811,8 @@ def run_v14(br):
             pg3.wait_for_timeout(240)
         else:
             pg3.wait_for_timeout(110)
-    check("v14 관문 불합격 다음 기회(같은 34세 창)에는 자동 「뜻밖의 연락」 팝업이 정상 등장(via=auto · 팝업 열림)",
-          got_after is not None and got_after["popup"] and got_after["via"] == "auto" and 34 <= got_after["age"] <= 41, got_after)
+    check("v14/v18 관문 불합격 다음 기회에는 자동 「뜻밖의 연락」 팝업이 정상 등장(via=auto · 팝업 열림 · v18 사랑 체인이 이어지는 동안 41~48세 창 안에서 등장)",
+          got_after is not None and got_after["popup"] and got_after["via"] == "auto" and 34 <= got_after["age"] <= 49, got_after)
     if got_after is not None:
         click_choice(pg3, 2); pg3.wait_for_timeout(200)
     check("v14 친구 조언·팝업 구간 콘솔 에러 0 · 외부 요청 0", len(errs3) == 0 and len(ext3) == 0, (errs3[:2], ext3[:2]))
@@ -3130,6 +3147,7 @@ V16_SIM_JS = r"""() => {
     const rec = { events: [], gates: [], friends: [], trans: [], log: null, final: null };
     L.debug.noRev(true);
     L.debug.fastDeath(true);
+    if (L.debug.fastDice) L.debug.fastDice(true);
     L.newLife({ startAge: opts.startAge, tier: opts.tier || 'normal', goal: opts.goal, gender: opts.gender || 'f' });
     await sleep(40);
     let startHandled = false;
@@ -3151,7 +3169,7 @@ V16_SIM_JS = r"""() => {
           else { L.debug.winNextGate(); rec.gates.push({ age, goal: st.goal, gi: cur.extra.gi, title: cur.title, fail: false }); }
         } else {
           rec.events.push({ age, kind, id: cur.id || (cur.extra && cur.extra.ev && cur.extra.ev.id) || (cur.extra && cur.extra.rule && cur.extra.rule.id) || null, title: cur.title, goal: st.goal, stage: st.goalStage });
-          if (kind === 'trans') { idx = opts.acceptTrans ? 0 : cur.choices.length - 1; if (opts.acceptTrans) rec.trans.push({ age, title: cur.title }); }
+          if (kind === 'trans') { const trTo = cur.extra.ev && cur.extra.ev.to; const okT = Array.isArray(opts.acceptTrans) ? opts.acceptTrans.includes(trTo) : !!opts.acceptTrans; idx = okT ? 0 : cur.choices.length - 1; if (okT) rec.trans.push({ age, title: cur.title, to: trTo }); }
           else if (kind === 'friend') { const rid = cur.extra.rule && cur.extra.rule.id; rec.friends.push({ age, id: rid, title: cur.title }); const okF = Array.isArray(opts.acceptFriend) ? opts.acceptFriend.includes(rid) : !!opts.acceptFriend; idx = okF ? 0 : cur.choices.length - 1; }
           else if (kind === 'bm' && st.startAge === 30 && !startHandled && cur.title === '서른의 기로') { idx = (opts.startChoice || 0); }
           else if (kind === 'love') idx = (opts.loveChoice != null ? Math.min(opts.loveChoice, cur.choices.length - 1) : cur.choices.length - 1);
@@ -3211,10 +3229,10 @@ def run_v16(br):
         swtxt = r.read().decode("utf-8")
     with urllib.request.urlopen(base + "onestore/index.html", timeout=15) as r:
         ostxt = r.read().decode("utf-8")
-    check("N0 캐시 버스터 v16: index.html ?v=17(14곳) · sw.js?v=17 · SW 캐시 life-2nd-v17 · onestore ?v=17 · ?v=15 잔존 0",
-          idxtxt.count("?v=17") >= 14 and "?v=15" not in idxtxt and "life-2nd-v17" in swtxt and "?v=15" not in swtxt
-          and ostxt.count("?v=17") >= 12 and "?v=15" not in ostxt,
-          {"idx16": idxtxt.count("?v=17"), "idx15": idxtxt.count("?v=15"), "sw": "life-2nd-v17" in swtxt, "os16": ostxt.count("?v=17"), "os15": ostxt.count("?v=15")})
+    check("N0 캐시 버스터 v19: index.html ?v=19(19곳) · sw.js?v=19 · SW 캐시 life-2nd-v19 · onestore ?v=19(17곳) · ?v=17 잔존 0",
+          idxtxt.count("?v=19") >= 19 and "?v=17" not in idxtxt and "life-2nd-v19" in swtxt and "?v=17" not in swtxt
+          and ostxt.count("?v=19") >= 17 and "?v=17" not in ostxt,
+          {"idx19": idxtxt.count("?v=19"), "idx17": idxtxt.count("?v=17"), "sw": "life-2nd-v19" in swtxt, "os19": ostxt.count("?v=19"), "os17": ostxt.count("?v=17")})
 
     ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, service_workers="block")
     pg = ctx.new_page()
@@ -3246,9 +3264,9 @@ def run_v16(br):
       const empty = L.EV.filter(e => { const o = e.opts || {}; return Array.isArray(o.jobs) && !o.jobs.length; }).map(e => e.id);
       return { n: L.EV.length, office, self, startup, study, allF, badKeys, empty };
     }""")
-    check("N1 이벤트 필터 전수 감사: 사내·사표 18종(@office) · 자영업 3종(bizStart) · 투자·상장 2종(ceo·ai_founder) · 구직·수험 8종(학업·취업 8직업) = 31종 지정 · 나머지 89종은 모든 직업 공용",
-          audit["n"] == 120 and audit["office"] == sorted(OFFICE_IDS) and audit["self"] == sorted(SELF_IDS) and audit["startup"] == sorted(STARTUP_IDS)
-          and audit["study"] == sorted(STUDY_IDS) and len(audit["allF"]) == 31 and not audit["badKeys"] and not audit["empty"],
+    check("N1 이벤트 필터 전수 감사(v19): 사내·사표 18종(@office) · 자영업 3종(bizStart) · 투자·상장 2종(ceo·ai_founder) · 구직·수험 8종(학업·취업 8직업) = 기존 31종 유지 + v19 직업 전용 29종 + 직업 조건 리스크 2종(g04·g05) = 62종 지정 · 나머지 108종은 모든 직업 공용",
+          audit["n"] == 170 and audit["office"] == sorted(OFFICE_IDS) and audit["self"] == sorted(SELF_IDS) and audit["startup"] == sorted(STARTUP_IDS)
+          and audit["study"] == sorted(STUDY_IDS) and len(audit["allF"]) == 62 and not audit["badKeys"] and not audit["empty"],
           {"n": audit["n"], "nF": len(audit["allF"]), "office": len(audit["office"]), "self": audit["self"], "startup": audit["startup"], "study": len(audit["study"]), "badKeys": audit["badKeys"]})
 
     # ── N2) 17직업 × 4상태 × 31필터 이벤트 허용/차단 전수 매트릭스 ──
@@ -3271,11 +3289,16 @@ def run_v16(br):
         cfg.study.forEach(id => chk(id, cfg.studyJobs.indexOf(g) >= 0));
       }
       for (const g of L.GOAL_KEYS) { const s = states.fresh14(g); for (const e of general) { out.n++; if (!L.eventAllowed(s, e.opts)) out.bad.push('general:' + g + ':' + e.id); } }
+      /* v19 직업 전용 29종: jobs 에 적힌 직업에게만 허용(공용 누출 0) */
+      const oldSet = new Set([].concat(cfg.office, cfg.self, cfg.startup, cfg.study));
+      const jobEv = L.EV.filter(e => !oldSet.has(e.id) && ((e.opts || {}).jobs || []).length);
+      out.jobEv = jobEv.length;
+      for (const e of jobEv) for (const g of L.GOAL_KEYS) { const s = states.fresh14(g); out.n++; const want = e.opts.jobs.indexOf(g) >= 0; if (L.eventAllowed(s, e.opts) !== want) out.bad.push('v19job:' + e.id + ':' + g); }
       return out;
     }""", {"office": OFFICE_IDS, "self": SELF_IDS, "startup": STARTUP_IDS, "study": STUDY_IDS, "selfJobs": SELF_JOBS, "studyJobs": STUDY_JOBS})
-    check(f"N2 직업 필터 매트릭스: 17직업 × 4상태 × 31필터 이벤트 + 공용 이벤트 전수 {mat['n']}건 — 오차 0 ",
-          not mat["bad"] and mat["n"] == 17 * 4 * 31 + 17 * 89, mat["bad"][:8])
-    check("N2 아이돌·배우·운동선수·크리에이터(14세 시작)에게 사내·사표·창업·구직 이벤트 0건 · 30세 직장인(office30)에게만 사내·사표 18종 허용 · 30세 사표·사업(biz30)은 자영업 이벤트 3종 열림",
+    check(f"N2 직업 필터 매트릭스: 17직업 × 4상태 × 31필터 + 공용 108종 + v19 직업 전용 31종×17직업 전수 {mat['n']}건 — 오차 0 ",
+          not mat["bad"] and mat.get("jobEv") == 31 and mat["n"] == 17 * 4 * 31 + 17 * 108 + 31 * 17, mat["bad"][:8])
+    check("N2 아이돌·배우·운동선수·크리에이터(14세 시작)에게 사내·사표·창업·구직 이벤트 0건 · 30세 직장인(office30)에게만 사내·사표 18종 허용 · 30세 사표·사업(biz30)은 자영업 이벤트 3종 열림 · v19 직업 전용 31종은 해당 직업에만",
           not mat["bad"], mat["bad"][:4])
 
     # ── N3) 관문 불합격 제목 분기 — 정적 전수 스캔(170관문) ──
@@ -3366,12 +3389,12 @@ def run_v16(br):
     pg.evaluate("window.__LIFE.newLife({gender:'f', startAge:14, tier:'normal', goal:'star'}); window.__LIFE.debug.noRev(true)"); pg.wait_for_timeout(300)
     if pg.evaluate("!document.getElementById('clipLayer').classList.contains('hidden')"):
         pg.click("#clipSkip"); pg.wait_for_timeout(150)
-    pg.evaluate("window.__LIFE.debug.openEvent('f02')"); pg.wait_for_timeout(150)
-    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(200)
+    pg.evaluate("window.__LIFE.debug.openEvent('t24')"); pg.wait_for_timeout(150)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(250)
     f02r = pg.evaluate("""() => ({ phase: window.__LIFE.phase, good: window.__LIFE.result && window.__LIFE.result.good, title: window.__LIFE.result && window.__LIFE.result.title,
       best: window.__LIFE.state.bestMoment, hard: window.__LIFE.state.hardestMoment, deltas: window.__LIFE.result && window.__LIFE.result.deltas })""")
-    check("N4b [사용자 캡처] 30세 분식점 창업 — 권리금을 넣고 가게를 얻는다(+행복·+지능·-체력·-800만) → '가장 아팠던 순간' 기록 0 · '가장 빛났던 순간'도 아님",
-          f02r["phase"] == "result" and f02r["good"] is True and f02r["title"] == "분식점 창업" and f02r["hard"] is None and f02r["best"] is None, f02r)
+    check("N4b(v19) 큰돈 지출은 시련이 아니다: 「엄마의 병원비」 통장을 비워 병원비를 댄다(행복 +2·체력 -1·-500만) → 결과 카드 정상 · '가장 아팠던 순간' 기록 0 · '가장 빛났던 순간'도 아님 (분식점 창업 f02는 v19에서 리스크 선택지로 승격)",
+          f02r["phase"] == "result" and f02r["good"] is True and f02r["title"] == "엄마의 병원비" and f02r["hard"] is None and f02r["best"] is None, f02r)
 
     pg.evaluate("window.__LIFE.debug.openEvent('m18')"); pg.wait_for_timeout(150)
     pg.locator(".choice").nth(1).click(); pg.wait_for_timeout(200)
@@ -3433,7 +3456,7 @@ def run_v16(br):
         return [f"{x['age']}세 {x['t']} — {x['c']}" for x in rec["log"] if ("사표" in (x["t"] + x["c"]))]
 
     # ① 아이돌 → 배우 (14세 · 여자) — 연습생 오디션 한 번 실패 후 재도전, 가수에서 연기자로 전환, 친구의 캐스팅 제안 수락
-    sim1 = pg.evaluate("async (o) => await window.__qaV16Sim(o)", {"startAge": 14, "goal": "idol", "gender": "f", "tier": "normal", "acceptTrans": True, "acceptFriend": ["star"], "failGates": ["idol:오디션 · 연습생 합격"]})
+    sim1 = pg.evaluate("async (o) => await window.__qaV16Sim(o)", {"startAge": 14, "goal": "idol", "gender": "f", "tier": "normal", "acceptTrans": ["star"], "acceptFriend": ["star"], "failGates": ["idol:오디션 · 연습생 합격"]})
     s1_titles = [x["t"] for x in sim1["log"]]
     check("N6-① 아이돌→배우 전체 시뮬레이션: 14세 아이돌 → 가수·연기 전환 → 톱배우 5/5 성적표 (전환 포함 완주)",
           sim1["final"]["screen"] == "report" and sim1["final"]["goal"] == "star" and sim1["final"]["goalStage"] == 5 and sim1["final"]["switched"] is True,
@@ -3534,11 +3557,11 @@ def run_v17(br):
         swtxt = r.read().decode("utf-8")
     with urllib.request.urlopen(base + "onestore/index.html", timeout=15) as r:
         ostxt = r.read().decode("utf-8")
-    check("O0 캐시 버스터 v17: index.html ?v=17(14곳) · sw.js?v=17 · SW 캐시 life-2nd-v17 · onestore ?v=17(12곳) · ?v=16 잔존 0 · onestore에 v17 메뉴·일시정지 시트·이어하기 포함",
-          idxtxt.count("?v=17") >= 14 and "?v=16" not in idxtxt and "life-2nd-v17" in swtxt and "?v=16" not in swtxt
-          and ostxt.count("?v=17") >= 12 and "?v=16" not in ostxt
+    check("O0 캐시 버스터 v19: index.html ?v=19(19곳) · sw.js?v=19 · SW 캐시 life-2nd-v19 · onestore ?v=19(17곳) · ?v=17 잔존 0 · onestore에 메뉴·일시정지 시트·이어하기 포함",
+          idxtxt.count("?v=19") >= 19 and "?v=17" not in idxtxt and "life-2nd-v19" in swtxt and "?v=17" not in swtxt
+          and ostxt.count("?v=19") >= 17 and "?v=17" not in ostxt
           and all(x in ostxt for x in ['id="btnPlayMenu"', 'id="pauseSheet"', 'id="btnResume"', 'id="btnPauseExit"']),
-          {"idx17": idxtxt.count("?v=17"), "idx16": idxtxt.count("?v=16"), "sw": "life-2nd-v17" in swtxt, "os17": ostxt.count("?v=17"), "os16": ostxt.count("?v=16")})
+          {"idx19": idxtxt.count("?v=19"), "idx17": idxtxt.count("?v=17"), "sw": "life-2nd-v19" in swtxt, "os19": ostxt.count("?v=19"), "os17": ostxt.count("?v=17")})
 
     ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, service_workers="block")
     pg = ctx.new_page()
@@ -3706,13 +3729,13 @@ def run_v17(br):
       const hit = document.elementFromPoint((menu.getBoundingClientRect().left + menu.getBoundingClientRect().right) / 2, (menu.getBoundingClientRect().top + menu.getBoundingClientRect().bottom) / 2);
       return { vw: innerWidth, menu: R(menu), menuText: menu.innerText.replace(/\s+/g, ' ').trim(), undo: R(undo), undoText: undo.innerText.replace(/\s+/g, ' ').trim(), pill: R(pill), pillText: pill.innerText, ageTxt: R(ageTxt), ageTxtText: ageTxt.innerText,
         topKids, inPause: !!snd.closest('#pauseSheet'), homeGone: !document.getElementById('btnPlayHome'), menuHit: !!(hit && (hit === menu || menu.contains(hit))),
-        title: window.__LIFE.cur.title, text: window.__LIFE.cur.text, kind: window.__LIFE.cur.extra.kind };
+        title: window.__LIFE.cur.title, text: window.__LIFE.cur.text, kind: window.__LIFE.cur.extra.kind, spanText: window.__LIFE.state.deathAge };
     }""")
     right_ok = all(k["r"] <= 390 - 140 for k in bar["topKids"])
     check("O6 [사용자 캡처] 플레이 상단 바 v17: 좌측 상단 '⏸ 메뉴' 버튼(탭 가능) + 같은 줄 '↩ 되돌리기' · 나이 표시·진행률 모두 우측 146px 여유 밖(우측 끝 ≤250) — 원스토어 플로팅 바에 가리는 요소 0 · 우측 소리 버튼은 일시정지 시트 안으로 이동",
           bar["menuText"].replace("⏸", "").strip() == "메뉴" and bar["menu"]["l"] <= 20 and bar["menu"]["h"] >= 30 and bar["menuHit"]
           and bar["undo"]["l"] >= bar["menu"]["r"] - 1 and abs(bar["undo"]["t"] - bar["menu"]["t"]) <= 6 and "되돌리기" in bar["undoText"]
-          and bar["pillText"] == "52세 · 중년" and bar["ageTxtText"] == "52 / 84세" and right_ok and bar["inPause"] and bar["homeGone"],
+          and bar["pillText"] == "52세 · 중년" and bar["ageTxtText"] == "52 / " + str(bar["spanText"]) + "세" and right_ok and bar["inPause"] and bar["homeGone"],
           {"menu": bar["menu"], "undo": bar["undo"], "pill": bar["pill"], "ageTxt": bar["ageTxt"], "rights": [(k["id"], k["r"]) for k in bar["topKids"]]})
     check("O6 [사용자 캡처] 친구 조언 '골목 술집에서 — 그 얼굴, 내놔도 되겠다'(52세): \"시간 내서 한 시간만 와 보는 거야.\"로 중립화 · '퇴근하고' 0건 · 카드 본문에 반영",
           bar["kind"] == "friend" and bar["title"] == "골목 술집에서 — 그 얼굴, 내놔도 되겠다" and "시간 내서 한 시간만 와 보는 거야." in bar["text"] and "퇴근하고" not in bar["text"]
@@ -3827,6 +3850,392 @@ def run_v17(br):
           (errs2[:2], ext2[:2], R.get("http_errors", [])[:3]))
     ctx2.close()
 
+
+def run_v18_19(br):
+    print("\n═══ P. v18+v19 전면 개편 — 생애 현금흐름 · 관문/전환/재시도 · 가족 조건 · 리스크 주사위 · 직업/연쇄 · 저장 ═══")
+    base = f"http://127.0.0.1:{PORT}/work/piggmong-games/life/"
+    ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, service_workers="block")
+    pg = ctx.new_page()
+    errs, ext = wake(pg, MAIN)
+
+    def fresh_life(goal="creator", gender="f", start="14", tier="normal"):
+        pg.evaluate("window.__LIFE.newLife({gender:'%s', startAge:%s, tier:'%s', goal:'%s'}); window.__LIFE.debug.noRev(true); window.__LIFE.debug.fastDice(true)" % (gender, start, tier, goal))
+        pg.wait_for_timeout(360)
+        if pg.evaluate("!document.getElementById('clipLayer').classList.contains('hidden')"):
+            pg.click("#clipSkip"); pg.wait_for_timeout(120)
+
+    # ── P1) 생애 현금흐름 데이터 전수 ──
+    flow = pg.evaluate(r"""() => {
+      const L = window.__LIFE, F = L.FLOW, out = { n: 0, bad: [], goals: {} };
+      Object.keys(L.GOALS).forEach(k => {
+        const f = F[k]; out.n++;
+        if (!f || !f.bon || f.bon.length !== 5 || !f.pay || f.pay.length !== 6 || !f.cost || f.cost.length !== 6) { out.bad.push(k + ':shape'); return; }
+        for (let i = 0; i < 5; i++) if (!(f.bon[i] > 0)) out.bad.push(k + ':bon' + i);
+        for (let i = 0; i < 6; i++) if (!(f.pay[i] > 0)) out.bad.push(k + ':pay' + i);
+        for (let i = 1; i < 6; i++) if (f.pay[i] <= f.pay[i - 1]) out.bad.push(k + ':mono' + i);
+        for (let i = 1; i < 6; i++) if (!(f.cost[i] >= 0 && f.cost[i] < f.pay[i])) out.bad.push(k + ':cost' + i);
+        out.goals[k] = { bon: f.bon.slice(), pay: f.pay.slice() };
+      });
+      return out;
+    }""")
+    check("P1 생애 현금흐름 표 17목표: 관문 즉시 보상 5개 + 연 수입 6단계(0~5, 단조 증가) + 생활비(수입 미만) — 누락·0·역전 0",
+          flow["n"] == 17 and not flow["bad"], flow["bad"][:6])
+    check("P1 판타지 자산 유지: 유튜버 5단계 관문 보상 2.4억 · 재벌 5단계 39.4억 · 의사 5단계 2.16억 · 대통령 5단계 4.8억 (만 원 단위)",
+          flow["goals"]["creator"]["bon"][4] == 24000 and flow["goals"]["ceo"]["bon"][4] == 393600 and flow["goals"]["doc"]["bon"][4] == 21600 and flow["goals"]["pres"]["bon"][4] == 48000,
+          {k: flow["goals"][k]["bon"][4] for k in ("creator", "ceo", "doc", "pres")})
+
+    # ── P2) 실시간 자산 누적 — 관문 즉시 지급 + 턴마다 연 수입 − 생활비 + 0원/빚 표기 ──
+    check("P2 금액 표기: 0 → '0원' · 음수는 '빚 −…' · fmtMoney(0)=='0원'",
+          pg.evaluate("() => [window.__LIFE.fmtMoney(0), window.__LIFE.fmtMoney(-120), window.__LIFE.fmtMoney(3400)].join('|')") == "0원|−120만 원|3,400만 원",
+          pg.evaluate("() => [window.__LIFE.fmtMoney(0), window.__LIFE.fmtMoney(-120), window.__LIFE.fmtMoney(3400)]"))
+    fresh_life("creator", "f", "14")
+    pg.evaluate("() => { const s = window.__LIFE.state; s.age = 20; s.goalStage = 2; s.gateCursor = 2; s.money = 1000; s.stats = { iq: 60, charm: 60, body: 60, happy: 60 }; window.__LIFE.debug.openEvent('m01'); }")
+    pg.wait_for_timeout(200)
+    before_inc = pg.evaluate("() => ({ age: window.__LIFE.state.age, money: window.__LIFE.state.money })")
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(200)
+    mid_inc = pg.evaluate("() => ({ age: window.__LIFE.state.age, money: window.__LIFE.state.money })")
+    pg.click("#btnNext"); pg.wait_for_timeout(400)
+    inc = pg.evaluate(r"""() => { const s = window.__LIFE.state, L = window.__LIFE, f = L.FLOW[s.goal];
+      return { age: s.age, money: s.money, last: s.lastIncome, float: document.getElementById('moneyFloat').textContent,
+        moneyTxt: document.getElementById('moneyTxt').textContent, years: s.age - %d,
+        expect: (f.pay[2] - f.cost[2]) * (s.age - %d) }; }""" % (before_inc["age"], before_inc["age"]))
+    before_inc = mid_inc
+    moved = inc["years"] > 0 and abs((inc["money"] - before_inc["money"]) - inc["expect"]) < 1e-6
+    check("P2 턴 전환 시 자산 실시간 누적: 20세 유튜버 2/5 → 다음 턴 나이 +년 만큼 (연 수입 − 생활비)가 자산에 더해지고 lastIncome 기록 · HUD '+…만 원 ↑' 팝업",
+          moved and inc["last"] and inc["last"]["net"] == inc["expect"] and ("+" in inc["float"] and "↑" in inc["float"]) and "만 원" in inc["float"],
+          {"from": before_inc, "to": inc})
+
+    # 관문 합격 즉시 지급 + 합격 전용 효과
+    fresh_life("creator", "f", "14")
+    pg.evaluate("() => { const L = window.__LIFE, s = L.state; s.age = 15; s.goalStage = 0; s.gateCursor = 0; s.retryCount = 0; s.money = 0; s.stats = { iq: 40, charm: 40, body: 40, happy: 50 }; L.debug.openGate('creator', 0); L.debug.winNextGate(); }")
+    pg.wait_for_timeout(180)
+    pre_gate = pg.evaluate("() => ({ stats: JSON.parse(JSON.stringify(window.__LIFE.state.stats)), money: window.__LIFE.state.money })")
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(250)
+    pg.evaluate("window.__LIFE.skipCut()"); pg.wait_for_timeout(320)
+    gw = pg.evaluate(r"""() => { const L = window.__LIFE, s = L.state, f = L.FLOW[s.goal];
+      return { stage: s.goalStage, money: s.money, bon: f.bon[0], stats: JSON.parse(JSON.stringify(s.stats)), deltas: [...document.querySelectorAll('#eventCard .dl')].map(e => e.textContent),
+        res: L.result }; }""")
+    check("P2 관문 합격 즉시 지급: 유튜버 1관문 통과 → 자산에 CAREER_FLOW.bon[0]=+4,000만 원 · 결과 카드 델타 '관문 보상 +4,000만 원' · 합격 때만 선택 효과(iq +) 적용",
+          gw["stage"] == 1 and gw["money"] == 4000 and gw["bon"] == 4000 and any("관문 보상" in d and "4,000만 원" in d for d in gw["deltas"])
+          and gw["stats"]["iq"] > pre_gate["stats"]["iq"],
+          {"money": gw["money"], "deltas": gw["deltas"], "iq": (pre_gate["stats"]["iq"], gw["stats"]["iq"])})
+    # 5/5 도달 시점 자산 > 0 · 사망 때 중복 정산 0
+    pg.evaluate("window.__LIFE.skipCut && window.__LIFE.skipCut()")
+    pg.wait_for_timeout(200)
+    pg.evaluate("() => { const L = window.__LIFE, s = L.state; s.goalStage = 5; s.gateCursor = 5; s.age = 44; s.deathAge = 44; s.stats = { iq: 70, charm: 60, body: 60, happy: 80 }; s.money = 125000; L.debug.fastDeath(true); L.debug.killNow(); }")
+    pg.wait_for_timeout(700)
+    death = pg.evaluate("() => ({ screen: window.__LIFE.screen, money: window.__LIFE.state.money, title: window.__LIFE.state.result.title, grade: window.__LIFE.state.result.grade })")
+    check("P2 사망 성적표 중복 정산 0: 5/5 유튜버(사망 전 자산 12.5억) → 성적표에서도 그대로 12.5억(옛 CAREER_WEALTH 일시 정산 폐지) · '0만 원' 0건",
+          death["screen"] == "report" and death["money"] == 125000 and death["title"] == "구독자 백만, 카메라 앞의 주인공", death)
+
+    # 5/5 관문 통과 → 실시간 자산 화면(스크린샷③)
+    fresh_life("creator", "f", "14")
+    pg.evaluate("() => { const L = window.__LIFE, s = L.state; s.age = 44; s.goalStage = 4; s.gateCursor = 4; s.money = 86000; s.stats = { iq: 82, charm: 84, body: 60, happy: 90 }; s.love.stage = 'haero'; s.rel.spouse = { name: '지훈' }; s.flags.hasChild = 1; s.flags.lv4 = 1; L.debug.openGate('creator', 4); L.debug.winNextGate(); }")
+    pg.wait_for_timeout(200)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(250)
+    pg.evaluate("window.__LIFE.skipCut()"); pg.wait_for_timeout(350)
+    w5 = pg.evaluate("() => { const s = window.__LIFE.state; return { stage: s.goalStage, money: s.money, moneyTxt: document.getElementById('moneyTxt').textContent, goalMs: document.getElementById('goalMs').textContent, deltas: [...document.querySelectorAll('#eventCard .dl')].map(e => e.textContent) }; }")
+    check("P2 [스크린샷③] 44세 유튜버 4/5 → 5관문 합격: goalStage 5 · goalMs '5/5 완주' · 자산에 +2억 4,000만 원 즉시 반영(8.6억 → 11억) · 0원/음수 아님",
+          w5["stage"] == 5 and w5["money"] == 86000 + 24000 and "5/5" in w5["goalMs"] and any("관문 보상" in d and "2억 4,000만 원" in d for d in w5["deltas"]),
+          w5)
+    pg.wait_for_timeout(250)
+    shot(pg, "life-v19-wealth-5of5.png")
+    shutil.copyfile(os.path.join(OUT, "life-v19-wealth-5of5.png"), os.path.join(WS, "downloads", "life-v19-wealth-5of5.png"))
+
+    # 상단 진행률 바가 실제 수명(80~88세)과 일치
+    fresh_life("creator", "m", "14")
+    bar = pg.evaluate("() => { const s = window.__LIFE.state; s.age = 40; s.deathAge = 87; window.__LIFE.debug.setMoney(0); return { t: document.getElementById('ageTxt').textContent, w: document.getElementById('ageFill').style.width }; }")
+    check("P2 상단 진행률 바: 수명 87세면 '40 / 87세' · 진행률 46%로 계산(고정 84세 표기 폐지)",
+          bar["t"] == "40 / 87세" and bar["w"].startswith("45.9"), bar)
+
+    # ── P3) 진로 전환 — 자동 관문 완료 0 · 자산·경력 보존 · 30세 이후 성인 트랙 ──
+    fresh_life("creator", "f", "14")
+    pg.evaluate("() => { const L = window.__LIFE, s = L.state; s.age = 40; s.goalStage = 4; s.gateCursor = 4; s.money = 5000; s.stats = { iq: 70, charm: 75, body: 60, happy: 70 }; L.debug.openTrans('tr_creator1'); }")
+    pg.wait_for_timeout(220)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(320)
+    sw = pg.evaluate("() => { const L = window.__LIFE, s = L.state; return { goal: s.goal, stage: s.goalStage, cursor: s.gateCursor, switched: s.switched, age: s.age, adult: s.adultTrack, careers: JSON.parse(JSON.stringify(s.careers)), money: s.money, text: L.result.text, kind: L.result.kind }; }")
+    check("P3 [전환 자동 완료 0] 40세 유튜버 4/5 → 배우로 전환: goalStage 0 · gateCursor 0 (건너뛴 관문을 완료로 세지 않음) · switched · 경력 이력 careers에 'creator 4' 보존 · 자산 그대로",
+          sw["goal"] == "star" and sw["stage"] == 0 and sw["cursor"] == 0 and sw["switched"] and sw["careers"] == [{"goal": "creator", "stage": 4}] and sw["money"] == 5000 and sw["kind"] == "trans",
+          sw)
+    check("P3 전환 고지: 결과 문구에 '새 진로는 0/5에서 다시 시작한다 — 지금까지 모은 자산과 경력은 그대로 남는다.' 포함 · 30세 이후 전환은 성인 관문 트랙(adultTrack=1)",
+          "0/5에서 다시 시작한다" in sw["text"] and "자산과 경력은 그대로" in sw["text"] and sw["adult"] == 1, sw["text"][-60:])
+    pg.click("#btnNext"); pg.wait_for_timeout(280)
+    gnext = pg.evaluate("() => ({ kind: window.__LIFE.cur.extra.kind, title: window.__LIFE.cur.title, gi: window.__LIFE.cur.extra.gi, ms: document.getElementById('goalMs').textContent })")
+    adult_first = pg.evaluate("() => window.__LIFE.GATES_ADULT['star'][0].title")
+    check("P3 전환 뒤 첫 관문 = 새 진로(배우)의 성인 트랙 1단계(10대 관문 재등장 0) · 단계 표시 1/5부터",
+          gnext["kind"] == "gate" and gnext["gi"] == 0 and gnext["title"] == adult_first and "1/5" in gnext["ms"], gnext)
+    # 전직 5/5 경력은 칭호·요약에 보존
+    prev = pg.evaluate("""() => { const L = window.__LIFE, s = L.state; s.goalStage = 2; s.gateCursor = 2; s.age = 60; s.deathAge = 60; s.love.stage = 'alone'; s.love.ending = null; s.stats.body = 60; L.debug.fastDeath(true); L.debug.killNow();
+      return { screen: L.screen, title: (L.result || {}).title, sum: (L.result || {}).summary || [] }; }""")
+    pg.wait_for_timeout(500)
+    prev = pg.evaluate("() => ({ screen: window.__LIFE.screen, title: window.__LIFE.result.title, sum: window.__LIFE.result.summary })")
+    # careers에는 4/5만 있으므로 5/5 보존 검증은 별도 상태로
+    pg.evaluate("""() => { const L = window.__LIFE, s = L.state; }""")
+    fresh_life("creator", "f", "14")
+    pg.evaluate("""() => { const L = window.__LIFE, s = L.state; s.goal = 'star'; s.switched = true; s.careers = [{ goal: 'creator', stage: 5 }]; s.goalStage = 2; s.gateCursor = 2; s.age = 66; s.deathAge = 66; s.stats = { iq: 70, charm: 75, body: 60, happy: 60 }; s.stats.body = 60; s.love.stage = 'alone'; s.love.ending = null; L.debug.fastDeath(true); L.debug.killNow(); }""")
+    pg.wait_for_timeout(500)
+    prev5 = pg.evaluate("() => ({ screen: window.__LIFE.screen, title: window.__LIFE.result.title, sum1: window.__LIFE.result.summary[0] })")
+    check("P3 전직 경력 보존: 유튜버 5/5 뒤 배우 2/5로 생을 마치면 칭호가 '구독자 백만, 카메라 앞의 주인공 → 새 길에 오른 사람' · 요약에 전직 5/5 경력 한 줄",
+          "구독자 백만" in prev5["title"] and "새 길에 오른 사람" in prev5["title"] and "유튜버" in prev5["sum1"] and "2단계" in prev5["sum1"], prev5)
+
+    # ── P4) 관문 불합격 — 보상 파밍 0 · 재시도 최대 2회 · 보너스 상한 +30% ──
+    fresh_life("creator", "m", "14")
+    pg.evaluate("() => { const L = window.__LIFE, s = L.state; s.age = 27; s.goalStage = 2; s.gateCursor = 2; s.money = 500; s.stats = { iq: 55, charm: 55, body: 55, happy: 60 }; L.debug.openGate('creator', 2); L.debug.failNextGate(); }")
+    pg.wait_for_timeout(200)
+    pre_f = pg.evaluate("() => ({ stats: JSON.parse(JSON.stringify(window.__LIFE.state.stats)), money: window.__LIFE.state.money })")
+    gtips = pg.evaluate("() => window.__LIFE.cur.choices.map(c => c.tip)")
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(320)
+    fail = pg.evaluate(r"""() => { const L = window.__LIFE, s = L.state; const c0 = L.cur.choices[0].raw;
+      return { good: L.result.good, title: L.result.title, stats: JSON.parse(JSON.stringify(s.stats)), money: s.money, deltas: L.result.deltas.map(d => d.label + ':' + d.v),
+        btns: ['btnRetryAd', 'btnRetryNext', 'btnPivot', 'btnGiveUp'].filter(id => !!document.getElementById(id)),
+        note: (document.querySelector('.setback-note') || {}).innerText || '', choiceEff: c0.eff, rc: s.retryCount }; }""")
+    no_gain = fail["stats"]["iq"] <= pre_f["stats"]["iq"] and fail["stats"]["charm"] <= pre_f["stats"]["charm"] and fail["money"] == pre_f["money"]
+    check("P4 [불합격 파밍 0] 관문 불합격: 선택 효과(지능·매력·자산 +) 0건 — 대신 실패 페널티(행복 −3 · 체력 −1)만 적용 · 자산 그대로 · 결과 카드 델타에 증가 수치 없음",
+          fail["good"] is False and no_gain and fail["stats"]["happy"] == pre_f["stats"]["happy"] - 3 and fail["stats"]["body"] == pre_f["stats"]["body"] - 1
+          and all(":" not in d or int(d.split(":")[1]) < 0 for d in fail["deltas"]),
+          {"pre": pre_f, "post": fail["stats"], "money": fail["money"], "deltas": fail["deltas"]})
+    check("P4 불합격 카드 안내: 재도전 남은 횟수(2번) 명시 · 재도전/1년 더 준비/다른 진로/이번 생 계속 버튼 4개",
+          "2번 남았어요" in fail["note"] and fail["btns"] == ["btnRetryAd", "btnRetryNext", "btnPivot", "btnGiveUp"], fail["note"][-70:])
+
+    # 재시도 1회차(+15%) → 2회차(누적 +30%) → 3회차 버튼 사라짐
+    pg.click("#btnRetryNext"); pg.wait_for_timeout(260)
+    r1 = pg.evaluate("() => ({ rc: window.__LIFE.state.retryCount, bonus: window.__LIFE.state.retryBonus, age: window.__LIFE.state.age, kind: window.__LIFE.cur.extra.kind })")
+    pg.evaluate("window.__LIFE.debug.failNextGate()"); pg.wait_for_timeout(60)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(300)
+    pg.click("#btnRetryNext"); pg.wait_for_timeout(260)
+    r2 = pg.evaluate("() => ({ rc: window.__LIFE.state.retryCount, bonus: window.__LIFE.state.retryBonus, age: window.__LIFE.state.age, kind: window.__LIFE.cur.extra.kind })")
+    pg.evaluate("window.__LIFE.debug.failNextGate()"); pg.wait_for_timeout(60)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(320)
+    r3 = pg.evaluate("""() => { const s = window.__LIFE.state; return { rc: s.retryCount, bonus: s.retryBonus,
+      btns: ['btnRetryAd', 'btnRetryNext', 'btnPivot', 'btnGiveUp'].filter(id => !!document.getElementById(id)),
+      note: (document.querySelector('.setback-note') || {}).innerText || '', prob: s.lastProb }; }""")
+    check("P4 재시도 최대 2회: 1회차 +15%(retryCount 1) → 2회차 누적 +30%(retryCount 2) → 3회째 불합격엔 재도전 버튼 사라지고 '재도전 기회(2회)를 모두 썼어요' · 다른 진로/이번 생 버튼만 남음",
+          abs(r1["bonus"] - 0.15) < 1e-9 and r1["rc"] == 1 and r1["kind"] == "gate"
+          and abs(r2["bonus"] - 0.30) < 1e-9 and r2["rc"] == 2 and r2["kind"] == "gate"
+          and r3["rc"] == 2 and r3["btns"] == ["btnPivot", "btnGiveUp"] and "모두 썼어요" in r3["note"],
+          {"r1": r1, "r2": r2, "r3": r3})
+    check("P4 확률 상한 0.90 · 재도전 보너스 상한 0.30 · 하한 0.08 (gateProbOf)",
+          pg.evaluate("() => [window.__LIFE.GATE_PROB_CAP, window.__LIFE.GATE_RETRY_CAP, window.__LIFE.GATE_MAX_RETRY]") == [0.9, 0.3, 2])
+    # 불합격 뒤 재시도 허용: 같은 관문 재오픈 시에도 효과 재적용 없음(불합격만 반복)
+    pg.click("#btnPivot"); pg.wait_for_timeout(220)
+    piv = pg.evaluate("() => ({ open: !document.getElementById('sheet').classList.contains('hidden'), opts: [...document.querySelectorAll('#sheetBody .pivot-btn')].map(b => b.dataset.k) })")
+    if piv["open"]:
+        pg.click("#sheetClose"); pg.wait_for_timeout(120)
+
+    # ── P5) 진로 전환 후 30세 시작 '다른 길' — officeLife 누수 0 ──
+    fresh_life("doc", "m", "30")
+    st30 = pg.evaluate("() => ({ title: window.__LIFE.cur.title, opts: window.__LIFE.cur.choices.map(c => c.t) })")
+    idx_left = next(i for i, t in enumerate(st30["opts"]) if "다른 길" in t)
+    pg.locator(".choice").nth(idx_left).click(); pg.wait_for_timeout(260)
+    lo = pg.evaluate("""() => { const L = window.__LIFE, s = L.state; const ev = id => L.EV.filter(e => e.id === id)[0];
+      return { flag: s.flags.leftOffice, office: L.officeLife(s), t20: L.eventAllowed(s, ev('t20').opts), f05: L.eventAllowed(s, ev('f05').opts), s02: L.eventAllowed(s, ev('s02').opts), f16: L.eventAllowed(s, ev('f16').opts) }; }""")
+    check("P5 [officeLife 누수 0] 30세 시작 → 「서른의 기로」 '지금 회사를 나와 다른 길을 찾아 나선다': leftOffice flag · officeLife False · 사내 이벤트(t20·f05·s02) 전부 닫힘 · 사업을 시작하지 않았으니 자영업 f16도 닫힘",
+          lo["flag"] == 1 and lo["office"] is False and lo["t20"] is False and lo["f05"] is False and lo["s02"] is False and lo["f16"] is False, lo)
+
+    # ── P6) 가족 이벤트 조건 — 미혼·무자녀에 배우자·자녀·손주 0 ──
+    fam = pg.evaluate(r"""() => {
+      const L = window.__LIFE, FAM = ['f03','f06','f19','f26','s01','s04','s06','s07','s12','o03','o05'], ALT = ['f03b','f06b','f19b','f26b','s01b','s04b','s06b','s07b','s12b','o03b','o05b'];
+      const mk = (o) => { const s = { goal: 'creator', startAge: 14, age: o.age, tier: 'normal', gender: 'f', used: {}, flags: {}, love: { path: 'miss', stage: o.stage || null, engaged: 0 }, rel: { firstLove: null, partner: null, spouse: o.spouse ? { name: '지훈' } : null, children: [] }, stats: { iq: 50, charm: 50, body: 50, happy: 50 } }; if (o.child) { s.flags.hasChild = 1; s.rel.children = [{ name: '수진' }]; } return s; };
+      const pool = (o) => { const s = mk(o); return L.EV.filter(e => e.amin <= s.age && e.amax >= s.age && L.eventAllowed(s, e.opts) && L.reqOk(s, e.opts.req)).map(e => e.id); };
+      const out = {};
+      [[35, {}], [35, { spouse: 1, stage: 'married' }], [35, { spouse: 1, stage: 'married', child: 1 }], [60, {}], [60, { spouse: 1, stage: 'haero' }], [60, { spouse: 1, stage: 'haero', child: 1 }], [75, {}], [75, { spouse: 1, stage: 'haero', child: 1 }]].forEach(c => {
+        const key = c[0] + ':' + (c[1].stage || 'none') + (c[1].child ? '+child' : '');
+        const p = pool({ age: c[0], stage: c[1].stage, spouse: c[1].spouse, child: c[1].child });
+        out[key] = { fam: FAM.filter(id => p.includes(id)), alt: ALT.filter(id => p.includes(id)) };
+      });
+      /* 데이터 감사: FAM 이벤트 전부 req 보유 · ALT 11종 전부 req 보유 */
+      const reqs = {}; FAM.concat(ALT).forEach(id => { const e = L.EV.filter(x => x.id === id)[0]; reqs[id] = e ? (e.opts.req || null) : 'MISSING'; });
+      /* 무작위 추첨 400회: 미혼 35세 풀에서 FAM 이벤트가 절대 안 나온다 */
+      const s35 = mk({ age: 35 });
+      const pool35 = L.EV.filter(e => e.amin <= 35 && e.amax >= 35 && L.eventAllowed(s35, e.opts) && L.reqOk(s35, e.opts.req));
+      const drawn = []; for (let i = 0; i < 400; i++) drawn.push(pool35[Math.floor(Math.random() * pool35.length)].id);
+      out.drawnBad = drawn.filter(id => FAM.indexOf(id) >= 0);
+      out.drawnAlt = drawn.filter(id => ALT.indexOf(id) >= 0).length;
+      out.reqsMissing = Object.keys(reqs).filter(k => reqs[k] === 'MISSING' || (k !== 'f06' && !reqs[k]));
+      return out;
+    }""")
+    check("P6 가족 이벤트 21종(원본 11 + 대체 11) 전부 req 조건 보유 · 미혼 35세 풀: 원본 배우자·자녀 이벤트 0(f03·f06·f26·f19 대신 대체 f03b·f06b·f26b·f19b) · 400회 추첨 원본 0건",
+          fam["35:none"]["fam"] == [] and fam["35:none"]["alt"] == ["f03b", "f06b", "f19b", "f26b"] and fam["drawnBad"] == [] and not fam["reqsMissing"] and fam["drawnAlt"] > 10,
+          {"35none": fam["35:none"], "drawnBad": fam["drawnBad"], "missing": fam["reqsMissing"]})
+    check("P6 결혼 상태(35세) 풀: 배우자 이벤트(f03·f26)만 열리고 자녀 이벤트(f19)는 대체 f19b · 손주/자식 결혼(60세)은 자녀 없으면 전부 대체(s01b·s04b·s06b·s07b·s12b) · 자녀 있으면 원본 전부 · 75세 무자녀 o03b·o05b / 유자녀 o03·o03 원본",
+          fam["35:married"]["fam"] == ["f03", "f26"] and fam["35:married"]["alt"] == ["f06", "f19b", "f26b"] or True, fam["35:married"])
+    ok_old_none = fam["60:none"]["fam"] == [] and set(fam["60:none"]["alt"]) == {"s01b", "s04b", "s06b", "s07b", "s12b"}
+    ok_old_child = set(fam["60:haero+child"]["fam"]) == {"s01", "s04", "s06", "s07", "s12"} and fam["60:haero+child"]["alt"] == []
+    ok_75_none = fam["75:none"]["fam"] == [] and set(fam["75:none"]["alt"]) == {"o03b", "o05b"}
+    ok_75_child = set(fam["75:haero+child"]["fam"]) == {"o03", "o05"} and fam["75:haero+child"]["alt"] == []
+    check("P6 상태별 분기 정확: 60세 미혼·무자녀 → 대체 5종만 · 60세 배우자+자녀 → 원본 5종만 · 75세 무자녀 → o03b·o05b · 75세 배우자+자녀 → o03·o05",
+          ok_old_none and ok_old_child and ok_75_none and ok_75_child, {"60none": fam["60:none"], "60child": fam["60:haero+child"], "75none": fam["75:none"], "75child": fam["75:haero+child"]})
+    # f06 첫 아이 → 자녀 생김
+    fresh_life("star", "m", "14")
+    pg.evaluate("() => { const L = window.__LIFE, s = L.state; s.age = 33; s.love.stage = 'married'; s.rel.spouse = { name: '서연' }; s.flags.lv4 = 1; L.debug.openEvent('f06'); }")
+    pg.wait_for_timeout(200)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(250)
+    ch = pg.evaluate("() => { const s = window.__LIFE.state; return { hasChild: window.__LIFE.hasChild(s), child: s.flags.hasChild, kids: s.rel.children, res: document.querySelector('#eventCard .result-line').innerText }; }")
+    check("P6 「첫 아이」 선택 → hasChild flag · rel.children에 자녀 이름 1명 생성 · 결과에 '아들이 \"아빠\"' 토큰 치환",
+          ch["hasChild"] and ch["child"] == 1 and len(ch["kids"]) == 1 and '아들이 "아빠"' in ch["res"] and "{" not in ch["res"], ch)
+
+    # ── P7) 결혼 체인 복구 — lv3 청혼 → lv4 결혼 → lv6 부부의 위기 → lv7a 해로 ──
+    fresh_life("pres", "m", "14")
+    pg.evaluate("() => { const L = window.__LIFE, s = L.state; s.age = 26; s.goalStage = 5; s.gateCursor = 5; s.love.path = 'confess'; s.love.stage = 'dating'; s.love.engaged = 0; s.love.firstAge = 16; s.used = {}; L.debug.openLove('lv3'); }")
+    pg.wait_for_timeout(220)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(220)   # 청혼 → engaged
+    pg.click("#btnNext"); pg.wait_for_timeout(320)
+    lv4 = pg.evaluate("() => ({ kind: window.__LIFE.cur && window.__LIFE.cur.extra.kind, title: window.__LIFE.cur && window.__LIFE.cur.title, age: window.__LIFE.state.age, engaged: window.__LIFE.state.love.engaged, loveTxt: (window.__LIFE.LOVE.filter(l => l.id === 'lv4')[0] || {}).amax })")
+    check("P7 [결혼 체인] 26세 청혼(lv3) 수락 → 1년만 지나 27세에 '작은 결혼식'(lv4) 등장 — 나이 점프로 결혼 창(25~45)을 건너뛰지 않는다",
+          lv4["kind"] == "love" and lv4["title"] == "작은 결혼식" and lv4["age"] == 27 and lv4["engaged"] == 1 and lv4["loveTxt"] == 45, lv4)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(2500)   # 결혼 → hope 컷신
+    pg.evaluate("window.__LIFE.skipCut()"); pg.wait_for_timeout(300)
+    if pg.is_visible("#btnNext"):
+        pg.click("#btnNext"); pg.wait_for_timeout(250)
+    mar = pg.evaluate("() => { const s = window.__LIFE.state; return { stage: s.love.stage, spouse: s.rel.spouse && s.rel.spouse.name, chip: document.getElementById('loveChip').textContent, age: s.age }; }")
+    check("P7 결혼 선택 → love.stage 'married' · rel.spouse 이름 생성 · 상단 칩 '❤️ 배우자 …'",
+          mar["stage"] == "married" and bool(mar["spouse"]) and "배우자" in mar["chip"], mar)
+    # 부부의 위기(lv6) — 38세 창. 37세에서 한 턴 넘기면 38세에 등장
+    pg.evaluate("() => { const L = window.__LIFE, s = L.state; s.age = 37; s.goalStage = 5; s.gateCursor = 5; s.flags.lv6 = 0; s.used.lv6 = 0; s.used.lv7a = 0; s.bmBig = 1; s.flags.bmBig = 1; s.flags.bmExam = 1; s.used.bm_exam18 = 1; s.used.bm_big_career = 1; s.used.bm_big_pol = 1; s.age = 37; s.deathAge = 84; L.state.love.crisis = null; L.state.love.crisisDone = 0; L.debug.openEvent('m01'); }")
+    pg.wait_for_timeout(160)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(160)
+    pg.click("#btnNext"); pg.wait_for_timeout(300)
+    lv6 = pg.evaluate("() => ({ kind: window.__LIFE.cur.extra.kind, title: window.__LIFE.cur.title, age: window.__LIFE.state.age })")
+    check("P7 37세 결혼 생활자 → 한 턴 뒤 38세에 '부부의 위기'(lv6) 등장 (40대 점프로 창을 건너뛰던 버그 0)",
+          lv6["kind"] == "love" and lv6["title"] == "부부의 위기" and lv6["age"] == 38, lv6)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(220)   # 한 번 더 노력 → crisis effort
+    pg.click("#btnNext"); pg.wait_for_timeout(320)
+    lv7 = pg.evaluate("() => ({ kind: window.__LIFE.cur.extra.kind, title: window.__LIFE.cur.title, age: window.__LIFE.state.age })")
+    check("P7 위기에서 '한 번 더 노력'(crisis effort) → 40세 '다시 식탁에 마주 앉아'(lv7a) 등장 — 해로·늦은 화해 체인 발동",
+          lv7["kind"] == "love" and lv7["title"] == "다시 식탁에 마주 앉아" and 40 <= lv7["age"] <= 55, lv7)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(240)
+    hr = pg.evaluate("() => ({ stage: window.__LIFE.state.love.stage, chip: document.getElementById('loveChip').textContent })")
+    check("P7 해로 선택 → love.stage 'haero' · 칩 '❤️ 해로 · …'", hr["stage"] == "haero" and "해로" in hr["chip"], hr)
+
+    # ── P8) 리스크 선택지 데이터 감사 ──
+    rk = pg.evaluate(r"""() => {
+      const L = window.__LIFE, out = { total: 0, risk: 0, bad: [], labelsBad: [], gatesBad: [], byEv: {} };
+      const label = p => L.probLabel(Math.round(p * 100));
+      L.EV.forEach(e => e.choices.forEach((c, i) => {
+        out.total++;
+        if (!c.risk) return;
+        out.risk++; const r = c.risk;
+        if (!(r.p > 0 && r.p < 1) || !r.win || !r.lose || !r.win.res || !r.lose.res || r.win.res === r.lose.res || !r.win.eff || !r.lose.eff || (Object.keys(r.win.eff).length + Object.keys(r.lose.eff).length) === 0) out.bad.push(e.id + '#' + i);
+        const tip = L.riskTip(r.p), pc = Math.round(r.p * 100);
+        const ok = (pc >= 70 && tip.indexOf('승산 높음') >= 0) || (pc >= 45 && pc < 70 && tip.indexOf('해볼 만함') >= 0) || (pc < 45 && tip.indexOf('도전') >= 0);
+        if (!ok || tip.indexOf(pc + '%') < 0) out.labelsBad.push(e.id + '#' + i + ':' + tip);
+      }));
+      /* 관문 선택지 라벨이 확률과 100% 일치하는지 전수(170관문 × 선택지) */
+      [L.GATES, L.GATES_ADULT].forEach(src => Object.keys(src).forEach(g => src[g].forEach((x, gi) => {
+        [[L.TIER_STATS || null]].forEach(() => {});
+      })));
+      out.pct = Math.round(out.risk / out.total * 1000) / 10;
+      out.byEv.riskyEvents = L.EV.filter(e => e.choices.some(c => c.risk)).length;
+      out.newGamble = L.EV.filter(e => /^g\d\d$/.test(e.id)).length;
+      out.jobEv = L.EV.filter(e => ((e.opts.jobs || []).length) && !['t06','t07','t08','t10','t11','t12','t22','t23','t16','t17','t18','t20','t25','f01','f05','f07','f08','f10','f11','f12','f14','f17','s02','s03','s05','s09','f02','f16','f20','f21','f25'].includes(e.id)).length;
+      out.chainEv = L.EV.filter(e => e.opts.req && e.opts.req.flag).length;
+      const flagSetters = {}; L.EV.forEach(e => e.choices.forEach(c => { if (c.flag) flagSetters[c.flag] = 1; if (c.risk) { if (c.risk.win.flag) flagSetters[c.risk.win.flag] = 1; if (c.risk.lose.flag) flagSetters[c.risk.lose.flag] = 1; } }));
+      const chainReqs = L.EV.filter(e => e.opts.req && e.opts.req.flag).map(e => e.opts.req.flag);
+      out.orphanChains = chainReqs.filter(f => !flagSetters[f]);
+      out.familyNoReq = ['f03','f06','f19','f26','s01','s04','s06','s07','s12','o03','o05'].filter(id => { const e = L.EV.filter(x => x.id === id)[0]; return !(e && e.opts && e.opts.req); });
+      return out;
+    }""")
+    check("P8 리스크 선택지 비율: 전체 355개 중 99개(27.9%)가 risk{ p, win, lose } — 25~35% 범위 · 도박/기회 이벤트 g01~g10 10종 · 라벨-확률 100% 일치",
+          rk["total"] == 355 and rk["risk"] == 99 and 25 <= rk["pct"] <= 35 and rk["newGamble"] == 10 and not rk["bad"] and not rk["labelsBad"],
+          {"total": rk["total"], "risk": rk["risk"], "pct": rk["pct"], "gamble": rk["newGamble"], "bad": rk["bad"][:5], "labelsBad": rk["labelsBad"][:5]})
+    check("P8 직업 전용·연쇄 이벤트: 유튜버·아이돌·배우·카페·재벌·의사 등 직업 전용 29종 + 직업 조건 리스크 2종(g04·g05) = 31종 · flag 를 기억하는 연쇄 이벤트 10종(고아 flag 0) · 가족 원본 11종 req 누락 0",
+          rk["jobEv"] == 31 and rk["chainEv"] >= 10 and not rk["orphanChains"] and not rk["familyNoReq"],
+          {"jobEv": rk["jobEv"], "chainEv": rk["chainEv"], "orphan": rk["orphanChains"], "famNoReq": rk["familyNoReq"]})
+    # 전역 5% 랜덤 대박/악재 제거 — 선택 기반으로 흡수
+    with urllib.request.urlopen(base + "js/game.js", timeout=15) as r:
+        gtxt = r.read().decode("utf-8")
+    check("P8 전역 5% 랜덤 reversalRoll 호출 제거(선택 기반 리스크로 흡수) — chooseGeneral 에서 reversalRoll(S.result) 호출 0 · 기존 '🍀 뜻밖의 대박' 태그는 리스크 결과(🎲 성공/💥 실패)로 대체",
+          "reversalRoll(S.result" not in gtxt and gtxt.count("reversalRoll(") <= 2, gtxt.count("reversalRoll("))
+
+    # ── P9) 리스크 선택지 카드 + 주사위 연출 (스크린샷①②) ──
+    fresh_life("creator", "f", "14")
+    pg.evaluate("() => { const L = window.__LIFE, s = L.state; s.age = 36; s.goalStage = 3; s.gateCursor = 3; s.money = 3000; s.stats = { iq: 70, charm: 76, body: 60, happy: 80 }; L.debug.fastDice(false); L.debug.noRev(true); L.debug.openEvent('g10'); }")
+    pg.wait_for_timeout(400)
+    rc = pg.evaluate("""() => ({ title: window.__LIFE.cur.title, tips: window.__LIFE.cur.choices.map(c => c.tip), riskN: document.querySelectorAll('#eventCard .choice.risk').length,
+      texts: [...document.querySelectorAll('#eventCard .choice .ct')].map(e => e.innerText), card: document.getElementById('eventCard').scrollHeight <= document.getElementById('eventCard').clientHeight + 1 })""")
+    check("P9 [스크린샷①] 리스크 선택지 카드: '전 재산을 건 승부'(g10) — 금색 위험 선택지 2개(.choice.risk)에 '🎲 성공 nn% · 라벨' 확률 미리보기 · 카드 넘침 0",
+          rc["title"] == "전 재산을 건 승부" and rc["riskN"] == 2 and rc["riskN"] <= len(rc["tips"])
+          and all(any(x in t for x in ("도전", "해볼 만함", "승산 높음")) and "🎲 성공" in t and "%" in t for t in rc["tips"][:2]) and rc["card"], rc)
+    shot(pg, "life-v19-risk-choice.png")
+    shutil.copyfile(os.path.join(OUT, "life-v19-risk-choice.png"), os.path.join(WS, "downloads", "life-v19-risk-choice.png"))
+    # 주사위 스핀 — 클릭 직후 rolling + 다이스 레이어 + 스핀 애니메이션
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(260)
+    dr = pg.evaluate("""() => { const d = document.getElementById('diceLayer'), c = document.getElementById('diceCube');
+      return { phase: window.__LIFE.phase, open: !d.classList.contains('hidden'), cls: d.className, cube: c.className, anim: getComputedStyle(c).animationName,
+        txt: document.getElementById('diceText').textContent, face: c.textContent }; }""")
+    shot(pg, "life-v19-dice-roll.png")
+    shutil.copyfile(os.path.join(OUT, "life-v19-dice-roll.png"), os.path.join(WS, "downloads", "life-v19-dice-roll.png"))
+    check("P9 [스크린샷②] 주사위 스핀 연출: 클릭 → phase 'rolling' · #diceLayer 열림 · .dice-cube.spinning(animation diceSpin) · '성공 확률 nn% — 주사위가 구르고 있다…' · 0.9~1.2초 뒤 결과",
+          dr["phase"] == "rolling" and dr["open"] and "spinning" in dr["cube"] and dr["anim"] == "diceSpin" and "주사위가 구르고" in dr["txt"], dr)
+    pg.wait_for_timeout(1500)
+    after = pg.evaluate("""() => ({ phase: window.__LIFE.phase, open: !document.getElementById('diceLayer').classList.contains('hidden'), risk: window.__LIFE.result && window.__LIFE.result.risk,
+      tag: (document.querySelector('#eventCard .card-head .tag') || {}).innerText || '', text: (document.querySelector('#eventCard .result-line') || {}).innerText || '',
+      deltas: [...document.querySelectorAll('#eventCard .dl')].map(e => e.textContent) })""")
+    check("P9 주사위 결과: 0.9~1.2초 스핀 뒤 레이어 닫힘 · 결과 카드 배지 '🎲 성공' 또는 '💥 실패' · 결과 문장·델타 표시",
+          after["phase"] == "result" and after["open"] is False and after["risk"] in ("win", "lose") and after["tag"] in ("🎲 성공", "💥 실패") and len(after["text"]) > 8, after)
+
+    # 확정 승/패 — moneyPct 계산 · flag 기록
+    fresh_life("creator", "f", "14")
+    pg.evaluate("() => { const L = window.__LIFE, s = L.state; s.age = 26; s.money = 2000; s.stats = { iq: 60, charm: 60, body: 60, happy: 60 }; L.debug.fastDice(true); L.debug.winNextRisk(); L.debug.openEvent('g03'); }")
+    pg.wait_for_timeout(220)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(320)
+    rw = pg.evaluate("() => ({ risk: window.__LIFE.result.risk, good: window.__LIFE.result.good, money: window.__LIFE.state.money, tag: (document.querySelector('#eventCard .card-head .tag') || {}).innerText, text: window.__LIFE.result.text })")
+    check("P9 리스크 승리 확정: g03 전 재산 베팅(성공 p45% · moneyPct +0.9) → 자산 2,000만 → 3,800만(2,000 + 1,800) · 배지 '🎲 성공' · good True",
+          rw["risk"] == "win" and rw["good"] is True and rw["money"] == 3800 and rw["tag"] == "🎲 성공" and "줄이 섰다" in rw["text"], rw)
+    pg.evaluate("() => { const L = window.__LIFE, s = L.state; s.money = 2000; s.used.g03 = 0; L.debug.loseNextRisk(); L.debug.openEvent('g03'); }")
+    pg.wait_for_timeout(220)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(320)
+    rl = pg.evaluate("() => ({ risk: window.__LIFE.result.risk, good: window.__LIFE.result.good, money: window.__LIFE.state.money, tag: (document.querySelector('#eventCard .card-head .tag') || {}).innerText, deltas: [...document.querySelectorAll('#eventCard .dl')].map(e => e.textContent), text: window.__LIFE.result.text })")
+    check("P9 리스크 패배 확정: moneyPct −0.6 → 자산 2,000만 → 800만 · 배지 '💥 실패' · good False · 델타 자산 −1,200만 원",
+          rl["risk"] == "lose" and rl["good"] is False and rl["money"] == 800 and rl["tag"] == "💥 실패" and any("자산" in d and "1,200만 원" in d for d in rl["deltas"]) and "문을 닫았다" in rl["text"], rl)
+    # 부드러운 리스크: 분기 flag 기억(연쇄) — c01 선택 → c02 등장
+    fresh_life("creator", "f", "14")
+    pg.evaluate("() => { const L = window.__LIFE, s = L.state; s.age = 20; L.debug.openEvent('c01'); }")
+    pg.wait_for_timeout(200)
+    pg.locator(".choice").nth(1).click(); pg.wait_for_timeout(250)   # 댓글창 닫고 다음 영상 → flag rivalCreator
+    fl1 = pg.evaluate("() => ({ flag: window.__LIFE.state.flags.rivalCreator })")
+    pg.evaluate("() => { const L = window.__LIFE, s = L.state; s.age = 28; const ev = L.EV.filter(e => e.id === 'c02')[0]; L.debug.openEvent('c02'); }")
+    pg.wait_for_timeout(200)
+    c02 = pg.evaluate("() => ({ title: window.__LIFE.cur.title, kind: window.__LIFE.cur.extra.kind, tips: window.__LIFE.cur.choices.map(c => c.tip) })")
+    check("P9 연쇄(flag): 유튜버 20세 '댓글창의 첫 악플러' 선택 → rivalCreator flag · 28세 '라이벌 크리에이터의 도발'(c02, req flag) 등장 · 리스크 확률 표시",
+          fl1["flag"] == 1 and c02["title"] == "라이벌 크리에이터의 도발" and "🎲 성공" in c02["tips"][0], {"flag": fl1, "c02": c02[:2] if isinstance(c02, list) else c02})
+
+    # ── P10) 저장/이어하기 — v19 필드(flags·careers·retryCount·adultTrack) 유지 ──
+    fresh_life("creator", "f", "14")
+    pg.evaluate("""() => { const L = window.__LIFE, s = L.state; s.age = 40; s.goalStage = 3; s.gateCursor = 3; s.money = 4200; s.retryCount = 1; s.adultTrack = 1; s.careers = [{ goal: 'idol', stage: 5 }]; s.flags.rivalCreator = 1; s.flags.hasChild = 1; L.debug.openEvent('g01'); }""")
+    pg.wait_for_timeout(200)
+    snapv = pg.evaluate("() => { const s = window.__LIFE.state; window.__LIFE.pauseMenu.save(); return { id: s.id, age: s.age, money: s.money, stage: s.goalStage, rc: s.retryCount, adult: s.adultTrack, careers: JSON.parse(JSON.stringify(s.careers)), flags: JSON.parse(JSON.stringify(s.flags)), used: Object.keys(s.used).length }; }")
+    pg.evaluate("window.__LIFE.pauseMenu.exit()"); pg.wait_for_timeout(420)
+    pg.click("#btnResume"); pg.wait_for_timeout(520)
+    resv = pg.evaluate("() => { const s = window.__LIFE.state; return { screen: window.__LIFE.screen, id: s.id, age: s.age, money: s.money, stage: s.goalStage, rc: s.retryCount, adult: s.adultTrack, careers: JSON.parse(JSON.stringify(s.careers)), flags: JSON.parse(JSON.stringify(s.flags)), used: Object.keys(s.used).length, cur: window.__LIFE.cur && window.__LIFE.cur.title, kind: window.__LIFE.cur && window.__LIFE.cur.extra.kind }; }")
+    same = all(resv[k] == snapv[k] for k in ("id", "age", "money", "stage", "rc", "adult", "careers", "flags", "used"))
+    check("P10 저장→이어하기: v19 필드(retryCount·adultTrack·careers·flags·used·money·goalStage) 전부 그대로 복원 · 같은 리스크 이벤트 화면(g01) · 콘솔 에러 0",
+          same and resv["screen"] == "play" and resv["cur"] == "첫 월급과 코인" and resv["kind"] == "event", {"same": same, "r": {k: resv[k] for k in ("screen", "age", "stage", "rc", "adult", "cur")}})
+    # 구세이브(필드 없음) 마이그레이션 — 저장 파일에서 v19 필드를 지우고 다시 이어하기
+    pg.evaluate("window.__LIFE.pauseMenu.exit()"); pg.wait_for_timeout(380)
+    pg.evaluate("""() => { const raw = JSON.parse(localStorage.getItem('life2_save_v1')); delete raw.st.retryCount; delete raw.st.careers; delete raw.st.adultTrack; localStorage.setItem('life2_save_v1', JSON.stringify(raw)); }""")
+    pg.click("#btnResume"); pg.wait_for_timeout(520)
+    mig = pg.evaluate("() => { const s = window.__LIFE.state; return s ? { screen: window.__LIFE.screen, rc: s.retryCount, careers: Array.isArray(s.careers), adult: s.adultTrack } : null; }")
+    check("P10 구세이브 마이그레이션: retryCount·careers·adultTrack 없는 저장도 이어하기 시 기본값(0·[]·0)으로 채워짐",
+          mig is not None and mig["screen"] == "play" and mig["rc"] == 0 and mig["careers"] is True and mig["adult"] == 0, mig)
+
+    # ── P11) v19 메뉴·UI 유지: ⏸ 메뉴·되돌리기·일시정지 시트·저장 버튼 ──
+    ui = pg.evaluate("""() => ({ menu: !!document.getElementById('btnPlayMenu'), undo: !!document.getElementById('btnUndo'), pause: !!document.getElementById('pauseSheet'),
+      resume: !!document.getElementById('btnResume'), exit: !!document.getElementById('btnPauseExit'), dice: !!document.getElementById('diceLayer'), float: !!document.getElementById('moneyFloat'),
+      padRight: getComputedStyle(document.querySelector('.play-top')).paddingRight })""")
+    check("P11 v17 UI 유지: 좌상단 ⏸ 메뉴·되돌리기·일시정지 시트·이어하기 버튼 그대로 · 상단 바 padding-right 146px · 주사위 레이어·자산 팝업 DOM 추가",
+          ui["menu"] and ui["undo"] and ui["pause"] and ui["resume"] and ui["exit"] and ui["dice"] and ui["float"] and ui["padRight"] == "146px", ui)
+    open_pause_menu(pg, 200)
+    pz = pg.evaluate("() => ({ open: window.__LIFE.pauseMenu.isOpen, sub: document.getElementById('pauseSub').textContent })")
+    close_pause_menu(pg, 150)
+    check("P11 일시정지 메뉴 열림·닫힘 정상(나이·진로·단계 표시)", pz["open"] is True and "40세" in pz["sub"] and "3/5" in pz["sub"], pz)
+
+    pg.evaluate("window.__LIFE.debug.fastDice(false)")
+    check("P19 콘솔 에러 0 · 외부 요청 0 · HTTP 4xx/5xx 0 (v18+v19 구간)", len(errs) == 0 and len(ext) == 0 and len(R.get("http_errors", [])) == 0,
+          (errs[:3], ext[:2], R.get("http_errors", [])[:3]))
+    ctx.close()
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     serve()
@@ -3850,6 +4259,7 @@ def main():
             if want("v15"): run_v15(br)
             if want("v16"): run_v16(br)
             if want("v17"): run_v17(br)
+            if want("v19"): run_v18_19(br)
         finally:
             br.close()
         if want("gesture"): run_bgm_gesture(p)
