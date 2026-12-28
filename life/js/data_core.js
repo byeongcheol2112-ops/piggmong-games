@@ -402,10 +402,10 @@ const TITLES = [
   { id: 't_beauty5', text: '사람의 자신감을 그려 낸 뷰티 디자이너' },
   { id: 't_ai_founder5', text: '혼자 시작해 AI로 세상을 바꾼 창업가' },
   // 사랑 엔딩
-  { id: 't_love_haero', text: '첫사랑과 50년을 손잡고 걸은 사람' },
+  { id: 't_love_haero', text: '첫사랑과 평생을 손잡고 걸은 사람' },
   { id: 't_love_late', text: '이혼을 돌이킨 늦은 화해의 주인공' },
   { id: 't_love_cold', text: '성공했지만 끝내 마음을 놓친 사람' },
-  { id: 't_love_reunion', text: '오십 년 만에 다시 잡은 손' },
+  { id: 't_love_reunion', text: '오랜 세월 만에 다시 잡은 손' },
   { id: 't_love_alone_ok', text: '혼자여도 인생을 다 채운 사람' },
   // 계층·출발선
   { id: 't_rich3', text: '황금 우리에 갇혔던 재벌 3세' },

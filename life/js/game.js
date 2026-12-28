@@ -882,6 +882,12 @@ function renderTitle() {
   if (meta.streak.count > 1) sb.innerHTML = '<span class="sd">生</span>연속 <b>' + meta.streak.count + '일째</b> · 인생 기록부';
   else sb.innerHTML = '<span class="sd">生</span>오늘의 인생 기록부';
   $('titleBest').textContent = meta.best ? ('최고 기록: ' + meta.best.grade + ' · “' + meta.best.title + '”') : '최고 기록: 아직 없음';
+  /* v17: 저장된 인생이 있으면 「이어하기」 버튼을 보여 준다 */
+  var sv = loadSavedRun(), rb = $('btnResume');
+  if (rb) {
+    rb.classList.toggle('hidden', !sv);
+    if (sv) { var sg = GOALS[sv.st.goal] || {}; $('resumeMeta').textContent = sv.st.age + '세 · ' + (sg.emoji || '') + ' ' + (sg.short || sg.name || '') + ' ' + sv.st.goalStage + '/5'; }
+  }
   paintSoundBtns();
   if (meta.streak.fresh) { meta.streak.fresh = false; setTimeout(function () { $('titleStamp').classList.remove('in'); void $('titleStamp').offsetWidth; $('titleStamp').classList.add('in'); SFX.stamp(); }, 250); }
 }
@@ -1039,7 +1045,7 @@ function newLifeState() {
     goalStage: 0, gateCursor: 0, reqMul: null, retryBonus: 0, switched: false,
     used: {}, flags: {}, triedTr: {}, log: [], marks: [], adviceSeen: {},
     seenFriendAdvice: [], lastFriendAge: null, friendPopupCount: 0, friendCd: 0,   // v14: 같은 친구 조언은 한 생에 한 번 · 자동 팝업 간격·횟수
-    love: { path: su.startAge >= 30 ? 'miss' : null, stage: null, crisis: null, crisisDone: 0, engaged: 0, ending: null },
+    love: { path: su.startAge >= 30 ? 'miss' : null, stage: null, crisis: null, crisisDone: 0, engaged: 0, ending: null, firstAge: su.startAge >= 30 ? 17 : null, reunionAge: null },
     rel: { firstLove: null, partner: null, spouse: null, children: [] },
     bookmarks: {}, bookmarkOrder: [], alive: true, deathAge: 80 + Math.floor(Math.random() * 9),
     partnerName: pick(PARTNER_NAMES[su.gender] || PARTNER_NAMES.m), bestMoment: null, hardestMoment: null,
@@ -1066,6 +1072,7 @@ function newLifeState() {
 function startLife() {
   if (!S.setup.goal) { toast('🎯', '이번 생의 목표를 하나 고르세요.'); return; }
   st = newLifeState();
+  clearSave();   // v17: 새 인생을 시작하면 저장해 둔 이어하기 기록은 지운다
   undoReset();
   meta.lives = (meta.lives || 0) + 1; meta.gender = S.setup.gender; saveMeta();
   S.softHint = !!meta.owned.hint;
@@ -1313,7 +1320,7 @@ function loveClipFor(lv, idx) {
   if (id === 'lv7b' && idx === 0) return { key: 'remarriage', label: '재혼' };      // 이혼 후 새로운 사람과 재혼
   if (id === 'lv7b' && idx === 2) return { key: 'first_love', label: '첫사랑' };    // 이혼 후 첫사랑에게 연락
   if (id === 'lv3b' && idx === 0) return { key: 'first_love', label: '우연한 재회' };      // 서점 앞 재회 → 연락처 교환
-  if (id === 'lv8' && idx === 0) return { key: 'first_love', label: '오십 년 만의 재회' };  // 편지를 들고 만나러 간다
+  if (id === 'lv8' && idx === 0) return { key: 'first_love', label: korYears(loveReunionYears(st)) + ' 만의 재회' };  // 편지를 들고 만나러 간다 — v17: 실제 경과 햇수
   return null;
 }
 function clipForGate(goal, gi) {
@@ -1526,23 +1533,59 @@ function ensureNames() {
   if (l.path && !st.rel.firstLove) st.rel.firstLove = { name: toName, memo: '첫사랑' };
 }
 
+/* ───────── v17: 나이·연수 정합성 — 실제 나이에서 계산한 경과 햇수 ─────────
+   고정 문구('오십 년 만', '이십 년 만' 등)는 52세에 나오면 2살에 만난 셈이 되는 오류를 만들었다.
+   이제 문구는 토큰({sinceLove}·{sinceHS}·{workYears})으로 두고, 화면에 그릴 때 현재 나이에서 뺀 햇수를 우리말 수사로 채운다.
+   · firstAge = 첫사랑과 처음 만난 나이 (lv1 첫사랑 이벤트에서 기록 · 30세 시작은 지나온 학창 시절 기준 17세)
+   · reunionAge = 재회(연락)가 실제로 온 나이 (lv8 · lv7b 첫사랑 연락에서 기록) */
+function loveFirstAge(s) {
+  var l = (s && s.love) || {};
+  if (l.firstAge) return l.firstAge;
+  return (s && s.startAge >= 30) ? 17 : 16;
+}
+function loveSinceYears(s) {
+  var age = s && s.age != null ? s.age : loveFirstAge(s);
+  return Math.max(1, Math.round(age - loveFirstAge(s)));
+}
+function loveReunionYears(s) {
+  var l = (s && s.love) || {}, age = s && s.age != null ? s.age : 0;
+  var ra = l.reunionAge || age;
+  return Math.max(1, Math.round(ra - loveFirstAge(s)));
+}
+function korNativeNum(n) {
+  n = Math.max(0, Math.min(99, Math.round(n)));
+  if (n === 0) return '영';
+  var ones = ['', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉'];
+  var tens = ['', '열', '스물', '서른', '마흔', '쉰', '예순', '일흔', '여든', '아흔'];
+  var t = Math.floor(n / 10), o = n % 10;
+  if (!t) return o === 1 ? '한' : ones[o];
+  return tens[t] + (o ? (o === 1 && t === 1 ? '한' : ones[o]) : '');
+}
+function korYears(n) { return korNativeNum(n) + ' 해'; }
+
 /* ───────── 이벤트 열기 ───────── */
 /* v13: {he}는 배우자 — 남자 플레이(배우자=여성)면 '그녀가', 여자 플레이(배우자=남성)면 '그가'
-   {child} 남자→아들·여자→딸 / {call} 남자→아빠·여자→엄마 / {parent} 남자→아버지·여자→어머니 / {grand} 남자→할아버지·여자→할머니 */
+   {child} 남자→아들·여자→딸 / {call} 남자→아빠·여자→엄마 / {parent} 남자→아버지·여자→어머니 / {grand} 남자→할아버지·여자→할머니
+   v17: {sinceLove} 첫사랑 이후 경과 · {sinceHS} 고등학교 졸업(18세) 이후 경과 · {workYears} 사회생활(24세) 이후 경과 */
 function tok(t) {
   if (!t) return '';
   var m = st && st.gender === 'm';
-  return t.replace(/\{child\}/g, m ? '아들' : '딸').replace(/\{call\}/g, m ? '아빠' : '엄마').replace(/\{he\}/g, m ? '그녀가' : '그가')
+  var out = t.replace(/\{child\}/g, m ? '아들' : '딸').replace(/\{call\}/g, m ? '아빠' : '엄마').replace(/\{he\}/g, m ? '그녀가' : '그가')
     .replace(/\{parent\}/g, m ? '아버지' : '어머니').replace(/\{grand\}/g, m ? '할아버지' : '할머니');
+  if (out.indexOf('{sinceLove}') >= 0) out = out.replace(/\{sinceLove\}/g, korYears(loveSinceYears(st)));
+  if (out.indexOf('{sinceHS}') >= 0) out = out.replace(/\{sinceHS\}/g, korYears(Math.max(1, ((st && st.age) || 18) - 18)));
+  if (out.indexOf('{workYears}') >= 0) out = out.replace(/\{workYears\}/g, korYears(Math.max(1, ((st && st.age) || 30) - 24)));
+  return out;
 }
 function showCur(scene, stamp, stampCls, title, text, choices, extra) {
-  S.cur = { scene: scene, stamp: stamp, stampCls: stampCls, title: title, text: tok(text), choices: choices, extra: extra || {} };
+  var tTitle = tok(title);
+  S.cur = { scene: scene, stamp: stamp, stampCls: stampCls, title: tTitle, text: tok(text), choices: choices, extra: extra || {} };
   S.faceTag = extra && extra.kind === 'love' ? loveFaceTag(extra.ev) : extra && extra.kind === 'bm' ? '갈림길' : (extra && extra.kind === 'gate' ? '관문' : (extra && extra.kind === 'friend' ? '조언' : ''));
   S.phase = 'event'; S.result = null;
   if (S.clip && !S.clip.done) hideClip('nav');   // 새 장면을 열면 앞 장면의 클립은 닫는다
   setScene(scene);
   updatePlayMeta();
-  $('vpCap').innerHTML = '<b>' + st.age + '세</b>' + (S.cur.extra.cap || title);
+  $('vpCap').innerHTML = '<b>' + st.age + '세</b>' + (S.cur.extra.cap || tTitle);
   renderCard();
   var card = $('eventCard'); card.scrollTop = 0;
   // 장면 감정에 맞는 짧은 순간 음악 — 사랑 설렘 bright · 위기 tense · 노년 nostalgia (기본 calm은 깔지 않음 = 조용)
@@ -1840,7 +1883,7 @@ function memoirLetter(s, le) {
   else career = '문 앞에서 돌아섰던 그 선택도 괜찮아 — 다른 길에서 만난 사람들과 웃음이 나를 지켜 줬어.';
   var love;
   if (le === 'haero') love = '첫사랑 ' + pw + ' 평생 손을 놓지 않은 세월이 내게 준 가장 큰 상이었어.';
-  else if (le === 'reunion') love = '반세기가 지나서야 다시 잡은 ' + pn + '의 손 — 늦은 봄이 그렇게 따뜻하더라.';
+  else if (le === 'reunion') love = korYears(loveReunionYears(s)) + ' 만에 다시 잡은 ' + pn + '의 손 — 늦은 봄이 그렇게 따뜻하더라.';
   else if (le === 'late') love = pw + ' 어긋났던 마음을 다시 잡은 그 화해가 내 삶을 오래 지탱해 줬어.';
   else if (le === 'cold') love = '성공은 해냈지만 ' + ps + ' 있는 식탁이 조용해지던 밤, 그게 제일 아팠어 — 다음엔 그 사람 마음도 꼭 들여다봐 줘.';
   else if (le === 'remarried') love = '한 번의 이별이 끝이 아니었어 — 다시 ' + pw + ' 웃을 수 있어서 다행이야.';
@@ -1857,7 +1900,7 @@ function memoirPartnerLine(s, le) {
   var pn = partnerNameOf(s), pw = withAnd(pn), ps = withSubj(pn);
   if (le === 'haero' || le === 'married') return '평생 곁을 지킨 ' + pn + '의 손을 마지막까지 놓지 않았다.';
   if (le === 'late') return '한 번 놓았던 ' + pn + '의 손을, 늦게라도 다시 잡을 수 있었다.';
-  if (le === 'reunion') return '오십 년 만에 다시 만난 ' + pn + ' — 그 이름이 마지막까지 가슴에 남았다.';
+  if (le === 'reunion') return korYears(loveReunionYears(s)) + ' 만에 다시 만난 ' + pn + ' — 그 이름이 마지막까지 가슴에 남았다.';
   if (le === 'remarried') return '새 삶을 함께한 ' + ps + ' 마지막까지 곁을 지켜 주었다.';
   if (le === 'cold') return '곁에는 늘 ' + ps + ' 있었지만, 끝내 마음을 다하지 못했다.';
   if (le === 'divorced') return pw + ' 다른 길을 걸었지만, 함께했던 계절은 지워지지 않는다.';
@@ -1894,26 +1937,30 @@ function chooseLove(i, ch) {
   var deltas = applyEff(st, c.eff || {});
   if (c.set) Object.assign(st.love, c.set);
   if (c.flag) st.flags[c.flag] = 1;
+  /* v17: 경과 연수 계산의 기준 나이 — 첫사랑 이벤트를 본 나이 · 재회(연락)가 온 나이 */
+  if (lv.id === 'lv1' && !st.love.firstAge) st.love.firstAge = st.age;
+  if (c.set && c.set.stage === 'reunion' && !st.love.reunionAge) st.love.reunionAge = st.age;
+  var lvTitle = tok(lv.title);
   ensureNames();
   if (st.love.partner === 1 || st.love.partner === 2) { st.rel.partner = { name: st.rel.firstLove ? st.rel.firstLove.name : freshPartnerName(st), memo: st.love.partner === 1 ? '첫사랑' : '두 번째 인연' }; }
   if (st.love.partner === 3) st.rel.partner = { name: freshPartnerName(st), memo: '두 번째 인연' };
   if (st.love.spouse === 1) st.rel.spouse = { name: st.rel.firstLove ? st.rel.firstLove.name : (st.rel.partner ? st.rel.partner.name : freshPartnerName(st)), memo: '배우자' };
   if (st.love.spouse === 2 || st.love.spouse === 3) st.rel.spouse = { name: freshPartnerName(st), memo: st.love.spouse === 3 ? '재혼 배우자' : '배우자' };
   if (st.love.stage === 'reunion' && !st.rel.firstLove) st.rel.firstLove = { name: freshPartnerName(st), memo: '첫사랑' };
-  log(st, lv.title, ch.t);
-  mark(st, lv.scene, lv.title);
+  log(st, lvTitle, ch.t);
+  mark(st, lv.scene, lvTitle);
   if (st.bookmarks[lv.bm] && !(st.bmReturn && st.bmReturn.bm === lv.bm)) st.bookmarks[lv.bm].choiceLabel = ch.t;
   if (lv.bm) { st.bmChoices = st.bmChoices || {}; st.bmChoices[lv.bm] = ch.t; }
   if (st.returning && st.bmReturn && st.returning === lv.bm) { st.bmReturn.chosenLabel = ch.t; st.returning = null; }
-  S.result = { kind: 'love', good: true, title: lv.title, text: ch.res, deltas: deltas, face: loveIsCrisis(lv) ? '고민' : '마음' };
+  S.result = { kind: 'love', good: true, title: lvTitle, text: ch.res, deltas: deltas, face: loveIsCrisis(lv) ? '고민' : '마음' };
   /* v15: 회고록 — 결혼·해로·재회·화해는 가장 빛난 순간, 이별·위기·냉전은 가장 아팠던 순간 후보 */
   var lset = c.set || {};
-  if (lset.stage === 'haero') recordMoment('best', 19, st.age, lv.title, ch.res);
-  else if (lset.stage === 'married') recordMoment('best', 15, st.age, lv.title, ch.res);
-  else if (lset.stage === 'remarried' || lset.stage === 'reunion' || lset.stage === 'late') recordMoment('best', 16, st.age, lv.title, ch.res);
-  else if (lset.crisis === 'divorce' || lset.crisis === 'cold' || lset.stage === 'divorced' || lset.stage === 'cold') recordMoment('hardest', 16, st.age, lv.title, ch.res);
-  else if (lset.stage === 'broken') recordMoment('hardest', 8, st.age, lv.title, ch.res);
-  else if (lv.id === 'lv1' && lset.path === 'confess') recordMoment('best', 7, st.age, lv.title, ch.res);
+  if (lset.stage === 'haero') recordMoment('best', 19, st.age, lvTitle, ch.res);
+  else if (lset.stage === 'married') recordMoment('best', 15, st.age, lvTitle, ch.res);
+  else if (lset.stage === 'remarried' || lset.stage === 'reunion' || lset.stage === 'late') recordMoment('best', 16, st.age, lvTitle, ch.res);
+  else if (lset.crisis === 'divorce' || lset.crisis === 'cold' || lset.stage === 'divorced' || lset.stage === 'cold') recordMoment('hardest', 16, st.age, lvTitle, ch.res);
+  else if (lset.stage === 'broken') recordMoment('hardest', 8, st.age, lvTitle, ch.res);
+  else if (lv.id === 'lv1' && lset.path === 'confess') recordMoment('best', 7, st.age, lvTitle, ch.res);
   var hope = (lv.id === 'lv4' || lv.id === 'lv5b') && st.love.stage === 'married';
   var film = (lv.id === 'lv6' && st.love.crisis === 'divorce') || (lv.id === 'lv7b') || (lv.id === 'lv6' && st.love.crisis === 'cold');
   S.phase = 'result'; updatePlayMeta();
@@ -2244,8 +2291,8 @@ function titleFor(s, ge) {
     if (g === 'beauty') return '사람의 자신감을 그려 낸 뷰티 디자이너';
     if (g === 'ai_founder') return '혼자 시작해 AI로 세상을 바꾼 창업가';
   }
-  if (le === 'haero') return '첫사랑과 50년을 손잡고 걸은 사람';
-  if (le === 'reunion') return '오십 년 만에 다시 잡은 손';
+  if (le === 'haero') return '첫사랑과 평생을 손잡고 걸은 사람';
+  if (le === 'reunion') return korYears(loveReunionYears(s)) + ' 만에 다시 잡은 손';
   if (le === 'late') return '이혼을 돌이킨 늦은 화해의 주인공';
   if (le === 'cold') return '성공했지만 끝내 마음을 놓친 사람';
   if (le === 'alone_ok') return '혼자여도 인생을 다 채운 사람';
@@ -2274,6 +2321,7 @@ function settleCareerWealth(s) {
 function computeResult() {
   var le = loveEndingOf(st);
   st.love.ending = le;
+  clearSave();   // v17: 이번 생이 끝나면 저장해 둔 이어하기 기록은 지운다
   settleCareerWealth(st);
   var avg = (st.stats.iq + st.stats.charm + st.stats.body + st.stats.happy) / 4;
   var score = st.goalStage * 13 + avg * 0.25 + (LOVE_SCORE[le] || 0) + (st.switched ? 2 : 0);
@@ -2288,8 +2336,8 @@ function computeResult() {
   else sum1 = TIERS[st.tier].name + ' 출신으로 태어나 ' + g.name + '을 꿈꿨지만, 문 앞에서 돌아섰다.';
   var pn = partnerNameOf(st), pw = withAnd(pn), po = withObj(pn);
   var sum2 = {
-    haero: '첫사랑 ' + pw + ' 끝까지 손을 잡고 ' + st.age + '년을 함께 걸었다.',
-    reunion: '반세기가 지난 뒤에야 ' + pw + ' 다시 잡은 손 — 늦은 봄이 오래 남았다.',
+    haero: '첫사랑 ' + pw + ' 끝까지 손을 잡고 ' + Math.max(1, Math.round(st.age - loveFirstAge(st))) + '년을 함께 걸었다.',
+    reunion: korYears(loveReunionYears(st)) + ' 만에 ' + pw + ' 다시 잡은 손 — 늦은 봄이 오래 남았다.',
     late: '이혼을 돌이킨 늦은 화해 — 오래된 식탁에 ' + pw + ' 다시 두 그릇이 놓였다.',
     cold: '성공은 했지만, 마지막 밤 식탁엔 늘 ' + pw + '의 침묵만 남았다.',
     alone_ok: '사랑 없이도 인생은 충분히 넓었다. 혼자의 계절을 다 채웠다.',
@@ -2338,7 +2386,7 @@ function recordBranch() {
 /* ───────── 평행세계 비교 카드 ─────────
    같은 등급·칭호라도 '달라진 점'을 맨 위에 크게 띄우고, 사랑·직업·자산·향년을 나란히 대비한다. */
 var LOVE_LABEL = {
-  haero: '첫사랑과 해로', late: '이혼 후 늦은 화해', cold: '냉전만 하다 끝', reunion: '오십 년 만에 재회',
+  haero: '첫사랑과 해로', late: '이혼 후 늦은 화해', cold: '냉전만 하다 끝', reunion: '오랜 세월 만에 재회',
   alone_ok: '혼자서도 알차게', remarried: '이혼 후 재혼', married: '결혼 생활 유지', divorced: '이혼 후 혼자',
   dating: '연애만 하다 끝', broken: '이별 후 혼자', firstlove: '첫사랑을 놓친 채', none: '사랑 없이'
 };
@@ -2756,10 +2804,13 @@ function bind() {
   [].forEach.call($('chipsGender').children, function (b) { b.addEventListener('click', function () { S.setup.gender = b.dataset.v; renderSetup(); }); });
   [].forEach.call($('chipsTier').children, function (b) { b.addEventListener('click', function () { S.setup.tier = b.dataset.v; renderSetup(); }); });
   $('btnStartLife').addEventListener('click', startLife);
-  $('btnPlayHome').addEventListener('click', function () {
-    if (!st) { renderTitle(); goto('title'); return; }
-    confirmLeave();
-  });
+  /* v17: 상단 「⏸ 메뉴」 일시정지 시트 · 저장 후 나가기 · 이어하기 */
+  $('btnPlayMenu').addEventListener('click', openPause);
+  $('btnPauseResume').addEventListener('click', closePause);
+  $('btnPauseExit').addEventListener('click', pauseExit);
+  $('btnPauseRestart').addEventListener('click', pauseRestart);
+  $('pauseSheet').addEventListener('click', function (e) { if (e.target === $('pauseSheet')) closePause(); });
+  $('btnResume').addEventListener('click', resumeRun);
   $('btnChronicle').addEventListener('click', openChronicle);
   $('btnUndo').addEventListener('click', doUndo);
   $('btnRelation').addEventListener('click', openRelation);
@@ -2784,14 +2835,108 @@ function bind() {
     else { BGM.resume(); if (S.screen === 'title') TITLE_VID.play(); }
   });
 }
-function confirmLeave() {
-  $('cfTitle').textContent = '기록부로 돌아갈까요?';
-  $('cfText').textContent = '진행 중인 이번 생은 사라집니다.';
+/* ───────── v17: 확인 모달 · 일시정지 메뉴 · 저장 후 나가기 · 이어하기 ─────────
+   · 잠깐 멈추고 나가기 → 지금 st와 지금 보고 있는 화면(이벤트·관문·사랑·친구·결과)의 위치를 life2_save_v1에 저장하고 기록부로.
+   · 기록부 「이어하기」 → 저장된 st 복원 뒤 같은 화면을 다시 연다(이어하기 스택은 비움).
+   · 새 인생 시작 · 사망(성적표) · 처음부터 새 인생 → 저장 삭제. */
+var SAVE_KEY = 'life2_save_v1', SAVE_VER = 1;
+function openConfirm(title, text, onYes, yesLabel) {
+  $('cfTitle').textContent = title;
+  $('cfText').textContent = text;
+  $('cfYes').textContent = yesLabel || '확인';
   $('confirmModal').classList.remove('hidden');
   var yes = $('cfYes'), no = $('cfNo');
   function close() { $('confirmModal').classList.add('hidden'); yes.onclick = null; no.onclick = null; }
   no.onclick = close;
-  yes.onclick = function () { close(); st = null; undoReset(); renderTitle(); goto('title'); };
+  yes.onclick = function () { close(); if (onYes) onYes(); };
+}
+function confirmLeave() {
+  openConfirm('기록부로 돌아갈까요?', '진행 중인 이번 생은 사라집니다.', function () { st = null; undoReset(); renderTitle(); goto('title'); }, '돌아가기');
+}
+function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) { } }
+function loadSavedRun() {
+  var sv = store(SAVE_KEY);
+  if (!sv || sv.v !== SAVE_VER || !sv.st || !sv.st.id || !sv.st.alive || !sv.ctx) return null;
+  return sv;
+}
+function curSaveCtx() {
+  if (!S.cur) return null;
+  var ex = S.cur.extra || {}, kind = ex.kind || 'event';
+  var c = { kind: kind, phase: S.phase === 'result' ? 'result' : 'event', cap: ex.cap || '' };
+  if (kind === 'gate') { c.goal = st.goal; c.gi = ex.gi != null ? ex.gi : st.gateCursor; }
+  else if (kind === 'friend') { c.id = ex.rule && ex.rule.id; c.via = ex.via || 'manual'; }
+  else if (ex.ev && ex.ev.id) c.id = ex.ev.id;
+  return c;
+}
+function saveRun() {
+  if (!st || !st.alive || !S.cur) return false;
+  var ctx = curSaveCtx();
+  if (!ctx || (!ctx.id && ctx.kind !== 'gate')) return false;
+  var mcur = null, sres = null;
+  if (S.phase === 'result') {
+    var ex = S.cur.extra || {};
+    mcur = { scene: S.cur.scene, stamp: S.cur.stamp, stampCls: S.cur.stampCls, title: S.cur.title, text: S.cur.text, choices: [], extra: { kind: ex.kind || 'event', cap: ex.cap || '' } };
+    sres = clone(S.result || null);
+  }
+  var payload = { v: SAVE_VER, at: Date.now(), st: clone(st), ctx: ctx, cur: mcur, result: sres };
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(payload)); return true; } catch (e) { return false; }
+}
+function reopenSavedEvent(c) {
+  if (!c) return false;
+  var kind = c.kind || 'event';
+  if (kind === 'event') { var ev = EV.filter(function (x) { return x.id === c.id; })[0]; if (!ev) return false; openGeneral(ev); return true; }
+  if (kind === 'love') { var lv = LIFE_LOVE.filter(function (x) { return x.id === c.id; })[0]; if (!lv) return false; openLove(lv); return true; }
+  if (kind === 'bm') { var sp = null; Object.keys(SPECIAL).forEach(function (k) { var v = SPECIAL[k]; if (!Array.isArray(v) && v && v.id === c.id) sp = v; }); if (!sp) return false; openSpecial(sp, 'bm'); return true; }
+  if (kind === 'trans') { var tr = SPECIAL.trans.filter(function (x) { return x.id === c.id; })[0]; if (!tr) return false; openTrans(tr); return true; }
+  if (kind === 'friend') { var r = friendRuleById(c.id); if (!r) return false; openFriend(r, c.via || 'manual', true); return true; }
+  if (kind === 'gate') { var gs = gatesOf(st, c.goal || st.goal), g = gs[c.gi]; if (!g) return false; st.goal = c.goal || st.goal; st.gateCursor = c.gi; openGate(g); return true; }
+  return false;
+}
+function resumeRun() {
+  var sv = loadSavedRun();
+  if (!sv) { toast('💾', '이어할 인생이 없어요.'); renderTitle(); return; }
+  closePause(); closeFriendPopup(); hideClip('resume');
+  st = sv.st; undoReset();
+  S.cur = null; S.result = null; S.phase = 'event'; S.faceTag = '';
+  goto('play'); renderPlayShell();
+  if (sv.ctx.phase === 'result' && sv.result && sv.cur) {
+    S.cur = sv.cur; S.phase = 'result'; S.result = sv.result;
+    var r = S.result;
+    S.faceTag = r.kind === 'gate' ? (r.good ? '성취' : '절망') : r.kind === 'love' ? (r.face || '마음') : r.kind === 'bm' ? '갈림길' : r.kind === 'trans' ? '전환' : '';
+    setScene(S.cur.scene);
+    $('vpCap').innerHTML = '<b>' + st.age + '세</b>' + ((S.cur.extra && S.cur.extra.cap) || S.cur.title);
+    updatePlayMeta(); renderCard();
+    return;
+  }
+  var ok = false;
+  try { ok = reopenSavedEvent(sv.ctx); } catch (e) { ok = false; }
+  if (!ok) nextStep();
+  updatePlayMeta();
+}
+function openPause() {
+  if (!st || S.screen !== 'play') return;
+  var g = GOALS[st.goal] || {};
+  $('pauseSub').textContent = st.age + '세 · ' + ageBandLabel(st.age) + ' · ' + (g.emoji || '') + ' ' + (g.short || g.name || '') + ' ' + st.goalStage + '/5';
+  $('pauseSheet').classList.remove('hidden');
+  if (S.clip && !S.clip.done) hideClip('pause');
+}
+function closePause() { var p = $('pauseSheet'); if (p) p.classList.add('hidden'); }
+function pauseIsOpen() { var p = $('pauseSheet'); return !!p && !p.classList.contains('hidden'); }
+function pauseExit() {
+  if (!st) { closePause(); return; }
+  var ok = saveRun();
+  closePause();
+  st = null; undoReset(); S.cur = null; S.result = null; S.phase = 'event'; S.faceTag = '';
+  renderTitle(); goto('title');
+  toast(ok ? '💾' : '⚠', ok ? '현재 인생을 저장했어요. 기록부의 「이어하기」로 돌아올 수 있어요.' : '저장하지 못했어요. 기기 저장 공간을 확인해 주세요.');
+}
+function pauseRestart() {
+  closePause();   // 확인 모달이 일시정지 시트에 가려지지 않게 먼저 닫는다
+  openConfirm('처음부터 새 인생을 시작할까요?', '지금 살고 있는 이번 생과 저장된 기록은 사라집니다.', function () {
+    clearSave(); closePause();
+    st = null; undoReset(); S.cur = null; S.result = null; S.phase = 'event'; S.faceTag = '';
+    renderTitle(); goto('title');
+  }, '새로 태어나기');
 }
 /* ♪ 소리 버튼 — 켜짐(♪ · 초록 테두리) / 꺼짐(✕ · 붉은 테두리)을 색·모양·읽어주기로 한눈에 구분 */
 function paintSoundBtns() {
@@ -2805,6 +2950,7 @@ function paintSoundBtns() {
     b.setAttribute('aria-pressed', on ? 'true' : 'false');
     b.setAttribute('title', on ? '소리 켜짐' : '소리 꺼짐');
   });
+  var pms = $('pmSoundState'); if (pms) pms.textContent = meta.sound ? '켜짐 · 누르면 끄기' : '꺼짐 · 누르면 켜기';
 }
 function toggleSound() {
   meta.sound = !meta.sound; SFX.setMuted(!meta.sound); saveMeta();
@@ -2853,14 +2999,19 @@ function init() {
       beats: memoirBeats, isHardMoment: isHardMoment, momentParts: momentParts,
       get moments() { return st && st.result ? st.result.moments : null; }, get best() { return st ? st.bestMoment : null; }, get hardest() { return st ? st.hardestMoment : null; }
     },
+    /* v17: 일시정지 메뉴 · 저장 후 나가기 · 이어하기 · 경과 햇수 도우미 */
+    pauseMenu: { open: openPause, close: closePause, get isOpen() { return pauseIsOpen(); }, save: saveRun, exit: pauseExit, restart: pauseRestart,
+      hasSave: function () { return !!loadSavedRun(); }, saved: function () { return loadSavedRun(); }, clear: clearSave, resume: resumeRun },
+    korYears: korYears, korNativeNum: korNativeNum, loveFirstAge: loveFirstAge, loveSinceYears: loveSinceYears, loveReunionYears: loveReunionYears,
     fmtMoneyCompact: fmtMoneyCompact, hasBatchim: hasBatchim,
     pause: function () { try { BGM.pause(); } catch (e) { } TITLE_VID.pause(); },
     resume: function () { try { BGM.resume(); } catch (e) { } if (S.screen === 'title') TITLE_VID.play(); },
     titleVideo: { play: function () { TITLE_VID.play(); }, pause: function () { TITLE_VID.pause(); }, state: function () { return TITLE_VID.state(); } },
     howto: { open: openHowto, close: closeHowto, get open() { return !$('howtoModal').classList.contains('hidden'); } },
-    save: function () { try { saveMeta(); } catch (e) { } },
+    save: function () { try { saveMeta(); if (st && st.alive && S.screen === 'play' && S.cur) saveRun(); } catch (e) { } },   // v17: 앱이 백그라운드로 갈 때도 현재 인생 저장
     back: function () {
       try {
+        if (!$('pauseSheet').classList.contains('hidden')) { closePause(); return true; }
         if (!$('howtoModal').classList.contains('hidden')) { closeHowto(); return true; }
         if (!$('sheet').classList.contains('hidden')) { $('sheet').classList.add('hidden'); return true; }
         if (!$('cmpModal').classList.contains('hidden')) { $('cmpModal').classList.add('hidden'); return true; }

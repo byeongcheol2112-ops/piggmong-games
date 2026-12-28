@@ -91,8 +91,8 @@ window.LIFE_LOVE = [
     { t: '그냥 참고 잠에 든다', eff: { happy: -2, body: -1 }, tip: '표면 유지', res: '수십 년이 지나도록 그 방문은 열리지 않았다. 옆자리의 숨소리는 계속 멀었다.', set: { crisisDone: 1, stage: 'cold' } }
   ] },
 
-{ id: 'lv8', amin: 50, amax: 60, scene: 'love', stamp: '재회', title: '오십 년 만의 연락', need: function (s) { return (s.love.path === 'miss' || s.love.path === 'study') && !s.love.ending && s.love.stage !== 'married' && !s.flags.lv8; },
-  text: '집 문 앞에 오래된 편지 한 통이 꽂혀 있었다. 봉투 앞에 적힌 글씨는 반세기가 지나도 그대로다.',
+{ id: 'lv8', amin: 50, amax: 60, scene: 'love', stamp: '재회', title: '{sinceLove} 만의 연락', need: function (s) { return (s.love.path === 'miss' || s.love.path === 'study') && !s.love.ending && s.love.stage !== 'married' && !s.flags.lv8; },
+  text: '집 문 앞에 오래된 편지 한 통이 꽂혀 있었다. 봉투 앞에 적힌 글씨는 {sinceLove}가 지나도 그대로다.',
   choices: [
     { t: '그 사람을 만나러 간다', eff: { happy: 6, charm: 2 }, tip: '재회', res: '만나자마자 두 사람은 오래 웃었다. 그날의 봄이 다시 찾아온 것 같았다.', set: { stage: 'reunion' }, flag: 'lv8' },
     { t: '편지만 읽고 마음을 접는다', eff: { iq: 2, happy: 1 }, tip: '여운', res: '편지를 서랍에 넣어 두었다. 지나간 봄은 그렇게 따뜻한 채로 남았다.', set: { stage: 'alone_ok' }, flag: 'lv8' }

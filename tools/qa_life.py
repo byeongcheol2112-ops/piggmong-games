@@ -11,7 +11,7 @@
   C. 감정별 터치음(Web Audio) — SFX 모듈 표면(또로롱·띠링·하강음·틱·종이·컷신·엔딩)
      · 데이터 전체 감정 매핑 자동 검증(EV 120·LOVE 15·SPECIAL·관문·전환) · 알려진 선택지 기대값 대조
      · 음소거 토글(SFX.isMuted·meta.sound) → 소리 미생성 · 실제 플레이에서 선택 탭 → 재생 로그가 기대 감정과 일치
-     · 관문 합격 → 또로롱 / 불합격 → 하강음 · 서비스워커 캐시 life-2nd-v16 · js ?v=16 캐시 우회 (v15: 성별 맞춤 엔딩·인생 회고록)
+     · 관문 합격 → 또로롱 / 불합격 → 하강음 · 서비스워커 캐시 life-2nd-v17 · js ?v=17 캐시 우회 (v15: 성별 맞춤 엔딩·인생 회고록)
      · 효과음 10종 모두 0.45초 이하로 짧고 또렷(또로롱·띠링·하강음 0.42~0.43초)
   D. ↩ 되돌리기(직전 선택으로) — 상단 홈 옆 버튼 · 빈 스택 비활성 · 결과/다음 이벤트 화면에서 복구 · 연속 2회 · 관문(목표 단계)·사랑 상태 복구 · 20턴 상한 · 새 인생 초기화
      · 스탯·자산·나이·연대기·사랑·인연·초상·삽화·선택지 전부 직전 화면과 일치 · 터치음 page
@@ -103,6 +103,16 @@ def click_choice(pg, idx=0, wait=0):
         pg.locator(".choice").nth(idx).click()
     if wait:
         pg.wait_for_timeout(wait)
+
+
+def open_pause_menu(pg, wait=220):
+    """v17: 좌측 상단 「⏸ 메뉴」를 눌러 일시정지 시트를 연다."""
+    pg.click("#btnPlayMenu"); pg.wait_for_timeout(wait)
+
+
+def close_pause_menu(pg, wait=140):
+    """v17: 일시정지 시트의 「계속하기」로 닫는다."""
+    pg.click("#btnPauseResume"); pg.wait_for_timeout(wait)
 
 
 def pick_goal(pg, key, wait=120):
@@ -609,7 +619,7 @@ def run_onestore(br):
     check("onestore: 훅 스크립트 <script>로 실행(OS.hooks) · 코드가 화면 텍스트로 노출되지 않음", pg.evaluate("!!(window.__onestore && window.__onestore.hooks && typeof window.__onestore.hooks.pause === 'function') && !document.body.innerText.includes('ONE store Web 상품 연동')"), pg.evaluate("document.body.innerText.slice(0,60)"))
     check("onestore: 감정별 터치음 모듈 로드(또로롱·띠링·하강음·틱)", pg.evaluate("!!(window.__LIFE.sfx && ['joy','ponder','sad','tap','page','stamp','ding','bell','hope','heartbeat','choice'].every(function(k){return typeof window.__LIFE.sfx[k]==='function';}))"))
     check("onestore: BGM 모듈 로드(4무드 적응형 배경음악)", pg.evaluate("!!(window.__LIFE.bgm && ['setMood','getMood','getState','setMuted','pause','resume','unlock'].every(function(k){return typeof window.__LIFE.bgm[k]==='function';}) && ['calm','bright','tense','nostalgia'].every(function(k){return !!window.__LIFE.bgm.MOODS[k];}))"))
-    check("onestore: 캐시 우회 ?v=16 스크립트(game.js·data_core) + 소프트 리미터", pg.evaluate("!!document.querySelector('script[src=\"js/game.js?v=16\"]') && !!document.querySelector('script[src=\"js/data_core.js?v=16\"]') && window.__LIFE.bgm.BASE >= 0.85 && !!window.__LIFE.bgm.LIMITER"))
+    check("onestore: 캐시 우회 ?v=17 스크립트(game.js·data_core) + 소프트 리미터", pg.evaluate("!!document.querySelector('script[src=\"js/game.js?v=17\"]') && !!document.querySelector('script[src=\"js/data_core.js?v=17\"]') && window.__LIFE.bgm.BASE >= 0.85 && !!window.__LIFE.bgm.LIMITER"))
     check("onestore: 또로롱 재생 호출 정상(true)", pg.evaluate("window.__LIFE.sfx.joy() === true && window.__LIFE.sfx.getLog().indexOf('joy') >= 0"))
     check("onestore: 타이틀 이미지 로드", not imgs_ok(pg), imgs_ok(pg))
     check("onestore: 가로 넘침 0", not overflow(pg), overflow(pg))
@@ -662,15 +672,15 @@ def run_audio(br):
       return names.filter(n => typeof S[n] !== 'function'); }""")
     check("SFX 모듈 노출(또로롱·띠링·하강음·틱·종이·컷신·엔딩 11종 함수)", missing == [], missing)
     # ── 2) 서비스워커 캐시 버전 ──
-    sw = pg.evaluate("""async () => { const r = await fetch('sw.js'); const t = await r.text(); return {status: r.status, cur: t.indexOf('life-2nd-v16') >= 0, old: /life-2nd-v(15|14|13|12|9)'/.test(t), skip: t.indexOf('skipWaiting') >= 0, claim: t.indexOf('clients.claim') >= 0, precacheClip: /CORE\s*=\s*\[[^\]]*clips/.test(t)}; }""")
-    check("서비스워커 캐시 버전 life-2nd-v16(v13·v12·v9 없음) · skipWaiting·clients.claim 포함 · 설치 프리캐시에 클립 없음", sw["status"] == 200 and sw["cur"] and not sw["old"] and sw["skip"] and sw["claim"] and not sw["precacheClip"], sw)
+    sw = pg.evaluate("""async () => { const r = await fetch('sw.js'); const t = await r.text(); return {status: r.status, cur: t.indexOf('life-2nd-v17') >= 0, old: /life-2nd-v(16|15|14|13|12|9)'/.test(t), skip: t.indexOf('skipWaiting') >= 0, claim: t.indexOf('clients.claim') >= 0, precacheClip: /CORE\s*=\s*\[[^\]]*clips/.test(t)}; }""")
+    check("서비스워커 캐시 버전 life-2nd-v17(v13·v12·v9 없음) · skipWaiting·clients.claim 포함 · 설치 프리캐시에 클립 없음", sw["status"] == 200 and sw["cur"] and not sw["old"] and sw["skip"] and sw["claim"] and not sw["precacheClip"], sw)
     cache = pg.evaluate("""async () => {
       const r = await fetch('index.html?qa=' + Date.now()); const t = await r.text();
       const js = [...document.scripts].map(s => s.getAttribute('src') || '').filter(x => x.indexOf('js/') === 0);
-      return { status: r.status, game: t.indexOf('js/game.js?v=16') >= 0, data: t.indexOf('js/data_core.js?v=16') >= 0, swreg: t.indexOf('sw.js?v=16') >= 0,
-        n: js.length, allv11: js.length >= 12 && js.every(x => /\\?v=16$/.test(x)), missing: js.filter(x => !/\\?v=16$/.test(x)) };
+      return { status: r.status, game: t.indexOf('js/game.js?v=17') >= 0, data: t.indexOf('js/data_core.js?v=17') >= 0, swreg: t.indexOf('sw.js?v=17') >= 0,
+        n: js.length, allv11: js.length >= 12 && js.every(x => /\\?v=17$/.test(x)), missing: js.filter(x => !/\\?v=17$/.test(x)) };
     }""")
-    check("캐시 우회: index.html의 모든 js 스크립트 ?v=16 · sw.js?v=16 등록(삼성브라우저 옛 game.js 캐시 무시)",
+    check("캐시 우회: index.html의 모든 js 스크립트 ?v=17 · sw.js?v=17 등록(삼성브라우저 옛 game.js 캐시 무시)",
           cache["status"] == 200 and cache["game"] and cache["data"] and cache["swreg"] and cache["allv11"], cache)
     # ── 3) 데이터 전체 감정 매핑(자동 검증) ──
     mapres = pg.evaluate("""() => {
@@ -745,15 +755,19 @@ def run_audio(br):
     check("일반 버튼(목표 선택·시작) → 가벼운 틱·종이 넘김 소리", chip_log in ("tap", "page"), chip_log)
     nl = pg.evaluate("window.__LIFE.cur ? 1 : 0")
     if nl:
-        n0 = pg.evaluate("window.__LIFE.sfx.getLog().length")
+        open_pause_menu(pg)   # v17: 소리 토글은 일시정지 메뉴 안으로 이동
         pg.click("#btnPlaySound"); pg.wait_for_timeout(140)
-        check("소리 토글 클릭 → 음소거(SFX.isMuted·meta.sound=false)", pg.evaluate("window.__LIFE.sfx.isMuted() === true && window.__LIFE.meta.sound === false"))
+        check("소리 토글 클릭(일시정지 메뉴) → 음소거(SFX.isMuted·meta.sound=false)", pg.evaluate("window.__LIFE.sfx.isMuted() === true && window.__LIFE.meta.sound === false"))
+        close_pause_menu(pg)
+        n0 = pg.evaluate("window.__LIFE.sfx.getLog().length")
         pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(200)
         n1 = pg.evaluate("window.__LIFE.sfx.getLog().length")
         check("음소거 상태에서 선택 탭 → 효과음 로그 증가 0", n1 == n0, f"{n0}->{n1}")
+        open_pause_menu(pg)
         pg.click("#btnPlaySound"); pg.wait_for_timeout(140)
         tail = pg.evaluate("window.__LIFE.sfx.getLog().slice(-1)[0]")
         check("소리 다시 켜기 → 음소거 해제 + ding", pg.evaluate("window.__LIFE.sfx.isMuted() === false && window.__LIFE.meta.sound === true") and tail == "ding", tail)
+        close_pause_menu(pg)
     # 실제 플레이 루프: 선택 탭 → 기대 감정이 로그에 찍히는지
     seen = {"joy": 0, "ponder": 0, "sad": 0}
     gate_seen = {"win": 0, "fail": 0}
@@ -913,14 +927,15 @@ def run_undo(br):
     pg.evaluate("window.__LIFE.debug.setStats({iq:96,charm:96,body:92,happy:88}); window.__LIFE.debug.setMoney(3000); window.__LIFE.debug.noRev(true)")
     # ── 버튼 배치·빈 스택 비활성 ──
     btn = pg.evaluate("""() => {
-      const b = document.getElementById('btnUndo'), h = document.getElementById('btnPlayHome'), s = document.getElementById('btnPlaySound'), p = document.getElementById('playAgePill');
+      const b = document.getElementById('btnUndo'), h = document.getElementById('btnPlayMenu'), s = document.getElementById('btnPlaySound'), p = document.getElementById('playAgePill'), a = document.getElementById('ageTxt');
       const R = e => { const r = e.getBoundingClientRect(); return {l: r.left, r: r.right, t: r.top, b: r.bottom, w: r.width, h: r.height}; };
-      return { undo: R(b), home: R(h), sound: R(s), pill: R(p), text: b.textContent, label: b.getAttribute('aria-label'), disabled: b.disabled, depth: window.__LIFE.undoDepth, max: window.__LIFE.undoMax, vw: innerWidth };
+      return { undo: R(b), menu: R(h), sound: R(s), pill: R(p), ageTxt: R(a), inPause: !!s.closest('#pauseSheet'), text: b.textContent, label: b.getAttribute('aria-label'), disabled: b.disabled, depth: window.__LIFE.undoDepth, max: window.__LIFE.undoMax, vw: innerWidth };
     }""")
-    check("↩ 되돌리기 버튼: 플레이 상단 홈(‹) 옆 · 같은 줄 · 겹침 없음(390px)",
-          btn["text"].strip().replace("↩", "").strip() == "되돌리기" and btn["undo"]["l"] >= btn["home"]["r"] - 0.5
-          and abs(btn["undo"]["t"] - btn["home"]["t"]) <= 6 and btn["undo"]["r"] <= btn["pill"]["l"] + 0.5
-          and btn["pill"]["r"] <= btn["sound"]["l"] + 0.5 and btn["undo"]["w"] >= 40 and btn["undo"]["h"] >= 28, btn)
+    check("↩ 되돌리기 버튼: v17 좌측 상단 「⏸ 메뉴」 옆 같은 줄 · 나이 표시는 우측 146px 여백 안(겹침 없음·390px) · 소리 버튼은 일시정지 메뉴 안",
+          btn["text"].strip().replace("↩", "").strip() == "되돌리기" and btn["undo"]["l"] >= btn["menu"]["r"] - 0.5
+          and abs(btn["undo"]["t"] - btn["menu"]["t"]) <= 6 and btn["undo"]["b"] <= btn["pill"]["t"] + 2
+          and btn["menu"]["l"] <= 20 and btn["pill"]["r"] <= btn["vw"] - 140 and btn["ageTxt"]["r"] <= btn["vw"] - 140 and btn["inPause"]
+          and btn["undo"]["w"] >= 40 and btn["undo"]["h"] >= 28, btn)
     check("↩ 되돌리기: 새 인생 첫 화면(빈 스택) → 비활성(disabled·흐림)", btn["disabled"] is True and btn["depth"] == 0 and btn["max"] == 20
           and pg.evaluate("parseFloat(getComputedStyle(document.getElementById('btnUndo')).opacity)") < 0.5, btn)
     check("되돌리기 스택 상한 20턴", btn["max"] == 20, btn["max"])
@@ -1032,10 +1047,12 @@ def run_undo(br):
     check("관문·사랑 이벤트 되돌리기 모두 검증됨", gate_done and love_done, {"gate": gate_done, "love": love_done})
     check("되돌리기 스택: 20턴 넘게 쌓여도 최근 20턴만 보관(상한 20)", dep == 20 and pg.evaluate("window.__LIFE.undoMax") == 20, {"depth": dep, "commits": commits})
     # ── 6) 새 인생 시작 시 스택 초기화 · 빈 스택 비활성 ──
-    pg.click("#btnPlayHome"); pg.wait_for_timeout(250)
-    check("홈(‹) → 기록부 확인 모달", pg.is_visible("#confirmModal"))
+    open_pause_menu(pg)
+    check("v17 상단 「⏸ 메뉴」 → 일시정지 시트", pg.evaluate("window.__LIFE.pauseMenu.isOpen") is True)
+    pg.click("#btnPauseRestart"); pg.wait_for_timeout(250)
+    check("「처음부터 새 인생」 → 확인 모달", pg.is_visible("#confirmModal"))
     pg.click("#cfYes"); pg.wait_for_timeout(300)
-    check("기록부로 복귀", pg.evaluate("window.__LIFE.screen") == "title")
+    check("확인 → 기록부로 복귀(저장 없음)", pg.evaluate("window.__LIFE.screen") == "title")
     pg.click("#btnNewLife"); pg.wait_for_timeout(280)
     pg.click('#chipsTier .chip[data-v="normal"]'); pg.wait_for_timeout(100)
     pick_goal(pg, "star")
@@ -1414,15 +1431,19 @@ def run_bgm(br):
     pg.click("#btnStartLife"); pg.wait_for_timeout(800)
     check("플레이 진입(2회차): 배경음 0 · 조용",
           pg.evaluate("window.__LIFE.bgm.getState().loopBuses") == 0 and pg.evaluate("window.__LIFE.bgm.getState().buses.length") == 0)
+    open_pause_menu(pg)
     pg.click("#btnPlaySound"); pg.wait_for_timeout(200)
+    close_pause_menu(pg)
     n0 = pg.evaluate("window.__LIFE.sfx.getLog().length"); notes0 = pg.evaluate("window.__LIFE.bgm.getState().notes")
     idx = choose_best(pg)
     pg.locator(".choice").nth(idx).click(); pg.wait_for_timeout(200)
     m1 = pg.evaluate("({sfx: window.__LIFE.sfx.getLog().length, bgm: window.__LIFE.bgm.getState(), muted: window.__LIFE.sfx.isMuted()})")
-    check("플레이 중 ♪ 끔 → 선택 탭: 효과음 0 · 프레이즈 0(음 생성 0) · 버스 0",
+    check("플레이 중 ♪ 끔(일시정지 메뉴) → 선택 탭: 효과음 0 · 프레이즈 0(음 생성 0) · 버스 0",
           m1["muted"] is True and m1["sfx"] == n0 and m1["bgm"]["buses"] == [] and m1["bgm"]["phraseActive"] is False
           and m1["bgm"]["notes"] == notes0, m1)
+    open_pause_menu(pg)
     pg.click("#btnPlaySound"); pg.wait_for_timeout(600)
+    close_pause_menu(pg)
     m2 = pg.evaluate("({bgm: window.__LIFE.bgm.getState(), lvl: window.__LIFE.bgm.getLevel(), muted: window.__LIFE.sfx.isMuted()})")
     check("플레이 중 ♪ 다시 켬 → 음소거 해제 · 그래도 깔리는 배경음 없음(버스 0 · 레벨 ≤0.005)",
           m2["muted"] is False and m2["bgm"]["buses"] == [] and m2["bgm"]["wantBed"] is False and m2["bgm"]["playing"] is False and m2["lvl"] <= 0.005, m2)
@@ -1582,7 +1603,7 @@ def run_clips(br):
 
     # ── 3) HTTP 200 ──
     http_bad = []
-    for u in ["index.html", "js/game.js?v=16", "sw.js?v=16"] + [f"assets/clips/{k}.{e}" for k in CLIP_KEYS for e in ("mp4", "jpg")]:
+    for u in ["index.html", "js/game.js?v=17", "sw.js?v=17"] + [f"assets/clips/{k}.{e}" for k in CLIP_KEYS for e in ("mp4", "jpg")]:
         try:
             with urllib.request.urlopen(CLIP_BASE_URL + u, timeout=15) as r:
                 body = r.read()
@@ -1590,7 +1611,7 @@ def run_clips(br):
                     http_bad.append((u, r.status, len(body)))
         except Exception as e:
             http_bad.append((u, str(e)[:60]))
-    check(f"클립 mp4·jpg {len(CLIP_KEYS) * 2}개 + index.html · js/game.js?v=16 · sw.js?v=16 모두 HTTP 200(로컬 서버)",
+    check(f"클립 mp4·jpg {len(CLIP_KEYS) * 2}개 + index.html · js/game.js?v=17 · sw.js?v=17 모두 HTTP 200(로컬 서버)",
           not http_bad, http_bad[:3])
 
     # ── 4) 브라우저: 타이틀 경량 로드 · 매핑 ──
@@ -1765,11 +1786,12 @@ def run_clips(br):
     # ── 13) 오십 년 만의 재회(lv8[0]) → first_love ──
     if pg.is_visible("#btnNext"):
         pg.click("#btnNext"); pg.wait_for_timeout(260)
-    pg.evaluate("window.__LIFE.state.love.stage='alone_ok'; window.__LIFE.state.love.crisis=null; window.__LIFE.state.love.crisisDone=1; window.__LIFE.state.love.ending=null; window.__LIFE.debug.openLove('lv8')"); pg.wait_for_timeout(300)
+    pg.evaluate("window.__LIFE.state.age=52; window.__LIFE.state.love.firstAge=16; window.__LIFE.state.love.stage='alone_ok'; window.__LIFE.state.love.crisis=null; window.__LIFE.state.love.crisisDone=1; window.__LIFE.state.love.ending=null; window.__LIFE.debug.openLove('lv8')"); pg.wait_for_timeout(300)
+    lv8c = pg.evaluate("({title: window.__LIFE.cur && window.__LIFE.cur.title})")
     pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(900)
     f1 = pg.evaluate(CLIP_STATE_JS)
-    check("오십 년 만의 연락(lv8[0]) → 첫사랑 재회 클립 first_love 재생(라벨 '오십 년 만의 재회')",
-          (not f1["hidden"]) and f1["key"] == "first_love" and f1["label"] == "오십 년 만의 재회" and f1["paused"] is False and f1["t"] > 0.2, {k: f1[k] for k in ("hidden", "key", "label", "paused", "t")})
+    check("v17 재회 연락(lv8[0] · 52세·첫 만남 16세) → 제목 '서른여섯 해 만의 연락' · 첫사랑 재회 클립 first_love 재생(라벨 '서른여섯 해 만의 재회')",
+          lv8c["title"] == "서른여섯 해 만의 연락" and (not f1["hidden"]) and f1["key"] == "first_love" and f1["label"] == "서른여섯 해 만의 재회" and f1["paused"] is False and f1["t"] > 0.2, {"title": lv8c["title"], **{k: f1[k] for k in ("hidden", "key", "label", "paused", "t")}})
     pg.click("#clipSkip"); pg.wait_for_timeout(120)
 
     # ── 14) 평범한 일반 이벤트에는 클립이 안 뜬다 ──
@@ -2433,10 +2455,10 @@ def run_v13(br):
         if fn == "index.html": idxtxt = body
         if fn == "onestore/index.html": ostxt = body
     check("v13 life/ 15개 파일(원본·원스토어·sw) 원문에 '식은 찌개' 0건", bad == [], bad)
-    v13_js = re.findall(r'<script src="js/[^"]+\?v=16"></script>', idxtxt)
-    check("v15 index.html: js 스크립트 12개 모두 ?v=16 · sw.js?v=16 등록 · ?v=15 없음", len(v13_js) == 12 and "?v=15" not in idxtxt and "sw.js?v=16" in idxtxt and "js/game.js?v=16" in idxtxt, (len(v13_js), len(re.findall(r"\?v=16", idxtxt))))
-    check("v15 sw.js: CACHE = life-2nd-v16 · life-2nd-v15 없음", "life-2nd-v16" in swtxt and "life-2nd-v15" not in swtxt)
-    check("v15 onestore/index.html: ?v=16 스크립트 · PWA 서비스워커 등록 없음(하위 경로 404 방지)", len(re.findall(r"\?v=16", ostxt)) == 12 and "?v=15" not in ostxt and "serviceWorker" not in ostxt, len(re.findall(r"\?v=16", ostxt)))
+    v13_js = re.findall(r'<script src="js/[^"]+\?v=17"></script>', idxtxt)
+    check("v15 index.html: js 스크립트 12개 모두 ?v=17 · sw.js?v=17 등록 · ?v=15 없음", len(v13_js) == 12 and "?v=15" not in idxtxt and "sw.js?v=17" in idxtxt and "js/game.js?v=17" in idxtxt, (len(v13_js), len(re.findall(r"\?v=17", idxtxt))))
+    check("v15 sw.js: CACHE = life-2nd-v17 · life-2nd-v15 없음", "life-2nd-v17" in swtxt and "life-2nd-v15" not in swtxt)
+    check("v15 onestore/index.html: ?v=17 스크립트 · PWA 서비스워커 등록 없음(하위 경로 404 방지)", len(re.findall(r"\?v=17", ostxt)) == 12 and "?v=15" not in ostxt and "serviceWorker" not in ostxt, len(re.findall(r"\?v=17", ostxt)))
 
     ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, service_workers="block")
     pg = ctx.new_page()
@@ -2559,12 +2581,12 @@ def run_v14(br):
     with urllib.request.urlopen(base + "index.html", timeout=15) as r: idxtxt = r.read().decode("utf-8")
     with urllib.request.urlopen(base + "sw.js", timeout=15) as r: swtxt = r.read().decode("utf-8")
     with urllib.request.urlopen(base + "onestore/index.html", timeout=15) as r: ostxt = r.read().decode("utf-8")
-    v14_js = re.findall(r'<script src="js/[^"]+\?v=16"></script>', idxtxt)
-    check("v15 index.html: js 12개 모두 ?v=16 · sw.js?v=16 등록 · ?v=15 잔존 0",
-          len(v14_js) == 12 and "sw.js?v=16" in idxtxt and "?v=15" not in idxtxt and "js/game.js?v=16" in idxtxt, (len(v14_js), len(re.findall(r"\?v=16", idxtxt))))
-    check("v15 sw.js: CACHE = life-2nd-v16 · life-2nd-v15 없음", "life-2nd-v16" in swtxt and "life-2nd-v15" not in swtxt)
-    check("v15 onestore/index.html: ?v=16 ×12 · 서비스워커 등록 없음 · ?v=15 없음",
-          len(re.findall(r"\?v=16", ostxt)) == 12 and "serviceWorker" not in ostxt and "?v=15" not in ostxt, len(re.findall(r"\?v=16", ostxt)))
+    v14_js = re.findall(r'<script src="js/[^"]+\?v=17"></script>', idxtxt)
+    check("v15 index.html: js 12개 모두 ?v=17 · sw.js?v=17 등록 · ?v=15 잔존 0",
+          len(v14_js) == 12 and "sw.js?v=17" in idxtxt and "?v=15" not in idxtxt and "js/game.js?v=17" in idxtxt, (len(v14_js), len(re.findall(r"\?v=17", idxtxt))))
+    check("v15 sw.js: CACHE = life-2nd-v17 · life-2nd-v15 없음", "life-2nd-v17" in swtxt and "life-2nd-v15" not in swtxt)
+    check("v15 onestore/index.html: ?v=17 ×12 · 서비스워커 등록 없음 · ?v=15 없음",
+          len(re.findall(r"\?v=17", ostxt)) == 12 and "serviceWorker" not in ostxt and "?v=15" not in ostxt, len(re.findall(r"\?v=17", ostxt)))
     vpath = os.path.join(ASSET_DIR, "clips", "first_love.mp4")
     vinfo = _ffprobe_json(vpath); vtypes = [s.get("codec_type") for s in vinfo.get("streams", [])]
     vsize = os.path.getsize(vpath); vdur = float(vinfo["format"]["duration"])
@@ -3189,10 +3211,10 @@ def run_v16(br):
         swtxt = r.read().decode("utf-8")
     with urllib.request.urlopen(base + "onestore/index.html", timeout=15) as r:
         ostxt = r.read().decode("utf-8")
-    check("N0 캐시 버스터 v16: index.html ?v=16(14곳) · sw.js?v=16 · SW 캐시 life-2nd-v16 · onestore ?v=16 · ?v=15 잔존 0",
-          idxtxt.count("?v=16") >= 14 and "?v=15" not in idxtxt and "life-2nd-v16" in swtxt and "?v=15" not in swtxt
-          and ostxt.count("?v=16") >= 12 and "?v=15" not in ostxt,
-          {"idx16": idxtxt.count("?v=16"), "idx15": idxtxt.count("?v=15"), "sw": "life-2nd-v16" in swtxt, "os16": ostxt.count("?v=16"), "os15": ostxt.count("?v=15")})
+    check("N0 캐시 버스터 v16: index.html ?v=17(14곳) · sw.js?v=17 · SW 캐시 life-2nd-v17 · onestore ?v=17 · ?v=15 잔존 0",
+          idxtxt.count("?v=17") >= 14 and "?v=15" not in idxtxt and "life-2nd-v17" in swtxt and "?v=15" not in swtxt
+          and ostxt.count("?v=17") >= 12 and "?v=15" not in ostxt,
+          {"idx16": idxtxt.count("?v=17"), "idx15": idxtxt.count("?v=15"), "sw": "life-2nd-v17" in swtxt, "os16": ostxt.count("?v=17"), "os15": ostxt.count("?v=15")})
 
     ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, service_workers="block")
     pg = ctx.new_page()
@@ -3501,6 +3523,310 @@ def run_v16(br):
 
 
 
+def run_v17(br):
+    print("\n═══ O. v17 나이·경과 연수 정합성 · 일시정지 메뉴 · 저장 후 나가기 · 이어하기 · 상단 바 ═══")
+    base = f"http://127.0.0.1:{PORT}/work/piggmong-games/life/"
+
+    # ── O0) 캐시 버스터 v17 ──
+    with urllib.request.urlopen(base + "index.html", timeout=15) as r:
+        idxtxt = r.read().decode("utf-8")
+    with urllib.request.urlopen(base + "sw.js", timeout=15) as r:
+        swtxt = r.read().decode("utf-8")
+    with urllib.request.urlopen(base + "onestore/index.html", timeout=15) as r:
+        ostxt = r.read().decode("utf-8")
+    check("O0 캐시 버스터 v17: index.html ?v=17(14곳) · sw.js?v=17 · SW 캐시 life-2nd-v17 · onestore ?v=17(12곳) · ?v=16 잔존 0 · onestore에 v17 메뉴·일시정지 시트·이어하기 포함",
+          idxtxt.count("?v=17") >= 14 and "?v=16" not in idxtxt and "life-2nd-v17" in swtxt and "?v=16" not in swtxt
+          and ostxt.count("?v=17") >= 12 and "?v=16" not in ostxt
+          and all(x in ostxt for x in ['id="btnPlayMenu"', 'id="pauseSheet"', 'id="btnResume"', 'id="btnPauseExit"']),
+          {"idx17": idxtxt.count("?v=17"), "idx16": idxtxt.count("?v=16"), "sw": "life-2nd-v17" in swtxt, "os17": ostxt.count("?v=17"), "os16": ostxt.count("?v=16")})
+
+    ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, service_workers="block")
+    pg = ctx.new_page()
+    errs, ext = wake(pg, MAIN)
+
+    # ── O1) 데이터 전수 감사 — 고정 경과 연수 문구 제거 · 동적 토큰 · 중립화 문구 ──
+    stt = pg.evaluate(r"""() => {
+      const L = window.__LIFE;
+      const ev = id => L.EV.filter(e => e.id === id)[0];
+      const lv = id => L.LOVE.filter(e => e.id === id)[0];
+      const ga = (g, i) => L.GATES_ADULT[g][i];
+      const fr = id => (L.FRIEND.rules || []).filter(r => r.id === id)[0];
+      /* 나이 창과 절대 맞을 수 없는 고정 경과 문구 — 전 데이터에서 0건이어야 한다 */
+      const banned = /오십 년 만|반세기 |반세기가|이십 년 만|이십 년 전|삼십 년 가까이|오십 년이 걸렸다|15년을 보낸|돌 맞이 생일상|퇴근하고 와서 한 시간만/;
+      const hits = [];
+      const scan = (src, id, s) => { if (s && banned.test(s)) hits.push(src + ':' + id + ':' + (s.match(banned) || [''])[0]); };
+      const pack = (o) => [o.title, o.text, o.win, o.lose].concat((o.choices || []).map(c => (c.t || '') + ' ' + (c.res || ''))).join(' ');
+      L.EV.forEach(e => scan('ev', e.id, pack(e)));
+      L.LOVE.forEach(e => scan('love', e.id, pack(e)));
+      Object.keys(L.GATES).forEach(g => L.GATES[g].forEach((x, i) => scan('gate', g + i, pack(x))));
+      Object.keys(L.GATES_ADULT).forEach(g => L.GATES_ADULT[g].forEach((x, i) => scan('gateA', g + i, pack(x))));
+      Object.keys(L.SPECIAL).forEach(k => { const v = L.SPECIAL[k]; if (!Array.isArray(v)) scan('special', k, pack(v)); });
+      (L.SPECIAL.trans || []).forEach(t => scan('trans', t.id, pack(t)));
+      const osip = []; L.EV.forEach(e => { if (/오십 년/.test(e.text)) osip.push(e.id); });
+      const tt = {}; (L.TITLES || []).forEach(t => tt[t.id] = t.text);
+      const t8 = lv('lv8'), f24 = ev('f24'), f14 = ev('f14'), s01 = ev('s01'), s02 = ev('s02'), s07 = ev('s07'), u09 = ev('u09');
+      const starRule = fr('star');
+      return {
+        hits, osip: osip.sort(),
+        lv8: { title: t8.title, text: t8.text },
+        f24t: f24.text, f24r: f24.choices[0].res, f14t: f14.text, s01: [s01.amin, s01.amax, s01.title], s02: s02.text, s07: s07.text, u09: u09.title,
+        star: starRule.text, docWin: ga('doc', 0).win, polTxt: ga('pol', 1).text, tHaero: tt.t_love_haero, tReunion: tt.t_love_reunion,
+        hasToken: { ev: L.EV.filter(e => /\{sinceLove\}|\{sinceHS\}|\{workYears\}/.test(pack(e))).map(e => e.id).sort(), love: L.LOVE.filter(e => /\{sinceLove\}|\{sinceHS\}|\{workYears\}/.test(pack(e))).map(e => e.id).sort() }
+      };
+    }""")
+    check("O1 고정 경과 연수 문구 전수 감사: '오십 년 만·반세기·이십 년 만·이십 년 전·삼십 년 가까이·오십 년이 걸렸다·15년을 보낸·돌 맞이 생일상·퇴근하고 와서' 잔존 0건 · '오십 년'은 60대 회상(s10·s11)에만",
+          not stt["hits"] and stt["osip"] == ["s10", "s11"], {"hits": stt["hits"], "osip": stt["osip"]})
+    check("O1 동적 토큰 적용: lv8 제목 '{sinceLove} 만의 연락'·본문 '{sinceLove}가 지나도' · f24 '{sinceHS}' · f14 '{workYears}' · START30에 firstAge 17 기록",
+          stt["lv8"]["title"] == "{sinceLove} 만의 연락" and "{sinceLove}가 지나도 그대로다" in stt["lv8"]["text"]
+          and "{sinceHS} 만의 저녁 모임이다" in stt["f24t"] and "{sinceHS} 전 그대로" in stt["f24r"] and "{workYears}를 보낸 사무실" in stt["f14t"]
+          and stt["hasToken"] == {"ev": ["f14", "f24"], "love": ["lv8"]}, stt["hasToken"])
+    check("O1 나머지 정합성 수정: u09 '돌 맞이'→'초 한 자루 생일상' · s01 회갑 나이창 58~62세 · s02 '평생이 걸렸다' · s07 '오랜 세월 앉았던 식탁' · 성인 pol[1] '서른일곱에' · doc[0] '서른둘의 가방' · 칭호 '평생/오랜 세월' · 친구 star 조언 '시간 내서 한 시간만 와 보는 거야'",
+          stt["u09"] == "초 한 자루 생일상" and stt["s01"] == [58, 62, "회갑 잔치 준비"] and "평생이 걸렸다" in stt["s02"] and "오십 년" not in stt["s02"]
+          and "오랜 세월 앉았던 식탁" in stt["s07"] and "삼십 년" not in stt["s07"]
+          and "서른일곱에 처음 든 무전기" in stt["polTxt"] and "서른둘의 가방" in stt["docWin"]
+          and "50년" not in stt["tHaero"] and "평생" in stt["tHaero"] and "오십 년" not in stt["tReunion"] and "오랜 세월" in stt["tReunion"]
+          and "시간 내서 한 시간만 와 보는 거야" in stt["star"] and "퇴근하고" not in stt["star"],
+          {"u09": stt["u09"], "s01": stt["s01"], "star": stt["star"][-40:]})
+
+    # ── O2) 우리말 햇수 도우미 ──
+    ky = pg.evaluate("() => [1,2,10,11,12,20,21,25,36,45,50,68,70,99].map(n => window.__LIFE.korYears(n))")
+    check("O2 햇수 우리말 수사: 1 한 해 · 12 열두 해 · 25 스물다섯 해 · 36 서른여섯 해 · 45 마흔다섯 해 · 68 예순여덟 해 · 99 아흔아홉 해",
+          ky == ["한 해", "두 해", "열 해", "열한 해", "열두 해", "스물 해", "스물한 해", "스물다섯 해", "서른여섯 해", "마흔다섯 해", "쉰 해", "예순여덟 해", "일흔 해", "아흔아홉 해"], ky)
+
+    def fresh_life(gender="f", start="14", goal="creator"):
+        pg.evaluate("window.__LIFE.newLife({gender:'%s', startAge:%s, tier:'normal', goal:'%s'}); window.__LIFE.debug.noRev(true)" % (gender, start, goal))
+        pg.wait_for_timeout(420)
+        if pg.evaluate("!document.getElementById('clipLayer').classList.contains('hidden')"):
+            pg.click("#clipSkip"); pg.wait_for_timeout(160)
+
+    # ── O3) [사용자 캡처] 52세 재회 연락(lv8) — 50년이 아니라 실제 경과 햇수로 ──
+    fresh_life("f", "14", "creator")
+    pg.evaluate("""() => { const L = window.__LIFE, s = L.state; s.age = 52; s.goalStage = 5; s.stats = { iq: 82, charm: 69, body: 52, happy: 91 }; s.money = 0;
+      s.love.path = 'miss'; s.love.stage = null; s.love.firstAge = 16; s.love.ending = null; s.used = {}; L.debug.openLove('lv8'); }""")
+    pg.wait_for_timeout(650)
+    r8 = pg.evaluate("""() => ({ title: window.__LIFE.cur.title, text: window.__LIFE.cur.text, cardTitle: (document.querySelector('#eventCard .card-title') || {}).innerText || '',
+      cap: document.getElementById('vpCap').innerText, pill: document.getElementById('playAgePill').innerText })""")
+    check("O3 [사용자 캡처] 52세 재회 연락: 첫 만남 16세면 제목 '서른여섯 해 만의 연락' · 본문 '봉투 앞에 적힌 글씨는 서른여섯 해가 지나도 그대로다.' · '오십 년' 0건 · 카드·캡션 제목 일치",
+          r8["title"] == "서른여섯 해 만의 연락" and "서른여섯 해가 지나도 그대로다" in r8["text"] and "오십 년" not in r8["text"] and "반세기" not in r8["text"]
+          and r8["cardTitle"] == "서른여섯 해 만의 연락" and "서른여섯 해 만의 연락" in r8["cap"] and "52세" in r8["pill"], r8)
+    shot(pg, "life-v17-reunion.png")
+    shutil.copyfile(os.path.join(OUT, "life-v17-reunion.png"), os.path.join(WS, "downloads", "life-v17-reunion.png"))
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(700)
+    r8b = pg.evaluate("""() => ({ phase: window.__LIFE.phase, resTitle: window.__LIFE.result.title, cardTitle: (document.querySelector('#eventCard .card-title') || {}).innerText || '',
+      log: window.__LIFE.state.log.slice(-1)[0], reunionAge: window.__LIFE.state.love.reunionAge, clip: !document.getElementById('clipLayer').classList.contains('hidden') ? document.getElementById('clipLabel').textContent : null })""")
+    check("O3 lv8 선택 후: 결과 카드 제목 '서른여섯 해 만의 연락' · 연대기 기록 같은 제목(토큰 잔존 0) · reunionAge 52 · 재회 클립 라벨 '서른여섯 해 만의 재회'",
+          r8b["phase"] == "result" and r8b["resTitle"] == "서른여섯 해 만의 연락" and r8b["cardTitle"] == "서른여섯 해 만의 연락"
+          and r8b["log"]["t"] == "서른여섯 해 만의 연락" and r8b["reunionAge"] == 52 and "{" not in (r8b["resTitle"] + r8b["log"]["t"])
+          and r8b["clip"] == "서른여섯 해 만의 재회", r8b)
+    pg.wait_for_timeout(200)
+    if pg.is_visible("#clipSkip"):
+        pg.click("#clipSkip"); pg.wait_for_timeout(120)
+
+    # 30세 시작(첫사랑 17세 기준) 50세 — 서른세 해
+    pg.evaluate("window.__LIFE.newLife({gender:'m', startAge:30, tier:'normal', goal:'star'}); window.__LIFE.debug.noRev(true)"); pg.wait_for_timeout(420)
+    if pg.evaluate("!document.getElementById('clipLayer').classList.contains('hidden')"):
+        pg.click("#clipSkip"); pg.wait_for_timeout(120)
+    pg.evaluate("""() => { const L = window.__LIFE, s = L.state; s.age = 50; s.love.ending = null; s.used = {}; L.debug.openLove('lv8'); }""")
+    pg.wait_for_timeout(250)
+    r8c = pg.evaluate("({age: window.__LIFE.state.age, firstAge: window.__LIFE.state.love.firstAge, title: window.__LIFE.cur.title, text: window.__LIFE.cur.text})")
+    check("O3 30세 시작(지나온 학창 시절 첫사랑 17세) → 50세 재회 연락: '서른세 해 만의 연락' · '서른세 해가 지나도' (50-17=33)",
+          r8c["firstAge"] == 17 and r8c["title"] == "서른세 해 만의 연락" and "서른세 해가 지나도 그대로다" in r8c["text"], r8c)
+
+    # lv1 첫사랑을 실제로 만난 나이가 기록된다
+    fresh_life("f", "14", "star")
+    pg.evaluate("() => { const L = window.__LIFE, s = L.state; s.age = 16; s.love.path = null; s.love.firstAge = null; s.used = {}; L.debug.openLove('lv1'); }")
+    pg.wait_for_timeout(200)
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(200)
+    fage = pg.evaluate("({firstAge: window.__LIFE.state.love.firstAge, path: window.__LIFE.state.love.path})")
+    check("O3 첫사랑(lv1)을 고백으로 선택한 나이(16세)가 firstAge에 기록 → 이후 재회 연수의 기준이 된다",
+          fage["firstAge"] == 16 and fage["path"] == "confess", fage)
+
+    # ── O4) f24·f14도 실제 나이로 계산 ──
+    fresh_life("f", "14", "doc")
+    pg.evaluate("() => { const L = window.__LIFE, s = L.state; s.age = 30; L.debug.openEvent('f24'); }"); pg.wait_for_timeout(200)
+    f24a = pg.evaluate("({title: window.__LIFE.cur.title, text: window.__LIFE.cur.text, cap: document.getElementById('vpCap').innerText})")
+    pg.locator(".choice").nth(0).click(); pg.wait_for_timeout(200)
+    f24ar = pg.evaluate("document.querySelector('#eventCard .result-line').innerText")
+    pg.evaluate("() => { const L = window.__LIFE, s = L.state; s.age = 44; L.debug.openEvent('f24'); }"); pg.wait_for_timeout(200)
+    f24b = pg.evaluate("window.__LIFE.cur.text")
+    check("O4 f24 오래된 친구의 재회: 30세 → '열두 해 만의 저녁 모임이다' · 결과 '열두 해 전 그대로 웃다가' · 44세 → '스물여섯 해 만의 저녁 모임이다' (토큰 잔존 0)",
+          "열두 해 만의 저녁 모임이다" in f24a["text"] and "{" not in f24a["text"] and "열두 해 전 그대로 웃다가" in f24ar and "{" not in f24ar
+          and "스물여섯 해 만의 저녁 모임이다" in f24b, {"30": f24a["text"][-28:], "res": f24ar[:24], "44": f24b[-28:]})
+    pg.evaluate("() => { const L = window.__LIFE, s = L.state; s.age = 30; L.debug.openEvent('f14'); }"); pg.wait_for_timeout(200)
+    f14a = pg.evaluate("window.__LIFE.cur.text")
+    pg.evaluate("() => { const L = window.__LIFE, s = L.state; s.age = 49; L.debug.openEvent('f14'); }"); pg.wait_for_timeout(200)
+    f14b = pg.evaluate("window.__LIFE.cur.text")
+    check("O4 f14 권고사직: 30세 → '여섯 해를 보낸 사무실' · 49세 → '스물다섯 해를 보낸 사무실' (24세 사회생활 기준 · 토큰 잔존 0)",
+          "여섯 해를 보낸 사무실" in f14a and "스물다섯 해를 보낸 사무실" in f14b and "{" not in (f14a + f14b), {"30": f14a[:36], "49": f14b[:40]})
+
+    # ── O5) 사랑 결말 문구 — 재회·해로 ──
+    def report_of(goal, gender, age, love_set, stage_set="haero", goal_stage=1):
+        pg.evaluate("window.__LIFE.newLife({gender:'%s', startAge:14, tier:'normal', goal:'%s'}); window.__LIFE.debug.noRev(true); window.__LIFE.debug.fastDeath(true)" % (gender, goal))
+        pg.wait_for_timeout(420)
+        pg.evaluate("""(o) => { const L = window.__LIFE, s = L.state; s.age = o.age; s.deathAge = o.age; s.goalStage = o.goalStage; s.stats.body = 60;
+          Object.assign(s.love, o.love); s.love.ending = null; s.bestMoment = { age: 52, title: '재회', line: '오래 웃었다.', score: 16 };
+          const saved = L.pauseMenu.save(); s._qaSaved = saved; L.debug.killNow(); }""", {"age": age, "goalStage": goal_stage, "love": love_set})
+        pg.wait_for_timeout(500)
+        return pg.evaluate("""() => ({ screen: window.__LIFE.screen, title: (document.querySelector('.rep-title h2') || {}).innerText || '',
+          sum: (window.__LIFE.state.result || {}).summary || [], letter: (document.querySelector('.ml-q') || {}).innerText || '', partner: (document.querySelector('.mem-partner') || {}).innerText || '',
+          text: (document.getElementById('repScroll') || {}).innerText || '', hasSave: window.__LIFE.pauseMenu.hasSave() })""")
+
+    rr = report_of("star", "f", 84, {"path": "miss", "stage": "reunion", "crisis": None, "crisisDone": 0, "firstAge": 16, "reunionAge": 52})
+    check("O5 재회 결말(52세 연락·첫 만남 16세) 성적표: 칭호 '서른여섯 해 만에 다시 잡은 손' · 요약·편지·동반자 문장 모두 '서른여섯 해 만에' · '오십 년'·'반세기' 0건 · 사망 시 저장 삭제",
+          rr["screen"] == "report" and rr["title"] == "서른여섯 해 만에 다시 잡은 손" and "서른여섯 해 만에" in rr["sum"][1] and "서른여섯 해 만에 다시 잡은" in rr["letter"]
+          and "서른여섯 해 만에 다시 만난" in rr["partner"] and "오십 년" not in rr["text"] and "반세기" not in rr["text"] and rr["hasSave"] is False,
+          {"title": rr["title"], "s2": rr["sum"][1], "save": rr["hasSave"]})
+    rr2 = report_of("star", "m", 84, {"path": "confess", "stage": "reunion", "crisis": "divorce", "crisisDone": 1, "engaged": 0, "firstAge": 16, "reunionAge": 44})
+    check("O5 이혼 후 첫사랑 재회(lv7b · 44세·첫 만남 16세) 결말: '스물여덟 해 만에 다시 잡은 손' — 반세기 아님 (경로별 실제 햇수)",
+          rr2["title"] == "스물여덟 해 만에 다시 잡은 손" and "스물여덟 해 만에 다시 잡은" in rr2["letter"] and "스물여덟 해 만에" in rr2["sum"][1], {"title": rr2["title"], "s2": rr2["sum"][1]})
+    hr = report_of("cafe", "m", 84, {"path": "confess", "stage": "haero", "crisis": None, "crisisDone": 1, "firstAge": 16, "reunionAge": None}, "haero")
+    check("O5 해로 결말(첫 만남 16세·향년 84세): 칭호 '첫사랑과 평생을 손잡고 걸은 사람' · 요약 '68년을 함께 걸었다'(84−16) · '50년' 0건",
+          hr["title"] == "첫사랑과 평생을 손잡고 걸은 사람" and "68년을 함께 걸었다" in hr["sum"][1] and "50년" not in hr["text"], {"title": hr["title"], "s2": hr["sum"][1]})
+    pg.evaluate("window.__LIFE.debug.fastDeath(false)")
+    check("O5 콘솔 에러 0 · 외부 요청 0 · HTTP 4xx/5xx 0 (v17 정합성 구간)", len(errs) == 0 and len(ext) == 0 and len(R.get("http_errors", [])) == 0,
+          (errs[:2], ext[:2], R.get("http_errors", [])[:3]))
+    ctx.close()
+
+    # ── O6) 일시정지 메뉴 · 상단 바 · 저장 후 나가기 · 이어하기 ──
+    ctx2 = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, service_workers="block")
+    pg2 = ctx2.new_page()
+    errs2, ext2 = wake(pg2, MAIN)
+    pg2.evaluate("window.__LIFE.newLife({gender:'f', startAge:14, tier:'normal', goal:'creator'}); window.__LIFE.debug.noRev(true)"); pg2.wait_for_timeout(450)
+    if pg2.evaluate("!document.getElementById('clipLayer').classList.contains('hidden')"):
+        pg2.click("#clipSkip"); pg2.wait_for_timeout(150)
+    # 사용자 캡처와 같은 52세 화면 + 친구 조언(중립화 확인)
+    pg2.evaluate("""() => { const L = window.__LIFE, s = L.state; s.age = 52; s.goalStage = 5; s.stats = { iq: 82, charm: 69, body: 52, happy: 91 }; s.money = 0;
+      s.love.path = 'miss'; s.love.stage = 'reunion'; s.love.firstAge = 16; s.love.reunionAge = 36; s.rel.firstLove = { name: '성민', memo: '첫사랑' };
+      s.used = {}; s.career = 1; L.debug.openFriend('star'); }""")
+    pg2.wait_for_timeout(500)
+    bar = pg2.evaluate(r"""() => {
+      const R = e => { const r = e.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom), w: Math.round(r.width), h: Math.round(r.height) }; };
+      const menu = document.getElementById('btnPlayMenu'), undo = document.getElementById('btnUndo'), pill = document.getElementById('playAgePill'), ageTxt = document.getElementById('ageTxt'), snd = document.getElementById('btnPlaySound');
+      const topKids = [...document.querySelectorAll('.play-top > *, .age-bar > *')].map(e => ({ id: e.id || e.className, ...R(e) }));
+      const hit = document.elementFromPoint((menu.getBoundingClientRect().left + menu.getBoundingClientRect().right) / 2, (menu.getBoundingClientRect().top + menu.getBoundingClientRect().bottom) / 2);
+      return { vw: innerWidth, menu: R(menu), menuText: menu.innerText.replace(/\s+/g, ' ').trim(), undo: R(undo), undoText: undo.innerText.replace(/\s+/g, ' ').trim(), pill: R(pill), pillText: pill.innerText, ageTxt: R(ageTxt), ageTxtText: ageTxt.innerText,
+        topKids, inPause: !!snd.closest('#pauseSheet'), homeGone: !document.getElementById('btnPlayHome'), menuHit: !!(hit && (hit === menu || menu.contains(hit))),
+        title: window.__LIFE.cur.title, text: window.__LIFE.cur.text, kind: window.__LIFE.cur.extra.kind };
+    }""")
+    right_ok = all(k["r"] <= 390 - 140 for k in bar["topKids"])
+    check("O6 [사용자 캡처] 플레이 상단 바 v17: 좌측 상단 '⏸ 메뉴' 버튼(탭 가능) + 같은 줄 '↩ 되돌리기' · 나이 표시·진행률 모두 우측 146px 여유 밖(우측 끝 ≤250) — 원스토어 플로팅 바에 가리는 요소 0 · 우측 소리 버튼은 일시정지 시트 안으로 이동",
+          bar["menuText"].replace("⏸", "").strip() == "메뉴" and bar["menu"]["l"] <= 20 and bar["menu"]["h"] >= 30 and bar["menuHit"]
+          and bar["undo"]["l"] >= bar["menu"]["r"] - 1 and abs(bar["undo"]["t"] - bar["menu"]["t"]) <= 6 and "되돌리기" in bar["undoText"]
+          and bar["pillText"] == "52세 · 중년" and bar["ageTxtText"] == "52 / 84세" and right_ok and bar["inPause"] and bar["homeGone"],
+          {"menu": bar["menu"], "undo": bar["undo"], "pill": bar["pill"], "ageTxt": bar["ageTxt"], "rights": [(k["id"], k["r"]) for k in bar["topKids"]]})
+    check("O6 [사용자 캡처] 친구 조언 '골목 술집에서 — 그 얼굴, 내놔도 되겠다'(52세): \"시간 내서 한 시간만 와 보는 거야.\"로 중립화 · '퇴근하고' 0건 · 카드 본문에 반영",
+          bar["kind"] == "friend" and bar["title"] == "골목 술집에서 — 그 얼굴, 내놔도 되겠다" and "시간 내서 한 시간만 와 보는 거야." in bar["text"] and "퇴근하고" not in bar["text"]
+          and "시간 내서 한 시간만 와 보는 거야." in pg2.inner_text("#eventCard .prose"),
+          {"text": bar["text"][-46:]})
+
+    # 메뉴 시트 열기 · 4항목 · 스크린샷
+    pg2.click("#btnPlayMenu"); pg2.wait_for_timeout(320)
+    pz = pg2.evaluate(r"""() => {
+      const q = id => document.getElementById(id);
+      const txt = e => e ? e.innerText.replace(/\s+/g, ' ').trim() : '';
+      const sheet = q('pauseSheet'), card = sheet.querySelector('.pause-panel'), r = card.getBoundingClientRect();
+      const items = ['btnPauseResume', 'btnPauseExit', 'btnPauseRestart', 'btnPlaySound'].map(id => ({ id, vis: !!(q(id).offsetWidth && q(id).offsetHeight), txt: txt(q(id)) }));
+      return { open: window.__LIFE.pauseMenu.isOpen, sheetVis: !sheet.classList.contains('hidden'), items, sub: txt(q('pauseSub')), note: txt(sheet.querySelector('.pause-note')), soundRow: txt(sheet.querySelector('.pm-soundrow')),
+        soundState: txt(q('pmSoundState')), card: { t: Math.round(r.top), b: Math.round(r.bottom), l: Math.round(r.left), r: Math.round(r.right) }, vh: innerHeight, vw: innerWidth,
+        overflow: document.documentElement.scrollWidth - innerWidth, title: txt(q('pauseTitle')) };
+    }""")
+    check("O6 [사용자 캡처] 「⏸ 메뉴」 탭 → 일시정지 메뉴 카드: 제목 '일시정지 메뉴' · 52세·중년·유튜버 5/5 · 네 항목(계속하기 / 잠깐 멈추고 나가기 / 처음부터 새 인생 / 효과음·BGM 토글) 모두 보임 · 화면 안에 다 들어옴 · 넘침 0",
+          pz["open"] and pz["sheetVis"] and pz["title"] == "일시정지 메뉴" and "52세" in pz["sub"] and "중년" in pz["sub"]
+          and all(i["vis"] for i in pz["items"]) and "계속하기" in pz["items"][0]["txt"] and "잠깐 멈추고 나가기" in pz["items"][1]["txt"]
+          and "처음부터 새 인생" in pz["items"][2]["txt"] and "효과음 · BGM" in pz["soundRow"] and "♪" in pz["items"][3]["txt"]
+          and pz["card"]["t"] >= 0 and pz["card"]["b"] <= pz["vh"] and pz["card"]["l"] >= 0 and pz["card"]["r"] <= pz["vw"] and pz["overflow"] <= 1, pz)
+    shot(pg2, "life-v17-pause-menu.png")
+    shutil.copyfile(os.path.join(OUT, "life-v17-pause-menu.png"), os.path.join(WS, "downloads", "life-v17-pause-menu.png"))
+
+    # 계속하기 — 같은 화면 유지
+    pg2.click("#btnPauseResume"); pg2.wait_for_timeout(220)
+    after_go = pg2.evaluate("({open: window.__LIFE.pauseMenu.isOpen, screen: window.__LIFE.screen, age: window.__LIFE.state.age, title: window.__LIFE.cur.title})")
+    check("O6 「계속하기」 → 시트 닫힘 · 같은 턴 유지(52세 · 같은 친구 조언 화면)",
+          after_go["open"] is False and after_go["screen"] == "play" and after_go["age"] == 52 and after_go["title"] == "골목 술집에서 — 그 얼굴, 내놔도 되겠다", after_go)
+
+    # 효과음·BGM 토글 (시트 안)
+    pg2.click("#btnPlayMenu"); pg2.wait_for_timeout(200)
+    pg2.click("#btnPlaySound"); pg2.wait_for_timeout(160)
+    snd1 = pg2.evaluate("({sound: window.__LIFE.meta.sound, muted: window.__LIFE.sfx.isMuted(), icon: document.getElementById('btnPlaySound').textContent, st: document.getElementById('pmSoundState').innerText})")
+    pg2.click("#btnPlaySound"); pg2.wait_for_timeout(160)
+    snd2 = pg2.evaluate("({sound: window.__LIFE.meta.sound, muted: window.__LIFE.sfx.isMuted(), icon: document.getElementById('btnPlaySound').textContent, st: document.getElementById('pmSoundState').innerText, open: window.__LIFE.pauseMenu.isOpen})")
+    check("O6 일시정지 메뉴 안 효과음·BGM 토글: 누르면 ✕·'꺼짐 · 누르면 켜기'·음소거 · 다시 누르면 ♪·'켜짐'·해제 (시트 유지)",
+          snd1["sound"] is False and snd1["muted"] is True and snd1["icon"] == "✕" and "꺼짐" in snd1["st"]
+          and snd2["sound"] is True and snd2["muted"] is False and snd2["icon"] == "♪" and "켜짐" in snd2["st"] and snd2["open"] is True, {"off": snd1, "on": snd2})
+
+    # 잠깐 멈추고 나가기 → 저장 → 기록부 이어하기 → 같은 화면 복원
+    snap1 = pg2.evaluate("""() => ({ id: window.__LIFE.state.id, age: window.__LIFE.state.age, goal: window.__LIFE.state.goal, goalStage: window.__LIFE.state.goalStage,
+      stats: JSON.parse(JSON.stringify(window.__LIFE.state.stats)), money: window.__LIFE.state.money, title: window.__LIFE.cur.title, text: window.__LIFE.cur.text, kind: window.__LIFE.cur.extra.kind,
+      choices: [...document.querySelectorAll('#eventCard .choice .ct')].map(e => e.innerText) })""")
+    pg2.click("#btnPauseExit"); pg2.wait_for_timeout(450)
+    ex1 = pg2.evaluate("""() => { const raw = localStorage.getItem('life2_save_v1'); const sv = raw ? JSON.parse(raw) : null; const rb = document.getElementById('btnResume');
+      return { screen: window.__LIFE.screen, open: window.__LIFE.pauseMenu.isOpen, hasSave: window.__LIFE.pauseMenu.hasSave(), svId: sv && sv.st && sv.st.id, svCtx: sv && sv.ctx,
+        rbVis: !rb.classList.contains('hidden'), rbTxt: rb.innerText.replace(/\\s+/g, ' ').trim(), meta: document.getElementById('resumeMeta').innerText, toast: document.getElementById('toast').innerText.replace(/\\s+/g, ' ').trim() }; }""")
+    check("O6 「잠깐 멈추고 나가기」 → 현재 상태 자동 저장(life2_save_v1 · 같은 id · ctx=friend star event) + 기록부로 이동 · 「▶ 이어하기 · 52세 · 🎬 유튜버 5/5」 버튼 표시 · 안내 토스트",
+          ex1["screen"] == "title" and ex1["open"] is False and ex1["hasSave"] and ex1["svId"] == snap1["id"] and ex1["svCtx"].get("kind") == "friend" and ex1["svCtx"].get("id") == "star"
+          and ex1["rbVis"] and "이어하기" in ex1["rbTxt"] and "52세" in ex1["rbTxt"] and "52세" in ex1["meta"] and "저장" in ex1["toast"], ex1)
+
+    pg2.click("#btnResume"); pg2.wait_for_timeout(500)
+    rs1 = pg2.evaluate("""() => ({ screen: window.__LIFE.screen, id: window.__LIFE.state.id, age: window.__LIFE.state.age, goal: window.__LIFE.state.goal, goalStage: window.__LIFE.state.goalStage,
+      stats: JSON.parse(JSON.stringify(window.__LIFE.state.stats)), money: window.__LIFE.state.money, title: window.__LIFE.cur.title, text: window.__LIFE.cur.text, kind: window.__LIFE.cur.extra.kind,
+      choices: [...document.querySelectorAll('#eventCard .choice .ct')].map(e => e.innerText), phase: window.__LIFE.phase, undoDisabled: document.getElementById('btnUndo').disabled })""")
+    same = all(rs1[k] == snap1[k] for k in ("id", "age", "goal", "goalStage", "stats", "money", "title", "text", "kind", "choices"))
+    check("O6 「이어하기」 → 저장한 그 순간 그대로 복원: 같은 인생 id · 52세 · 직업·단계·스탯·자산 · 같은 친구 조언 선택지 3개 · 되돌리기 스택은 새로 시작(비활성)",
+          same and rs1["screen"] == "play" and rs1["phase"] == "event" and rs1["undoDisabled"] is True, {"same": same, "rs": {k: rs1[k] for k in ("screen", "age", "title", "phase", "undoDisabled")}})
+
+    # 결과 화면에서 저장 → 이어하기 → 결과 화면 복원
+    pg2.locator(".choice").nth(1).click(); pg2.wait_for_timeout(320)
+    snap2 = pg2.evaluate("""() => ({ phase: window.__LIFE.phase, resTitle: window.__LIFE.result.title, resText: window.__LIFE.result.text, cardTitle: (document.querySelector('#eventCard .card-title') || {}).innerText || '',
+      domLine: (document.querySelector('#eventCard .result-line') || {}).innerText || '', age: window.__LIFE.state.age, id: window.__LIFE.state.id, next: !!document.getElementById('btnNext') })""")
+    pg2.click("#btnPlayMenu"); pg2.wait_for_timeout(220); pg2.click("#btnPauseExit"); pg2.wait_for_timeout(400)
+    pg2.click("#btnResume"); pg2.wait_for_timeout(500)
+    rs2 = pg2.evaluate("""() => ({ screen: window.__LIFE.screen, phase: window.__LIFE.phase, resTitle: window.__LIFE.result && window.__LIFE.result.title, resText: window.__LIFE.result && window.__LIFE.result.text,
+      cardTitle: (document.querySelector('#eventCard .card-title') || {}).innerText || '', domLine: (document.querySelector('#eventCard .result-line') || {}).innerText || '', age: window.__LIFE.state.age, id: window.__LIFE.state.id, next: !!document.getElementById('btnNext') })""")
+    check("O6 결과 화면에서 「잠깐 멈추고 나가기」→「이어하기」: 결과 카드 그대로 복원(제목·본문·'계속' 버튼) · 같은 인생 id·52세",
+          snap2["phase"] == "result" and rs2["screen"] == "play" and rs2["phase"] == "result" and rs2["resTitle"] == snap2["resTitle"] and rs2["resText"] == snap2["resText"]
+          and rs2["domLine"] == snap2["domLine"] and rs2["cardTitle"] == snap2["cardTitle"] and rs2["next"] is True and rs2["id"] == snap2["id"] and rs2["age"] == 52,
+          {"want": snap2["resTitle"], "got": rs2["resTitle"], "line": rs2["domLine"][:24]})
+
+    # 관문 화면 저장 → 이어하기 → 같은 관문 복원
+    pg2.evaluate("window.__LIFE.newLife({gender:'f', startAge:14, tier:'normal', goal:'star'}); window.__LIFE.debug.noRev(true)"); pg2.wait_for_timeout(450)
+    if pg2.evaluate("!document.getElementById('clipLayer').classList.contains('hidden')"):
+        pg2.click("#clipSkip"); pg2.wait_for_timeout(130)
+    pg2.evaluate("window.__LIFE.debug.openGate('star', 1)"); pg2.wait_for_timeout(260)
+    g0 = pg2.evaluate("({title: window.__LIFE.cur.title, kind: window.__LIFE.cur.extra.kind, gi: window.__LIFE.cur.extra.gi, goal: window.__LIFE.state.goal})")
+    pg2.click("#btnPlayMenu"); pg2.wait_for_timeout(200); pg2.click("#btnPauseExit"); pg2.wait_for_timeout(420)
+    pg2.click("#btnResume"); pg2.wait_for_timeout(450)
+    g1 = pg2.evaluate("({screen: window.__LIFE.screen, title: window.__LIFE.cur && window.__LIFE.cur.title, kind: window.__LIFE.cur && window.__LIFE.cur.extra.kind, gi: window.__LIFE.cur && window.__LIFE.cur.extra.gi, goal: window.__LIFE.state.goal, cap: document.getElementById('vpCap').innerText})")
+    check("O6 관문 화면(오디션 · 연습생 합격)에서 저장→이어하기: 같은 관문(gi 1) 그대로 열림 · 관문 캡션 유지",
+          g0["kind"] == "gate" and g1["screen"] == "play" and g1["kind"] == "gate" and g1["title"] == g0["title"] and g1["gi"] == g0["gi"] and g1["goal"] == g0["goal"] and "관문" in g1["cap"], {"g0": g0, "g1": g1})
+
+    # 처음부터 새 인생 — 확인 모달 → 취소 유지 / 확인 시 저장 삭제 · 버튼 숨김
+    pg2.click("#btnPlayMenu"); pg2.wait_for_timeout(220); pg2.click("#btnPauseRestart"); pg2.wait_for_timeout(220)
+    cf = pg2.evaluate("({vis: !document.getElementById('confirmModal').classList.contains('hidden'), title: document.getElementById('cfTitle').innerText, yes: document.getElementById('cfYes').innerText, text: document.getElementById('cfText').innerText})")
+    pg2.click("#cfNo"); pg2.wait_for_timeout(180)
+    cf_cancel = pg2.evaluate("({vis: !document.getElementById('confirmModal').classList.contains('hidden'), screen: window.__LIFE.screen, age: window.__LIFE.state && window.__LIFE.state.age, open: window.__LIFE.pauseMenu.isOpen})")
+    pg2.click("#btnPlayMenu"); pg2.wait_for_timeout(220); pg2.click("#btnPauseRestart"); pg2.wait_for_timeout(200); pg2.click("#cfYes"); pg2.wait_for_timeout(380)
+    cf_yes = pg2.evaluate("""() => ({ screen: window.__LIFE.screen, open: window.__LIFE.pauseMenu.isOpen, hasSave: window.__LIFE.pauseMenu.hasSave(), raw: localStorage.getItem('life2_save_v1'),
+      rbVis: !document.getElementById('btnResume').classList.contains('hidden'), state: !!window.__LIFE.state })""")
+    check("O6 「처음부터 새 인생」 → 확인 모달('처음부터 새 인생을 시작할까요?' · 새로 태어나기) · 취소하면 그대로 · 확인하면 기록·저장 삭제 후 기록부(이어하기 버튼 숨김)",
+          cf["vis"] and "처음부터 새 인생" in cf["title"] and cf["yes"] == "새로 태어나기" and "사라집니다" in cf["text"]
+          and cf_cancel["vis"] is False and cf_cancel["screen"] == "play" and cf_cancel["age"] == 14 and cf_cancel["open"] is False
+          and cf_yes["screen"] == "title" and cf_yes["open"] is False and cf_yes["hasSave"] is False and cf_yes["raw"] is None and cf_yes["rbVis"] is False and cf_yes["state"] is False,
+          {"cf": cf, "cancel": cf_cancel, "yes": cf_yes})
+
+    # 새 인생 시작 · __LIFE.save 자동 저장 확인
+    pg2.evaluate("window.__LIFE.newLife({gender:'m', startAge:14, tier:'normal', goal:'star'}); window.__LIFE.debug.noRev(true)"); pg2.wait_for_timeout(450)
+    if pg2.evaluate("!document.getElementById('clipLayer').classList.contains('hidden')"):
+        pg2.click("#clipSkip"); pg2.wait_for_timeout(130)
+    autosv = pg2.evaluate("() => { window.__LIFE.save(); return window.__LIFE.pauseMenu.hasSave(); }")
+    pg2.evaluate("window.__LIFE.newLife({gender:'f', startAge:14, tier:'normal', goal:'doc'})"); pg2.wait_for_timeout(300)
+    cleared = pg2.evaluate("window.__LIFE.pauseMenu.hasSave()")
+    check("O6 앱 이탈 훅(__LIFE.save) → 진행 중 인생 자동 저장 · 새 인생을 시작하면 이전 저장 삭제",
+          autosv is True and cleared is False, {"autosv": autosv, "cleared": cleared})
+
+    check("O6 콘솔 에러 0 · 외부 요청 0 · HTTP 4xx/5xx 0 (v17 메뉴·이어하기 구간)", len(errs2) == 0 and len(ext2) == 0 and len(R.get("http_errors", [])) == 0,
+          (errs2[:2], ext2[:2], R.get("http_errors", [])[:3]))
+    ctx2.close()
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     serve()
@@ -3523,6 +3849,7 @@ def main():
             if want("v14"): run_v14(br)
             if want("v15"): run_v15(br)
             if want("v16"): run_v16(br)
+            if want("v17"): run_v17(br)
         finally:
             br.close()
         if want("gesture"): run_bgm_gesture(p)
