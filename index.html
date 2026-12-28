@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>피그몽 게임즈 — 링크로 바로 하는 무료 미니 게임</title>
-<meta name="description" content="설치 없이 링크로 바로 즐기는 무료 미니 게임. OB 나면 또 환생함(골프), 망하면 또 오픈함(카페), 딱 맞게 정리해!(정리 퍼즐), 인생 2회차 — 이번 생엔 다르게(인생 시뮬레이터)를 지금 플레이할 수 있어요.">
+<meta name="description" content="설치 없이 링크로 바로 즐기는 무료 미니 게임. OB 나면 또 환생함(골프), 망하면 또 오픈함(카페), 딱 맞게 정리해!(정리 퍼즐), 인생 2회차 — 이번 생엔 다르게(인생 시뮬레이터)를 지금 플레이할 수 있어요. 원스토어 Android 구독 앱 로또 주간노트도 만나 보세요.">
 <meta name="theme-color" content="#0b1f16">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23174d32'/%3E%3Crect x='36' y='12' width='3' height='40' rx='1.5' fill='%23f4f0e3'/%3E%3Cpath d='M39 14 L54 20 L39 26 Z' fill='%23f0c34e'/%3E%3Ccircle cx='22' cy='44' r='8' fill='%23fff'/%3E%3C/svg%3E">
 <style>
@@ -71,6 +71,12 @@ body{
 /* ── 카드 그리드 ── */
 .cards{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:12px}
 @media (max-width:720px){.cards{grid-template-columns:1fr}}
+/* ── 유틸·구독 앱 섹션 ── */
+.app-sec{margin-top:34px}
+.app-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 2px 12px}
+.app-head b{display:inline-flex;align-items:center;gap:8px;font-size:15px;font-weight:800;letter-spacing:-.02em;color:var(--ink)}
+.app-head b i{width:7px;height:7px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 4px rgba(240,195,78,.16)}
+.app-head span{font-size:12px;font-weight:700;color:var(--dim2);letter-spacing:.02em;white-space:nowrap}
 .card{position:relative;display:flex;flex-direction:column;background:linear-gradient(180deg,var(--card2) 0%,var(--card) 100%);
   border:1px solid var(--line);border-radius:var(--radius);padding:22px;overflow:hidden}
 .card.live{border-color:rgba(240,195,78,.42);box-shadow:0 18px 50px -22px rgba(240,195,78,.35), inset 0 1px 0 rgba(255,255,255,.05)}
@@ -87,6 +93,8 @@ body{
 .card h2{margin-top:18px;font-size:22px;font-weight:800;letter-spacing:-.025em;line-height:1.25}
 .card .sub{margin-top:2px;font-size:13px;font-weight:700;color:var(--dim2)}
 .card .desc{margin-top:10px;font-size:14px;color:var(--dim);line-height:1.62;flex:1 1 auto}
+.card .desc.keep{word-break:keep-all;overflow-wrap:break-word}
+.card .desc .nw,.card .sub .nw{white-space:nowrap}
 .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:16px}
 .chip{font-size:12px;font-weight:600;color:#c3d6c9;background:rgba(255,255,255,.055);border:1px solid var(--line);border-radius:999px;padding:5px 10px}
 .cta{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:18px;height:52px;border-radius:15px;
@@ -286,6 +294,37 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
     </article>
   </section>
 
+  <!-- 유틸·구독 앱 — Android 원스토어 앱 -->
+  <section class="app-sec" aria-label="유틸·구독 앱">
+    <div class="app-head">
+      <b><i></i>유틸 · 구독 앱</b>
+      <span>Android 앱 · 원스토어</span>
+    </div>
+    <div class="cards">
+      <!-- 로또 주간노트 — Android 구독 앱 · 원스토어 판매중 -->
+      <article class="card live">
+        <div class="card-top">
+          <img class="thumb" src="lotto/icon-512.png" alt="로또 주간노트 아이콘" width="76" height="76">
+          <span class="badge live">● 원스토어 판매중</span>
+        </div>
+        <h2>로또 주간노트</h2>
+        <div class="sub">로또645·연금복권720+ 주간 통계</div>
+        <p class="desc keep">올해도 그냥 자동? 운에만 맡기던 한 해는 끝! 2027년은 <span class="nw">데이터·통계로</span> 고르는 로또645. 동행복권 실제 당첨 통계로 번호와 구매 타이밍, 캘린더 알림까지 한눈에 챙기는 주간 노트예요.</p>
+        <div class="chips">
+          <span class="chip">로또645 · 연금복권720+</span>
+          <span class="chip">당첨 통계 · 구매 타이밍</span>
+          <span class="chip">Android 앱 · 원스토어</span>
+        </div>
+        <div class="actions">
+          <a class="cta store" href="https://m.onestore.co.kr/v2/ko-kr/app/0001015972" data-store="lotto" data-pid="0001015972" aria-haspopup="dialog">
+            <svg class="ico one" viewBox="0 0 222 222" aria-hidden="true"><rect width="222" height="222" rx="55" fill="#070325"/><path fill="#fff" d="M116 43C121 42.3 127 43.3 130.8 46.8C133.6 49.4 135 52.6 135 56.6L135 163A14.6 14.6 0 0 1 124.4 177.5Q123 177.5 123 175.4L123 121A2.2 2.2 0 0 0 118.6 121L118.6 175.4Q118.6 177.5 116.8 177.5A11.6 11.6 0 0 1 106 165.9L106 93.6L120.6 84.4Q122.3 83.3 122.4 81.2L122.7 75.6Q122.9 73.2 120.8 73.4L86 94A14.9 14.9 0 0 1 64 79.6Q67 72 69.5 69.8L116 43Z"/></svg>
+            원스토어에서 열기
+          </a>
+        </div>
+      </article>
+    </div>
+  </section>
+
   <div class="tip">
     <span class="ico">📱</span>
     <div><b>홈 화면에 추가</b>하면 앱처럼 열려요. 휴대폰 브라우저 공유 메뉴 → ‘홈 화면에 추가’ (안드로이드 크롬은 메뉴 ⋮ → ‘앱 설치’).</div>
@@ -321,7 +360,9 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
     golf: { title: 'OB 나면 또 환생함', web: 'golf/' },
     cafe: { title: '망하면 또 오픈함', web: 'cafe/' },
     tidy: { title: '딱 맞게 정리해!', web: 'tidy/' },
-    life: { title: '인생 2회차 — 이번 생엔 다르게', web: 'life/' }
+    life: { title: '인생 2회차 — 이번 생엔 다르게', web: 'life/' },
+    // 원스토어 Android 구독 앱 — 웹 버전 없음 · 원스토어 공식 상세 페이지(캐노니컬 URL)
+    lotto: { title: '로또 주간노트', web: 'https://m.onestore.co.kr/v2/ko-kr/app/0001015972', app: true }
   };
   var UA = navigator.userAgent || '';
   var isAndroid = /Android/i.test(UA);
@@ -341,6 +382,8 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
   var msgEl = document.getElementById('storeMsg');
   var subEl = document.getElementById('storeSub');
   var webEl = document.getElementById('storeWeb');
+  var webGameHtml = webEl.innerHTML;   // 게임 카드 기본 서브 버튼: [웹에서 바로 하기 →]
+  var webAppHtml = '원스토어 상세 페이지 <span class="arrow" aria-hidden="true">↗</span>';   // 앱 카드: 상세 페이지 열기
   var sheetEl = layer.querySelector('.store-sheet');
   var closeEl = layer.querySelector('.store-close');
   var inappNote = document.getElementById('storeInapp');
@@ -372,10 +415,40 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
   function openSheet(key, pending) {
     var g = GAMES[key];
     if (!g) return;
+    var appOnly = !!g.app;
     webEl.setAttribute('href', g.web);
+    if (appOnly) {
+      webEl.innerHTML = webAppHtml;
+      webEl.setAttribute('target', '_blank');
+      webEl.setAttribute('rel', 'noopener');
+    } else {
+      webEl.innerHTML = webGameHtml;
+      webEl.removeAttribute('target');
+      webEl.removeAttribute('rel');
+    }
     if (isKakao) refreshKakaoLinks();   // ?ones= 폴백 주소가 정리(replaceState)된 뒤의 깨끗한 주소로 갱신
     inappNote.hidden = !(isAndroid && (isInApp || isOtherWebView));
-    if (pending) {
+    if (appOnly) {
+      // Android 전용 구독 앱: 원스토어 앱/상세 페이지로만 안내한다 (웹에서 바로 하기 없음)
+      if (isKakao && isAndroid) {
+        msgEl.textContent = '카톡 안에선 원스토어 앱이 바로 안 열릴 수 있어요.';
+        subEl.textContent = '아래 [외부 브라우저로 열기]를 누르면 크롬·삼성 인터넷으로 넘어가 원스토어 앱이 바로 열려요.';
+      } else if (isInApp || isOtherWebView) {
+        if (isAndroid) {
+          msgEl.textContent = '인앱 브라우저에선 원스토어 앱이 바로 안 열릴 수 있어요.';
+          subEl.textContent = '원스토어 앱이 없다면 Play 스토어에서 ‘원스토어’를 설치하거나, 앱 검색창에 ‘로또 주간노트’를 검색해 보세요.';
+        } else {
+          msgEl.textContent = 'PC·아이폰에서는 원스토어 앱을 열 수 없어요.';
+          subEl.textContent = '‘로또 주간노트’는 안드로이드 전용 앱이에요. 아래 [원스토어 상세 페이지]에서 앱 정보를 확인할 수 있어요.';
+        }
+      } else if (isAndroid) {
+        msgEl.textContent = '원스토어 앱이 열리지 않았다면 아래 [원스토어 상세 페이지]에서 앱 정보를 확인하세요!';
+        subEl.textContent = '원스토어 앱이 없다면 Play 스토어에서 ‘원스토어’를 설치하거나, 앱 검색창에 ‘로또 주간노트’를 검색해 보세요.';
+      } else {
+        msgEl.textContent = 'PC·아이폰에서는 원스토어 앱을 열 수 없어요.';
+        subEl.textContent = '‘로또 주간노트’는 안드로이드 전용 앱이에요. 아래 [원스토어 상세 페이지]에서 앱 정보를 확인할 수 있어요.';
+      }
+    } else if (pending) {
       msgEl.textContent = '원스토어에는 곧 출시돼요! 지금은 아래 [웹에서 바로 하기]로 먼저 플레이해 보세요.';
       subEl.textContent = '원스토어 심사가 끝나면 이 버튼으로 바로 열 수 있어요.';
     } else if (isKakao && isAndroid) {
@@ -410,16 +483,20 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
   }
 
   function tryDeepLink(link, key) {
-    var deep = link.getAttribute('href') || '';          // https://onesto.re/oneplay/{PID} (원스토어 앱 공유 링크)
+    var g = GAMES[key] || {};
+    var deep = link.getAttribute('href') || '';          // 게임: https://onesto.re/oneplay/{PID} · 앱: 원스토어 상세 페이지
     var pid = link.getAttribute('data-pid') || deep.split('/').pop();
     clearTimeout(androidTimer);
     try {
-      // Chrome·삼성 인터넷: 원스토어 앱 공유 링크(onesto.re/oneplay/{PID})를 원스토어 패키지로 직접 넘긴다.
-      // (https 주소는 크롬에서 앱링크로 자동 연결되지 않아 ONEplay 소개 페이지로 떨어진다)
+      // Chrome·삼성 인터넷: 원스토어 패키지로 직접 넘긴다.
+      // · 게임(Web 상품): 원스토어 앱 공유 링크(onesto.re/oneplay/{PID}) — https 주소는 크롬에서 앱링크로 자동 연결되지 않아 ONEplay 소개 페이지로 떨어진다
+      // · 앱(Android 상품): 원스토어 상세 페이지가 쓰는 공식 앱 딥링크 onestore://common/product/{PID}?view_type=install — intent 로 감싸 넘긴다
       var base = location.href.split('#')[0].split('?')[0];
       var fb = base + '?ones=' + key;
-      var intent = 'intent://onesto.re/oneplay/' + pid +
-        '#Intent;scheme=https;package=com.skt.skaf.A000Z00040;S.browser_fallback_url=' + encodeURIComponent(fb) + ';end';
+      var intent = g.app
+        ? 'intent://common/product/' + pid + '?view_type=install#Intent;scheme=onestore;package=com.skt.skaf.A000Z00040;S.browser_fallback_url=' + encodeURIComponent(fb) + ';end'
+        : 'intent://onesto.re/oneplay/' + pid +
+          '#Intent;scheme=https;package=com.skt.skaf.A000Z00040;S.browser_fallback_url=' + encodeURIComponent(fb) + ';end';
       location.href = intent;
     } catch (err) { /* 딥링크를 못 열어도 아래 안내 시트는 띄운다 */ }
     // 앱이 실제로 열려 페이지가 뒤로 갔다면(숨김) 돌아왔을 때 안내 시트를 띄우지 않는다
@@ -469,7 +546,7 @@ footer{margin-top:34px;display:flex;justify-content:space-between;gap:10px;flex-
 
   // 안드로이드에서 원스토어 앱 미설치로 폴백 주소(?ones=게임)로 돌아오면 안내 시트를 자동으로 띄운다
   try {
-    var m = /[?&]ones=(golf|cafe|tidy|life)(?:&|$)/.exec(location.search);
+    var m = /[?&]ones=(golf|cafe|tidy|life|lotto)(?:&|$)/.exec(location.search);
     if (m) {
       if (history.replaceState) history.replaceState(null, '', location.pathname + location.hash);
       openSheet(m[1]);

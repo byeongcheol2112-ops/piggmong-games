@@ -12,7 +12,9 @@
 
 | 경로 | 내용 |
 | --- | --- |
-| `index.html` | 게임 선택 랜딩 화면(v7) — 카드 4종 모두 원스토어 판매중(골프·카페·정리 퍼즐·4호 「인생 2회차」 — 2026-12-26 검증완료·판매중). 메인 CTA `[원스토어에서 열기]`(원스토어 앱 공유 링크 `https://onesto.re/oneplay/{PID}` + 안내 시트)와 그 아래 작은 서브 버튼 `[웹에서 바로 하기]`. v5: 메인 CTA·안내 시트 왼쪽에 원스토어 '1' 배지 인라인 SVG(남색 `#070325` 라운드 스퀘어 + 흰 '1', 24px — 버튼 / 30px — 시트), 히어로 아래 채널 바 `[유튜브 피그몽 게임즈 ↗]`(`https://www.youtube.com/@piggmong_games`) + `[틱톡]`(`https://www.tiktok.com/@pigmongames`) 1줄. v6: 카카오톡 인앱 브라우저(UA `KAKAOTALK`)에서만 맨 위에 컴팩트 `[카톡 안에서 보고 있어요 · 외부 브라우저로 열기 ↗]` 바(`kakaotalk://web/openExternal?url=…`), `[원스토어에서 열기]`는 intent://(fallback `?ones=게임`) 시도 후 시트에 인앱 안내 한 줄(`카톡·인스타 안에선 우하단 ⋮ → 다른 브라우저로 열기를 누르면 원스토어 앱이 바로 열려요!`)과 카톡용 `[외부 브라우저로 열기 ↗]` 버튼, 인스타·네이버·페이스북·틱톡 등 다른 인앱·구형 웹뷰는 onesto.re https 로 보내지 않고 안내 시트(+⋮ 안내)로 유도. 일반 크롬·삼성 인터넷·PC 화면은 v5 와 픽셀 동일. v7: 카드 4종 순서를 최신순으로 재배치 — 「인생 2회차 — 이번 생엔 다르게」 → 「딱 맞게 정리해!」 → 「망하면 또 오픈함」 → 「OB 나면 또 환생함」 (모바일 1열·PC 2열 모두 좌상→우하 최신순, 내용·링크·배지·시트·JS 동작 무변경) |
+| `index.html` | 게임 선택 랜딩 화면(v7) — 카드 4종 모두 원스토어 판매중(골프·카페·정리 퍼즐·4호 「인생 2회차」 — 2026-12-26 검증완료·판매중). 메인 CTA `[원스토어에서 열기]`(원스토어 앱 공유 링크 `https://onesto.re/oneplay/{PID}` + 안내 시트)와 그 아래 작은 서브 버튼 `[웹에서 바로 하기]`. v5: 메인 CTA·안내 시트 왼쪽에 원스토어 '1' 배지 인라인 SVG(남색 `#070325` 라운드 스퀘어 + 흰 '1', 24px — 버튼 / 30px — 시트), 히어로 아래 채널 바 `[유튜브 피그몽 게임즈 ↗]`(`https://www.youtube.com/@piggmong_games`) + `[틱톡]`(`https://www.tiktok.com/@pigmongames`) 1줄. v6: 카카오톡 인앱 브라우저(UA `KAKAOTALK`)에서만 맨 위에 컴팩트 `[카톡 안에서 보고 있어요 · 외부 브라우저로 열기 ↗]` 바(`kakaotalk://web/openExternal?url=…`), `[원스토어에서 열기]`는 intent://(fallback `?ones=게임`) 시도 후 시트에 인앱 안내 한 줄(`카톡·인스타 안에선 우하단 ⋮ → 다른 브라우저로 열기를 누르면 원스토어 앱이 바로 열려요!`)과 카톡용 `[외부 브라우저로 열기 ↗]` 버튼, 인스타·네이버·페이스북·틱톡 등 다른 인앱·구형 웹뷰는 onesto.re https 로 보내지 않고 안내 시트(+⋮ 안내)로 유도. 일반 크롬·삼성 인터넷·PC 화면은 v5 와 픽셀 동일. v7: 카드 4종 순서를 최신순으로 재배치 — 「인생 2회차 — 이번 생엔 다르게」 → 「딱 맞게 정리해!」 → 「망하면 또 오픈함」 → 「OB 나면 또 환생함」 (모바일 1열·PC 2열 모두 좌상→우하 최신순, 내용·링크·배지·시트·JS 동작 무변경) v8: 게임 카드 4종 아래 `유틸 · 구독 앱` 섹션에 원스토어 Android 구독 앱「로또 주간노트」카드 추가 — 후킹 멘트(2026-12-28 확정) `올해도 그냥 자동? 운에만 맡기던 한 해는 끝! 2027년은 데이터·통계로 고르는 로또645` 그대로 + 동행복권 실제 당첨 통계·번호·구매 타이밍·캘린더 알림 소개, `원스토어에서 열기` 버튼 href `https://m.onestore.co.kr/v2/ko-kr/app/0001015972`(원스토어 공식 상세 페이지·canonical), 서브 버튼은 `원스토어 상세 페이지 ↗`, Android 는 `intent://common/product/0001015972?view_type=install` 딥링크, `?ones=lotto` 폴백, 긴 문장은 `word-break:keep-all`+`.nw` 로 어색한 줄바꿈 방지(360px 4줄) |
+| `lotto/icon-512.png` | 「로또 주간노트」 원스토어 등록 아이콘 512×512 (원본 `downloads/onestore-lotto-assets/icon-512x512.png`) |
+| `tools/qa_hub_v8.py` | 허브 v8 QA (390×844·360×780·1280×900 — 게임 4종 무결성·로또 카드 문구/줄바꿈/버튼·PC 시트·Android intent `onestore://common/product/0001015972`·카톡 UA·`?ones=lotto` 폴백, 스크린샷 `downloads/piggmong-games-hub-v8-390.png`·`-360.png`·`-pc.png`·`-kakao-390.png`) |
 | `golf/` | 「OB 나면 또 환생함」 — 프로 골퍼 키우기 (PWA) |
 | `golf/manifest.json` | PWA 매니페스트 (이름·아이콘·딥 그린 테마) |
 | `golf/sw.js` | 오프라인 캐시 서비스워커 |
@@ -50,7 +52,15 @@
 
 ## 원스토어 Web 상품 실행 주소
 
-랜딩 카드의 원스토어 PID: 골프 `0001015846` · 카페 `0001015847` · 정리 퍼즐 `0001016001` · 인생 2회차 `0001016035`.
+랜딩 카드의 원스토어 PID: 골프 `0001015846` · 카페 `0001015847` · 정리 퍼즐 `0001016001` · 인생 2회차 `0001016035` · 로또 주간노트(Android 구독 앱) `0001015972`.
+
+### 로또 주간노트(Android 구독 앱) 다운로드 링크 — 2026-12-28 검증
+
+- 원스토어 공식 상세 페이지(canonical): <https://m.onestore.co.kr/v2/ko-kr/app/0001015972> — `<title>로또 주간노트 — 로또645·연금복권720+ 주간 통계 - 원스토어</title>`, 패키지 `com.piggmong.lottoweekly`, `다운로드` 버튼 확인. `https://m.onestore.co.kr/mobilepoc/apps/appsDetail.omp?prodId=0001015972` 는 301 → `ko-kr/apps/appsDetail.omp` → 이 주소로 넘어온다.
+- 상세 페이지가 쓰는 공식 앱 딥링크: `onestore://common/product/0001015972?view_type=install` — 허브는 안드로이드 크롬·삼성 인터넷에서 `intent://common/product/0001015972?view_type=install#Intent;scheme=onestore;package=com.skt.skaf.A000Z00040;S.browser_fallback_url=<허브>?ones=lotto;end` 로 원스토어 앱을 바로 연다. (게임 4종의 `intent://onesto.re/oneplay/{PID}` 는 Web 상품 전용 경로라 이 앱에는 쓰지 않는다.)
+- 폐기/부적합 확인(2026-12-28 이 작업 환경 기준): `https://onesto.re/0001015972` → 308 `m.onestore.net/url/urlMapping` → `m.onestore.net/en/…` (`ERR601` 오류 안내), `https://onesto.re/0001015972/` → `urlMapping.omp?param=0001015972/`(오류 안내), `https://onesto.re/oneplay/0001015972` → `about/oneplay`(Web 게임 소개), `https://onestore.co.kr/userpoc/apps/view?pid=0001015972` → 404.
+- 원스토어 링크 리졸버 `https://m.onestore.co.kr/mobilepoc/url/urlMapping.omp?param=0001015972` 는 같은 상세 페이지(`initUrl //m.onestore.co.kr/v2/ko-kr/app/0001015972?scYn=Y`)·딥링크(`onestore://common/product/0001015972`)로 확인된다.
+- 앱 카드는 웹 버전이 없어 서브 버튼이 `원스토어 상세 페이지 ↗` 로 바뀌고(PC·인앱에서는 이 링크로 유도), 카톡 안드로이드에서는 기존처럼 `[외부 브라우저로 열기 ↗]` 를 쓴다.
 
 ### 원스토어 게임 상세 직행 링크 (2026-12-26 공기계 SM-F721N 실기기 검증)
 
