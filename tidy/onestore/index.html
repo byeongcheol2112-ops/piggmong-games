@@ -271,7 +271,7 @@ button{font-family:inherit;color:inherit;background:none;border:none;cursor:poin
   var SDK_URL='https://h5sdk.onestore.net/lib/v1.2.0/onestore-h5-sdk.min.js';
   /* 전면 광고(IAA) 설정 — make_onestore.py가 tools/onestore_ads.json 값으로 채운다.
      interstitialId가 빈 문자열이면 광고를 요청하지 않는다(ONEconsole 발급 전). */
-  var AD_CFG={"interstitialId": "", "minIntervalSec": 90, "maxPerSession": 6, "minFirstDelaySec": 15, "rewardedId": ""};
+  var AD_CFG={"interstitialId": "xZKBL-5Q4D-ECHH-Y7Z9", "minIntervalSec": 90, "maxPerSession": 6, "minFirstDelaySec": 15, "rewardedId": ""};
   OS.adConfig=AD_CFG;
   var bootAt=Date.now();
   OS.pause=function(reason){ if(OS.paused) return; OS.paused=true; try{ if(OS.hooks&&OS.hooks.pause) OS.hooks.pause(reason); }catch(e){} };
